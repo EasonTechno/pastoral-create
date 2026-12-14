@@ -1,6 +1,7 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {machines, recipes, createMachine, tickIndustry, accepts, feed, take} from '../src/industry.js'
+import {Farm, crops, newGame, validate} from '../src/farm.js'
 
 const dt = .2
 const world = (...group) => ({machines: Object.fromEntries(group.map(m => [m.x + ',' + m.z, m]))})
@@ -257,4 +258,36 @@ test('a recipe change releases waiting cargo and power loss never double-charges
   run(s, 3)
   assert.deepEqual(furnace.input, {})
   assert.deepEqual(furnace.output, {iron: 1})
+})
+
+test('a maximum .pcmod harvest survives pack removal, reload and a blocked outlet exactly once', () => {
+  const s = newGame(), h = createMachine('harvester', 0, 0)
+  s.machines = world(h, createMachine('solar', -1, 0)).machines
+  s.plots = {
+    '1,0': {id: 'wheat', growth: 1, genes: [2, 0, 0], wet: 0},
+    '2,2': {id: 'beet', growth: 1, genes: [0, 0, 0], wet: 0}
+  }
+  h.output = {carrot: 23}
+  const oldYield = crops.wheat[3]
+  try {
+    crops.wheat[3] = 100
+    new Farm(s).tick(2)
+  } finally {
+    crops.wheat[3] = oldYield
+  }
+  assert.deepEqual(h.output, {carrot: 23, wheat: 101})
+  const resumed = validate(JSON.parse(JSON.stringify(s)))
+  const f = new Farm(resumed), loaded = resumed.machines['0,0']
+  f.tick(6)
+  assert.equal(resumed.stats.harvest, 1)
+  assert.equal(resumed.plots['2,2'].growth, 1)
+  const inv = {}
+  assert.equal(take(loaded, inv), 124)
+  assert.equal(take(loaded, inv), 0)
+  assert.deepEqual(inv, {carrot: 23, wheat: 101})
+  f.tick(2)
+  assert.deepEqual(loaded.output, {beet: 2})
+  assert.equal(resumed.stats.harvest, 2)
+  h.output.wheat++
+  assert.throws(() => validate(s))
 })

@@ -10,7 +10,7 @@ const ENTRY = fileURLToPath(import.meta.url);
 const ROOT = dirname(dirname(ENTRY));
 const QUOTA = 10 * 1024 * 1024;
 const SESSION_SECONDS = 7 * 86400;
-const ASSETS = new Set(['index.html', 'style.css', 'sw.js', 'manifest.webmanifest', 'icon.svg', 'version.json']);
+const ASSETS = new Set(['index.html', 'style.css', 'sw.js', 'manifest.webmanifest', 'icon.svg', 'icon-180.png', 'icon-192.png', 'icon-512.png', 'version.json']);
 const MIME = {
   '.html': 'text/html', '.css': 'text/css', '.js': 'text/javascript', '.json': 'application/json',
   '.webmanifest': 'application/manifest+json', '.svg': 'image/svg+xml', '.txt': 'text/plain',

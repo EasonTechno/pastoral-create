@@ -20,7 +20,7 @@ async function scripts(dir) {
 }
 
 const assets = [
-  './', './index.html', './style.css', './manifest.webmanifest', './icon.svg',
+  './', './index.html', './style.css', './manifest.webmanifest', './icon.svg', './icon-180.png', './icon-192.png', './icon-512.png',
   ...await scripts('./src'), ...await scripts('./vendor'),
 ];
 const { version } = JSON.parse(await read('./package.json'));

@@ -97,6 +97,10 @@ const adjacent = (m, dir) => (m.x + dx[dir]) + ',' + (m.z + dz[dir])
 const emptyNet = () => ({supply: 0, demand: 0, storage: 0, capacity: 0})
 const EPS = 1e-9
 const INPUT = 16, OUTPUT = 24
+// A .pcmod can set base yield to 100, plus one for the A trait. The last
+// harvest starts with at most 23 items and is stored as an indivisible batch.
+// The save still has to load after removing the local pack.
+const HARVEST_LIMIT = OUTPUT - 1 + 100 + 1
 const passThrough = def => def.store || def.belt
 const count = inventory => Object.values(inventory).reduce((sum, n) => sum + n, 0)
 const add = (inventory, id, n) => { inventory[id] = (inventory[id] || 0) + n }
@@ -144,7 +148,7 @@ export function validMachine(m) {
   const inputs = passThrough(def) ? [] : accepts({id: m.id})
   if (!Object.entries(m.input).every(([id, n]) => inputs.includes(id) && integer(n, INPUT))) return false
   if (!Object.entries(m.output).every(([id, n]) => items.includes(id) && integer(n, 500) && n > 0)) return false
-  const limit = passThrough(def) ? def.capacity : m.id === 'harvester' ? OUTPUT + 3 : OUTPUT
+  const limit = passThrough(def) ? def.capacity : m.id === 'harvester' ? HARVEST_LIMIT : OUTPUT
   if (count(m.output) > limit || (m.inlet !== undefined && !integer(m.inlet, 3))) return false
   if (m.scan !== undefined && !integer(m.scan, field.length - 1)) return false
   if (m.recipe !== undefined && !(list && (m.recipe === 'auto' || list.some(r => r.out === m.recipe)))) return false

@@ -12,7 +12,7 @@
 npm start
 ```
 
-打开 <http://127.0.0.1:17890>。在同一局域网的手机上测试时可用 `HOST=0.0.0.0 npm start`，再用手机打开电脑的局域网地址和端口。离线安装需要 HTTPS 或 localhost。普通静态托管可以运行游戏，帐号和云存档需要配套 Node 服务。静态部署只发布 index.html、style.css、manifest.webmanifest、icon.svg、sw.js、version.json、src/ 和 vendor/，不要发布 server/。
+打开 <http://127.0.0.1:17890>。在同一局域网的手机上测试时可用 `HOST=0.0.0.0 npm start`，再用手机打开电脑的局域网地址和端口。离线安装需要 HTTPS 或 localhost。普通静态托管可以运行游戏，帐号和云存档需要配套 Node 服务。静态部署只发布 index.html、style.css、manifest.webmanifest、icon.svg、icon-*.png、sw.js、version.json、src/ 和 vendor/，不要发布 server/。
 
 ## 玩法
 
