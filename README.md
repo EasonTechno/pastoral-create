@@ -14,7 +14,7 @@
 | macOS | [Apple Silicon 与 Intel 通用版](releases/Pastoral-Create-v3-macOS-universal.zip) |
 | 多人和云存档服务 | [Node.js 22+ 服务包](releases/Pastoral-Valley-Server.zip) |
 
-[安装、操作与构建说明](godot/README.md) · [开服指南](valley-server/README.zh.md) · [模组示例](docs/valley/mods/) · [文件校验值](releases/SHA256SUMS)
+[安装、操作与构建说明](godot/README.md) · [开服指南](valley-server/README.zh.md) · [模组示例](docs/valley/mods/) · [文件校验值](releases/SHA256SUMS) · [验证记录](docs/valley/verification.md)
 
 单人离线即可游玩。联机请使用自己或朋友搭建的服务器。Windows 未签名，macOS 使用未公证的临时签名，Android 可侧载调试包。原生版使用独立于 v2 的存档和服务。
 

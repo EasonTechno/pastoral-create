@@ -61,6 +61,7 @@ func go():
  a=preload("res://main.tscn").instantiate()
  DirAccess.make_dir_recursive_absolute(temp)
  a.storage._root=temp
+ a.ui.defer_buttons=OS.get_environment("TEST_TOUCH")=="1"
  root.add_child(a)
  await frames(5)
  await click("开启新农庄")

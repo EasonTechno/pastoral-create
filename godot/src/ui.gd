@@ -8,6 +8,7 @@ const TONES={
  "green":["347966","1c4943","fff6d3"], "red":["b64835","662524","fff0c7"],
  "dark":["393d3b","21262d","ffe3a8"], "cream":["ffefc9","85452b","553124"],
  "glass":["192d33df","1f3236","fff0c9"],"sky":["356e86","184656","fff6d3"]}
+var defer_buttons=OS.has_feature("mobile")
 var cache={}
 var frames={}
 
@@ -111,7 +112,9 @@ func btn(parent,text,callback,icon_id="",kind="plain",width=0,height=54):
   b.add_theme_constant_override("h_separation",9)
   b.icon_alignment=HORIZONTAL_ALIGNMENT_CENTER if not text else HORIZONTAL_ALIGNMENT_LEFT
   if text:b.alignment=HORIZONTAL_ALIGNMENT_CENTER
- if callback:b.pressed.connect(callback)
+ # A touch release may still be bubbling through a ScrollContainer when
+ # its button swaps screens. Let the viewport finish routing it first.
+ if callback:b.pressed.connect(callback,CONNECT_DEFERRED if defer_buttons else 0)
  parent.add_child(b)
  return b
 
