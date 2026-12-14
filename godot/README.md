@@ -1,4 +1,4 @@
-# 发条农庄 · 星穗谷 3.3
+# 发条农庄 · 星穗谷 3.3.1
 
 ![星穗谷主页](../docs/valley/title.png)
 
@@ -15,7 +15,11 @@
 
 Godot 版独立保存，不读写网页版 v2 的存档。游戏在本机提供三个位置，约每 12 秒、切到后台及正常退出时自动保存。打开「存档管理」即可复制、恢复备份或删除。每个位置只有一份轮换备份，长期归档请另存副本。
 
-本机数据目录是 Godot 的 `user://`，使用自定义目录名 `PastoralValley`。桌面版依平台位于用户的 AppData/Roaming、Library/Application Support 或 XDG 数据目录。请先关闭游戏再复制文件。安卓 3.3 与本仓库的 3.0、3.1、3.2 使用同一包名和签名，可直接覆盖安装。卸载手机应用可能同时移除本机数据，换机前先上传云档。云端覆盖与下载均需主动操作。
+本机数据目录是 Godot 的 `user://`，使用自定义目录名 `PastoralValley`。桌面版依平台位于用户的 AppData/Roaming、Library/Application Support 或 XDG 数据目录。请先关闭游戏再复制文件。安卓 3.3.1 与本仓库的 3.0、3.1、3.2、3.3.0 使用同一包名和签名，可直接覆盖安装。卸载手机应用可能同时移除本机数据，换机前先上传云档。云端覆盖与下载均需主动操作。
+
+## 横屏与屏幕边距
+
+游戏会自动读取系统提供的可用区域和摄像头开孔位置。建议先保留「自动」。如果使用曲面屏、厚边手机壳或全屏手势，可以到[游戏设置](../docs/valley/wide-settings.png)选择「屏幕边距 → 稍宽」或「加宽」。按钮和提示会向内移动，背景和渐暗遮罩仍覆盖到屏幕边缘。此设置保存在本机，适用于全部农庄。Android 允许按系统偏好切换横屏方向。
 
 ## 从第一垄麦子出发
 
@@ -85,12 +89,14 @@ godot --path godot
 
 [导出预设](export_presets.cfg) 包含三个桌面平台和 Android。请使用匹配的 4.4.1 导出模板。Android 需要自行配置 SDK、JDK 和签名，商店发布时使用自己的正式密钥和唯一包名。仓库不含签名密钥。Windows 的发布包另行写入应用图标。第三方声明位于 [notices](notices/)。
 
+本仓库的 Android 测试包使用深色系统启动背景。要在相同的 Godot 4.4.1 模板上复现，先导出未签名的 APK，再执行 `python3 tools/valley-android-splash.py unsigned.apk themed.apk --aapt2 /path/to/aapt2`，之后用 Android SDK 的 zipalign 对齐并签名。该工具对两个启动样式及 ZIP 内容执行校验，模板不符时会停止。导出其他应用时请使用该应用自己的主题。
+
 测试需要 Node.js 22 或更新版本。以下命令在仓库根目录执行。网络集成测试会在本机随机端口启动测试服务和两个 Godot 进程。
 
 ```sh
 GODOT=/path/to/godot sh tools/test-valley.sh
 ```
 
-在有图形显示的环境下，运行 `SCREEN=/absolute/path/shot- godot --path godot --script res://tests/preview.gd` 可逐屏导出界面截图。替换为 `res://tests/cameras.gd` 可检查三种视角和季节。运行 `godot --path godot --fixed-fps 30 --script res://tests/opening.gd` 可重制启动图。设定 `OVERTURE=/absolute/path/intro-` 则导出五组横屏比例各四帧。使用 `--fixed-fps 30 --write-movie /absolute/path/farm.avi --script res://tests/harvest_film.gd` 可录制新农庄的触控演示与昼夜延时。
+在有图形显示的环境下，运行 `SCREEN=/absolute/path/shot- godot --path godot --script res://tests/preview.gd` 可逐屏导出界面截图。替换为 `res://tests/cameras.gd` 可检查三种视角和季节。运行 `godot --path godot --fixed-fps 30 --script res://tests/opening.gd` 可重制启动图。设定 `OVERTURE=/absolute/path/intro-` 则导出七种横屏尺寸各四帧。使用 `--fixed-fps 30 --write-movie /absolute/path/farm.avi --script res://tests/harvest_film.gd` 可录制新农庄的触控演示与昼夜延时。
 
 正交镜头手势位于 `src/survey.gd`。手绘树冠、作物、矿石和地面分别由 `src/woodcut.gd`、`src/sheaves.gd`、`src/minerals.gd` 和 `src/ground_art.gd` 生成。场景色阶与描线位于 `assets/print.gdshader`，界面在此之后单独绘制。三渲二材质与轮廓位于 `assets/gouache.gdshader` 和 `assets/ink.gdshader`。农夫、动物、植被与作物网格由 `src/atelier.gd`、`src/pets.gd`、`src/grove.gd` 和 `src/harvest_art.gd` 生成。触控手势由 `src/touch.gd` 处理。要重制基础体素资产和图标，在能加载 sharp 的 Node.js 环境中运行 `node tools/valley-art.mjs`。

@@ -12,6 +12,9 @@ const PAGES={
  "book":["book","农庄手记"],"home":["home","农舍"],"animal":["milk","牧场伙伴"],
  "fish":["fish","河湾垂钓"],"map":["map","探索星图"],"help":["book","谷中指南"]}
 const LOOK_NAMES=["麦穗金","松针绿","莓果红","鸢尾紫","海盐蓝"]
+const Fit=preload("res://src/screen_fit.gd")
+var safe_area=Rect2()
+var title_shade=TextureRect.new()
 var layer=CanvasLayer.new()
 var base=Control.new()
 var modal=Control.new()
@@ -47,6 +50,10 @@ var hit_point=Vector2.ZERO
 
 func interface():
  add_child(layer)
+ layer.add_child(title_shade)
+ title_shade.mouse_filter=Control.MOUSE_FILTER_IGNORE
+ title_shade.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
+ Fit.cover(title_shade)
  for node in [base,modal,confirm,notices]:
   layer.add_child(node)
   node.mouse_filter=Control.MOUSE_FILTER_IGNORE
@@ -73,9 +80,19 @@ func interface():
  toast_label=ui.label(row,"",19,"fff5d1")
  toast_box.mouse_filter=Control.MOUSE_FILTER_IGNORE
  toast_box.hide()
+ fit_interfaces(Fit.display(get_viewport(),settings.margin))
  base.resized.connect(func():
   if toast_box.visible:place_toast.call_deferred())
  build_screen()
+
+func fit_interfaces(area):
+ if not area.has_area():return
+ safe_area=area
+ for node in [base,notices,arrival]:
+  if is_instance_valid(node):Fit.place(node,area)
+ for holder in [modal,confirm]:
+  if holder.get_child_count():Fit.place(holder.get_child(-1),area,Vector2(1032,666))
+ if toast_box and toast_box.visible:place_toast.call_deferred()
 
 func toast(message):
  if not is_instance_valid(toast_box) or not message:return
@@ -87,8 +104,8 @@ func toast(message):
 
 func place_toast():
  var size=toast_box.get_combined_minimum_size()
- var area=get_viewport().get_visible_rect().size
- var y=area.y-62 if page else (area.y-226. if playing else 32.)
+ var area=notices.size
+ var y=area.y-size.y-10. if page else (area.y-226. if playing else 32.)
  toast_box.size=size
  toast_box.position=Vector2((area.x-size.x)*.5,y)
  toast_box.modulate.a=1.
@@ -97,10 +114,11 @@ func shade(node):
  var bg=ColorRect.new()
  bg.color=Color("0819239f")
  node.add_child(bg)
- ui.anchor(bg,0,0,1,1)
+ Fit.cover(bg)
+ bg.mouse_filter=Control.MOUSE_FILTER_STOP
  var c=CenterContainer.new()
  node.add_child(c)
- ui.anchor(c,0,0,1,1)
+ Fit.place(c,safe_area,Vector2(1032,666))
  return c
 
 func ask(message,action):
@@ -154,6 +172,7 @@ func open(id):
  ui.clear(modal)
  toast_box.hide()
  base.visible=false
+ title_shade.hide()
  page=id
  feedback=""
  if id=="new":
@@ -231,6 +250,7 @@ func build_screen():
  if playing:build_hud()
  else:welcome()
  base.visible=page==""
+ title_shade.visible=not playing and not page
  ui.fade(base)
 
 func build_hud():pass
@@ -246,15 +266,11 @@ func outline(l,size=6,color="45291e",offset=0):
  return l
 
 func welcome():
- var dark=TextureRect.new()
  var strip=GradientTexture1D.new()
  strip.gradient=Gradient.new()
- strip.gradient.offsets=PackedFloat32Array([0.,.24,.46,1.])
- strip.gradient.colors=PackedColorArray([Color("0e2a3ad0"),Color("13334e90"),Color("12394a00"),Color("142e3b00")])
- dark.texture=strip
- dark.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
- base.add_child(dark)
- ui.anchor(dark,0,0,1,1)
+ strip.gradient.offsets=PackedFloat32Array([0.,.24,.46,.78,.92,1.])
+ strip.gradient.colors=PackedColorArray([Color("0e2a3ad0"),Color("13334e90"),Color("12394a00"),Color("142e3b00"),Color("1037491e"),Color("10374961")])
+ title_shade.texture=strip
  var column=ui.v(base,11)
  ui.anchor(column,.066,.5,.066,.5,0,-310,352,310)
  var logo=TextureRect.new()
@@ -297,7 +313,7 @@ func welcome():
    var hover=front.duplicate()
    hover.bg_color=front.bg_color.lightened(.09) if state=="hover" else front.bg_color.darkened(.09)
    button.add_theme_stylebox_override(state,hover)
- var ver=outline(ui.label(base,"星穗谷   ·   v3.3.0",16,"fff1ca"),5,"293637")
+ var ver=outline(ui.label(base,"星穗谷   ·   v"+ProjectSettings.get_setting("application/config/version",""),16,"fff1ca"),5,"293637")
  ui.anchor(ver,1,1,1,1,-175,-44,-20,-14)
  ver.horizontal_alignment=HORIZONTAL_ALIGNMENT_RIGHT
 
@@ -415,6 +431,11 @@ func options():
   ui.btn(row,"精简" if option else "完整",setting.bind("reduced",option),"","green" if option==settings.reduced else "cream",160,50)
  if touch:
   row=ui.h(group)
+  ui.label(row,"屏幕边距",21)
+  ui.space(row)
+  for i in 3:
+   ui.btn(row,["自动","稍宽","加宽"][i],setting.bind("margin",i),"","green" if settings.margin==i else "cream",135,50)
+  row=ui.h(group)
   for pair in [["floating","浮动摇杆"],["brush","连续农活"],["haptic","触感反馈"]]:
    if pair[0]=="floating" and settings.survey:continue
    if pair[0]=="haptic" and not OS.has_feature("android"):continue
@@ -435,6 +456,7 @@ func options():
 func setting(id,value):
  settings[id]=value
  if id=="reduced":ui.reduced=value
+ if id=="margin":fit_interfaces(Fit.display(get_viewport(),value))
  if id=="survey" and playing:
   remember_view()
   reset_camera()

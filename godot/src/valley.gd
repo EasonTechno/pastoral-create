@@ -284,6 +284,12 @@ class TileBatch:
 var _tile_batches={}
 var _trees={}
 var _camera_heights={}
+var _relief={}
+var _lens_center=Vector2.ZERO
+var _lens_angle=0.
+var _lens_pitch=0.
+var _lens_extent=Vector2.ZERO
+var _lens_dirty=true
 
 func _mark_cell(x:int,z:int)->Vector2i:
  var k=Vector2i(floori(float(x)/C),floori(float(z)/C))
@@ -298,8 +304,11 @@ func dirty(k):
  var a=k.split(",")
  var x=int(a[0])
  var z=int(a[1])
- var cache=_tile_batches.get(_mark_cell(x,z))
+ var key=_mark_cell(x,z)
+ if _relief.erase(key):_lens_dirty=true
+ var cache=_tile_batches.get(key)
  if not cache or cache.edited_heights.get(k)!=s.edits.get(k,{}).get("h"):
+  if survey:_lens_dirty=true
   # Adjacent tile sidewalls depend on this elevation, even across a seam.
   for move in [Vector2i.LEFT,Vector2i.RIGHT,Vector2i.UP,Vector2i.DOWN]:
    _mark_cell(x+move.x,z+move.y)
@@ -320,41 +329,172 @@ func _stream_axis(position_:float,previous:int)->int:
  if offset>=-2. and offset<C+2.:return previous
  return floori((position_+.5)/C)
 
+# Every entry point uses the same world-space width budget, including a
+# desktop save opened on a wider phone and the drifting title camera.
+func survey_zoom(value:float)->float:
+ var viewport=get_viewport().get_visible_rect().size
+ var aspect=maxf(1.,viewport.x/maxf(1.,viewport.y))
+ return clampf(value,5.5,maxf(5.5,minf(23.,49./aspect)))
+
+func fit_survey():
+ if not survey or s.is_empty():return
+ stream(false,true)
+ survey_lens()
+
+func _survey_origin()->Vector2:
+ return survey_center+Vector2(.48*sin(time*.21),0.) if title else survey_center
+
+func _survey_angle()->float:
+ return survey_yaw+sin(time*.11)*.041 if title else survey_yaw
+
+# Only fringe chunks can enter the frame solely because of their elevation.
+# Cache their actual range, invalidated by dirty(), instead of keeping a
+# wide ring of empty terrain just in case a player has built a high tower.
+func _survey_relief(k:Vector2i)->Vector2:
+ if _relief.has(k):return _relief[k]
+ var lo=0
+ var hi=0
+ for x in range(k.x*C,k.x*C+C):
+  for z in range(k.y*C,k.y*C+C):
+   var h=fields.elevation(s,x,z)
+   lo=mini(lo,h)
+   hi=maxi(hi,h)
+ var heights=Vector2(lo,hi)
+ _relief[k]=heights
+ return heights
+
+# The projected chunk box deliberately overestimates its two outer corners.
+# At the fringe, test the actual columns before paying for a whole chunk.
+# Only trees need the wider allowance for overhanging crowns and shadows.
+func _survey_edge(k:Vector2i,offset:Vector2,extent:Vector2,sine:float,cosine:float,angle:float)->bool:
+ var step_x=Vector2.from_angle(angle)
+ var step_z=Vector2(-step_x.y,step_x.x)
+ var corner=offset-(step_x+step_z)*((C-1)*.5)
+ var base=k*C
+ var depth=extent.y/sine
+ for i in C:
+  var column=corner+step_x*i
+  for j in C:
+   var p=column+step_z*j
+   var side=absf(p.x)-extent.x
+   if side>4.3:continue
+   var h=fields.elevation(s,base.x+i,base.y+j)
+   var top=p.y-h*cosine/sine
+   var back=-maxf(top,p.y)-depth
+   var front=minf(top,p.y)-depth
+   if back>4.3 or front>.82+4.8/sine:continue
+   if side<1.64 and back<1.64 and front<1.64+2.5/sine:return true
+   if W.feature(s,base.x+i,base.y+j) in W.TREES:return true
+ return false
+
+func _survey_queue(c:Vector2i,force:bool)->int:
+ survey_size=survey_zoom(survey_size)
+ var vp=get_viewport().get_visible_rect().size
+ var extent=Vector2(vp.x/maxf(1.,vp.y),1.)*(survey_size*.5)
+ var origin=_survey_origin()
+ var angle=_survey_angle()
+ # The idle path contains no terrain scans or sorting. Sub-tile motion and
+ # title sway spend a small part of the overlap already loaded at the edges.
+ var motion=origin.distance_to(_lens_center)+absf(angle-_lens_angle)*64.+extent.distance_to(_lens_extent)*1.7
+ if not force and not _lens_dirty and c==center and survey_pitch==_lens_pitch and motion<.8:return 0
+ _lens_center=origin
+ _lens_angle=angle
+ _lens_pitch=survey_pitch
+ _lens_extent=extent
+ _lens_dirty=false
+ center=c
+ if _relief.size()>256:_relief.clear()
+ build_queue.clear()
+
+ # Project each 8x8 square onto both camera axes. A level at height h
+ # shifts up by h*cos(pitch). Beyond the floor include crowns up to 4.8
+ # screen units above their roots and 3.4 world units of dappled shade.
+ var sine=sin(survey_pitch)
+ var cosine=cos(survey_pitch)
+ var half=C*.5*(absf(cos(angle))+absf(sin(angle)))
+ var halo=3.4
+ var spare=4. if detail==0 else 8.
+ var width=extent.x+halo+spare
+ var depth=(extent.y+4.8+17.*cosine)/sine+spare
+ var radius=ceili((Vector2(width,depth).length()+half+9.)/C)
+ var candidates=[]
+ var ranks={}
+ var required=0
+ for dx in range(-radius,radius+1):
+  for dz in range(-radius,radius+1):
+   var key=c+Vector2i(dx,dz)
+   var offset=(Vector2(key*C)+Vector2.ONE*((C-1)*.5)-origin).rotated(angle)
+   var lateral=absf(offset.x)-half-extent.x-halo
+   if lateral>spare:continue
+   var back=-offset.y-half-extent.y/sine-halo
+   var front=offset.y-half-(extent.y+4.8)/sine
+   if back>spare+3.*cosine/sine or front>spare+17.*cosine/sine:continue
+   if back>.8 or front>.8:
+    var heights=_survey_relief(key)
+    back+=heights.x*cosine/sine
+    front-=heights.y*cosine/sine
+   var gap=maxf(lateral,maxf(front,back))
+   if gap>spare:continue
+   if gap<=.8 and gap> -5. and not _survey_edge(key,offset,extent,sine,cosine,angle):
+    gap=.81+clampf(gap+5.,0.,5.)*.4
+   ranks[key]=gap
+   candidates.append(key)
+   if gap<=.8:required+=1
+ candidates.sort_custom(func(a,b):return ranks[a]<ranks[b])
+
+ # Fill actual gaps before rendering. Draw existing tiles at their old
+ # detail until the normal per-frame budget can refine them. Spare chunks
+ # reuse the previous mobile/desktop allocation (61/97), not another ring.
+ var wanted={}
+ var missing=0
+ var refine=[]
+ var keep=maxi(required,61 if detail==0 else 97)
+ for i in mini(keep,candidates.size()):
+  var key=candidates[i]
+  wanted[key]=true
+  if not chunks.has(key):
+   build_queue.append(key)
+   if i<required:missing+=1
+  elif chunks[key].get_meta("near")!=((key-c).length_squared()<=8):
+   refine.append(key)
+ build_queue.append_array(refine)
+ for k in chunks.keys():
+  if not wanted.has(k):_retire_chunk(k)
+ return missing
+
 func stream(initial=false,arrival=false):
  if initial:
   _trees.clear()
   _tile_batches.clear()
+  _relief.clear()
+  _lens_dirty=true
  var origin=survey_center if survey else Vector2(s.player.x,s.player.z)
  var c=Vector2i(_stream_axis(origin.x,center.x),_stream_axis(origin.y,center.y))
- if c!=center:
+ var amount=1 if detail==0 else 2
+ if survey:
+  amount=maxi(amount,_survey_queue(c,initial or arrival))
+ elif c!=center:
   center=c
   _camera_heights.clear()
   build_queue.clear()
-  var r=4+mini(detail,1) if survey else 3+detail
+  var r=3+detail
   var radius_sq=(r+.45)*(r+.45)
   for k in chunks.keys():
    if (k-c).length_squared()>radius_sq:_retire_chunk(k)
-  # Keep the previous level of detail visible until the replacement is
-  # ready. Promote nearby terrain before the horizon and downgrade last.
   var priority={}
-  var forward=Vector2.ZERO if survey else Vector2(-sin(yaw),-cos(yaw))
+  var forward=Vector2(-sin(yaw),-cos(yaw))
   for a in range(-r,r+1):
    for b in range(-r,r+1):
     var delta=Vector2i(a,b)
     var k=c+delta
     var d=delta.length_squared()
     if d>radius_sq:continue
-    var near=d<=(8 if survey else 5)
+    var near=d<=5
     if chunks.has(k) and chunks[k].get_meta("near")==near:continue
     priority[k]=d-.4*Vector2(delta).dot(forward)+(50 if chunks.has(k) and not near else 0)
-    if survey:
-     var offset=(Vector2(k*C)+Vector2(3.5,3.5)-survey_center).rotated(survey_yaw)
-     priority[k]=(offset*Vector2(.74,1.)).length_squared()+(2400 if chunks.has(k) and not near else 0)
     build_queue.append(k)
   build_queue.sort_custom(func(a,b):return priority[a]<priority[b])
- var amount=(21 if detail==0 else build_queue.size()) if initial else (1 if detail==0 else 2)
- if survey:
-  amount=25 if initial or arrival or chunks.is_empty() else (2 if detail>0 else 1)
+  if initial:amount=21 if detail==0 else build_queue.size()
  for i in mini(amount,build_queue.size()):
   var k=build_queue.pop_front()
   chunk(k)
@@ -435,7 +575,7 @@ func tile(a,g,x,z,near):
  else:col=Color({"path":"e3b971","sand":"edc783","glass":"72d4de","stone":"8a8592","brick":"b7573a","plank":"ae693d"}.get(type,"ad7547")).darkened(.12*r)
  if s.plots.has(k):col=Color("75432d" if s.plots[k].wet>0 else "a97247")
  var f=W.feature(s,x,z)
- fields.paint(self,g,x,z,h,type,col,water,near,f)
+ fields.paint(self,g,x,z,h,type,col,water,near or (survey and s.edits.has(k)),f)
  if water or W.building(s,x,z)!="" or W.bridge(s,x,z):return
  if f in W.TREES:
   if survey:woodcut.plant(self,g,f,x,h,z,t)
@@ -479,16 +619,17 @@ func pan_to(destination:Vector2):
  camera_move()
 
 func survey_lens():
- var heading=survey_yaw
- var pitch_=survey_pitch
- var target=Vector3(survey_center.x,0,survey_center.y)
- if title:
-  heading+=sin(time*.11)*.041
-  target.x+=.48*sin(time*.21)
+ var origin=_survey_origin()
+ var target=Vector3(origin.x,0,origin.y)
+ # Keep even a 17-high column at the lower screen edge in front of the
+ # near plane. Orthographic scale is independent of camera distance.
+ var depth=maxf(34.,(18.5+survey_size*.5*cos(survey_pitch))/sin(survey_pitch))
  camera.projection=Camera3D.PROJECTION_ORTHOGONAL
  camera.size=survey_size
- camera.rotation=Vector3(-pitch_,heading,0.)
- camera.position=target+camera.basis.z*34.
+ camera.rotation=Vector3(-survey_pitch,_survey_angle(),0.)
+ camera.position=target+camera.basis.z*depth
+ if sun.shadow_enabled:
+  sun.directional_shadow_max_distance=maxf(46.,depth+(survey_size*.5*cos(survey_pitch)+4.)/sin(survey_pitch))
  gate.visible=true
  hero.visible=false
  for house in houses.values():house.visible=true
@@ -498,6 +639,7 @@ func camera_move():
  if survey:
   survey_lens()
   return
+ if camera.projection!=Camera3D.PROJECTION_PERSPECTIVE:sun.directional_shadow_max_distance=46.
  camera.projection=Camera3D.PROJECTION_PERSPECTIVE
  var p=s.player
  var angle=pitch if mode!=2 else bird_pitch
@@ -557,7 +699,7 @@ func pick(point:Vector2)->Dictionary:
  var near_edge={}
  if survey:
   # Start just above the local roofline instead of scanning empty sky.
-  var start=maxf(0.,(origin.y-14.)/maxf(.01,-ray.y))
+  var start=maxf(0.,(origin.y-19.)/maxf(.01,-ray.y))
   origin+=ray*start
   x=roundi(origin.x)
   z=roundi(origin.z)

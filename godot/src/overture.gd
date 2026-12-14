@@ -1,6 +1,7 @@
 extends CanvasLayer
 ## The loading art is independent of the village resources. Draw it before
 ## starting the threaded request and keep it on top through shader warmup.
+const Fit=preload("res://src/screen_fit.gd")
 const GAME="res://main.tscn"
 const DURATION=3.68
 const OPENING=preload("res://src/overture_art.gd")
@@ -24,6 +25,10 @@ var request_ok=false
 func _ready():
  var prefs=Storage.new().settings()
  art.reduced=bool(prefs.get("reduced",false))
+ var margin=prefs.get("margin",0)
+ if margin is int or margin is float:art.extra_margin=clampi(int(margin),0,2)
+ _fit_opening()
+ get_viewport().size_changed.connect(_fit_opening)
  volume=clampf(float(prefs.get("volume",.54)),0.,1.) if prefs.get("music",true) else 0.
  add_child(art)
  art.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -42,6 +47,9 @@ func _ready():
  feedback.offset_top=-170
  feedback.offset_bottom=-110
 
+func _fit_opening():
+ art.safe_area=Fit.display(get_viewport(),art.extra_margin)
+
 func _input(e):
  if (e is InputEventScreenTouch and e.pressed) or (e is InputEventMouseButton and e.pressed) or (e is InputEventKey and e.pressed):
   if stage<0:
@@ -52,6 +60,7 @@ func _input(e):
 
 func _process(delta):
  var dt=minf(delta,.10)
+ if int((intro+dt)*3.)!=int(intro*3.):_fit_opening()
  intro+=dt
  if stage<0:return
  if stage==0:

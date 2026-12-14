@@ -5,6 +5,7 @@ const SHORTCUTS={KEY_L:"almanac",KEY_TAB:"bag",KEY_I:"bag",KEY_T:"craft",KEY_B:"
 var thumbs=preload("res://src/touch.gd").new()
 var reticle
 var last_pointer=Vector2(-1,-1)
+var inset_poll=0.
 
 func _ready():
  if OS.has_feature("mobile"):settings.detail=0
@@ -16,7 +17,7 @@ func _ready():
  print_layer.material.shader=preload("res://assets/print.gdshader")
  layer.add_child(print_layer)
  layer.move_child(print_layer,0)
- ui.anchor(print_layer,0,0,1,1)
+ Fit.cover(print_layer)
  living=preload("res://src/living.gd").new()
  layer.add_child(living)
  layer.move_child(living,1)
@@ -39,6 +40,13 @@ func down(key):
 func _process(delta):
  if not initialized:return
  var dt=minf(delta,.125)
+ if OS.has_feature("mobile"):
+  # Gesture bars and cutouts can change without a viewport resize.
+  inset_poll-=dt
+  if inset_poll<=0.:
+   inset_poll=.5
+   var current=Fit.display(get_viewport(),settings.margin)
+   if not safe_area.is_equal_approx(current):fit_interfaces(current)
  if not touch:hover_hint(dt)
  if toast_t>0.:
   toast_t-=delta
@@ -211,22 +219,8 @@ func clear_pointers():
 
 func _fit_touch():
  clear_pointers()
- if not OS.has_feature("mobile"):return
- var safe=DisplayServer.get_display_safe_area()
- if safe.size.x<=0 or safe.size.y<=0:return
- var screen=get_viewport().get_screen_transform().affine_inverse()
- var a=screen*Vector2(safe.position)
- var b=screen*Vector2(safe.end)
- var size=get_viewport().get_visible_rect().size
- var inset=Vector2(maxf(0.,a.x),maxf(0.,a.y))
- var edge=Vector2(maxf(0.,size.x-b.x),maxf(0.,size.y-b.y))
- var scale=min(1.,(size.x-inset.x-edge.x)/1280.,(size.y-inset.y-edge.y)/650.)
- if scale<.65:return
- base.scale=Vector2.ONE*scale
- base.offset_left=inset.x
- base.offset_top=inset.y
- base.offset_right=(size.x-edge.x-inset.x)/scale+inset.x-size.x
- base.offset_bottom=(size.y-edge.y-inset.y)/scale+inset.y-size.y
+ fit_interfaces(Fit.display(get_viewport(),settings.margin))
+ if initialized and world.survey:world.fit_survey()
 
 func update_journey():
  # Never replace a toolbar while it has a pointer owner. A long brush or

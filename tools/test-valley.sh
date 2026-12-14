@@ -15,7 +15,7 @@ run() {
 run --import
 export PACKS_UI=1
 run --fixed-fps 30 --script res://tests/boot.gd
-for suite in farm story packs storage industry guild kitchen expedition apiary theatre voyage streaming touch survey journey network_lobby controls preview; do
+for suite in farm story packs storage industry guild kitchen expedition apiary theatre voyage streaming frustum touch survey journey edges network_lobby controls preview; do
     run --script "res://tests/$suite.gd"
 done
 TEST_TOUCH=1 run --script res://tests/controls.gd

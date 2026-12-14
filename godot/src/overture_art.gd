@@ -5,6 +5,8 @@ var clock:float=0.
 var progress:float=0.
 var ready_to_play:bool=false
 var reduced:bool=false
+var extra_margin=0
+var safe_area=Rect2()
 
 const SKY=preload("res://assets/overture_day.webp")
 const BALLOON=preload("res://assets/overture_balloon.webp")
@@ -25,11 +27,16 @@ var _origin:=Vector2.ZERO
 var _time:=0.
 var _span:=1280.
 var _arrival:=0.
+var _shade=GradientTexture1D.new()
 var _skip_plate:=StyleBoxFlat.new()
 
 func _ready():
  mouse_filter=Control.MOUSE_FILTER_IGNORE
  texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+ _shade.gradient=Gradient.new()
+ _shade.gradient.offsets=PackedFloat32Array([0.,.045,.14,.3,.7,.86,.955,1.])
+ var ink=Color("103749")
+ _shade.gradient.colors=PackedColorArray([Color(ink,.38),Color(ink,.20),Color(ink,.044),Color(ink,0.),Color(ink,0.),Color(ink,.044),Color(ink,.20),Color(ink,.38)])
  _skip_plate.bg_color=Color(.046,.153,.171,.83)
  _skip_plate.set_corner_radius_all(20)
  _skip_plate.set_border_width_all(1)
@@ -41,7 +48,7 @@ func _pose(at:=Vector2.ZERO,angle:=0.,factor:=1.):
 func _draw():
  if size.x<1 or size.y<1:return
  # Keep the horizon at the same height. Wide screens uncover the painted wings.
- _unit=maxf(size.y/720.,size.x/1796.)
+ _unit=maxf((size.y+4.)/720.,(size.x+4.)/1788.)
  _span=size.x/_unit
  _origin=size*.5-CENTER*_unit
  _time=4. if reduced else maxf(clock,0.)
@@ -72,6 +79,10 @@ func _draw():
   if k%6==1:_spark(Vector2(x,y),5.*flash,SUN)
  _ferry(lift)
  _meadow()
+ # The painted scene moves and scales. The edge wash always stays in
+ # screen space and extends past the last row of physical pixels.
+ draw_set_transform(Vector2.ZERO)
+ draw_texture_rect(_shade,Rect2(Vector2.ZERO,size).grow(3.),false)
  _pollen()
  _wordmark()
  if progress>=0.:_meter()
@@ -198,7 +209,10 @@ func _wordmark():
 
 func _meter():
  var p=1. if ready_to_play else clampf(progress,0.,1.)
- var y=635.
+ var usable=safe_area if safe_area.has_area() else Rect2(Vector2.ZERO,size)
+ var bottom=(usable.end.y-_origin.y)/_unit
+ var right=(usable.end.x-_origin.x)/_unit
+ var y=minf(635.,bottom-72.)
  _pose()
  # A fine enamel track with a brass edge and a moving star.
  for t in [[23.,Color("173841")],[18.,Color("e6b469")],[14.,Color("314946")]]:
@@ -217,11 +231,11 @@ func _meter():
   _spark(edge,7.,GOLD)
   _spark(edge+Vector2(s*14.,0),3.7,SUN)
  var status="晨风已至" if ready_to_play else "正在唤醒山谷    %d%%"%roundi(100.*p)
- var where=Vector2(440.,684.)
+ var where=Vector2(440.,y+49.)
  draw_string_outline(LETTER,where,status,HORIZONTAL_ALIGNMENT_CENTER,400.,22,7,Color("173642"))
  draw_string(LETTER,where,status,HORIZONTAL_ALIGNMENT_CENTER,400.,22,Color("fff4c6"))
  if not ready_to_play:
-  var skip=Vector2(640.+_span*.5-137.,664.)
+  var skip=Vector2(minf(640.+_span*.5-137.,right-75.),y+29.)
   draw_style_box(_skip_plate,Rect2(skip-Vector2(57.,20.),Vector2(114.,40.)))
   draw_string(LETTER,skip+Vector2(-42.,7.),"轻点跳过",HORIZONTAL_ALIGNMENT_CENTER,73.,18,SUN)
   for j in 2:

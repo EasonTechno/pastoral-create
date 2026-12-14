@@ -19,8 +19,7 @@ func zoom(a,next,at,prev):
  var v=a.world
  var middle=a.get_viewport().get_visible_rect().get_center()
  var anchor=v.survey_center+v.screen_delta(prev-middle)
- var ratio=middle.x/maxf(1.,middle.y)
- v.survey_size=clampf(next,5.5,minf(23.,49./maxf(1.,ratio)))
+ v.survey_size=v.survey_zoom(next)
  v.pan_to(anchor-v.screen_delta(at-middle))
 
 func _down(a,idx,pos):
