@@ -4,7 +4,7 @@
 
 ## 本机与局域网
 
-准备 Node.js 22 或更新版本。保留整个 `valley-server` 目录，包括自带的 WebSocket 依赖。以下命令在项目根目录执行，无需 npm 安装。
+准备 Node.js 22 或更新版本。保留整个 `valley-server` 目录，包括自带的 WebSocket 依赖。以下命令在项目根目录执行，无需 npm 安装。下载服务端压缩包后也可以在解压目录运行 start.cmd（Windows）或 start.sh（Linux、macOS），默认仅允许本机连接。
 
 ```sh
 node valley-server/server.mjs

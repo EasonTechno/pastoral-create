@@ -27,6 +27,7 @@ const GAME_OPS = new Set([
   'talk',
   'gift',
   'fish',
+  'upgrade',
   'buy',
   'sleep',
   'travel',
