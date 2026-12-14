@@ -12,6 +12,8 @@
 
 ![触屏操作](docs/valley/mobile.png)
 
+[观看触控演示](docs/valley/gestures.mp4) · [查看旧版同机位](docs/valley/mobile-3.0.png) · [第一人称](docs/valley/aim.png) · [冬日黄昏](docs/valley/winter.png)
+
 | 平台 | 下载 |
 | --- | --- |
 | Android 横屏测试版 | [APK · ARMv7、ARM64、x86-64](releases/Pastoral-Create-v3-Android.apk) |

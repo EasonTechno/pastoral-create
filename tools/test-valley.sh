@@ -18,6 +18,7 @@ for suite in farm story packs storage industry streaming touch network_lobby con
     run --script "res://tests/$suite.gd"
 done
 TEST_TOUCH=1 run --script res://tests/controls.gd
+run --fixed-fps 30 --script res://tests/gestures.gd
 node --test valley-server/server.test.mjs
 node valley-server/test-godot.mjs "$GODOT_BIN"
 node valley-server/test-godot.mjs "$GODOT_BIN" --session
