@@ -1,6 +1,7 @@
 extends RefCounted
 
 const TREES = ["oak","pine","gold","pink"]
+const ORCHARD={"-14,-2":"gold","-12,-1":"oak","-15,4":"pink","-13,8":"gold","-9,9":"oak","-6,10":"pink","-4,14":"gold"}
 const HOUSES = {"cottage": [-7,-6,2.9,2.2,5.3], "market":[-1,-10,1.82,1.3,3.1], "mill":[4,-12,2.1,2.1,7.2], "tower":[-3,-19,1.8,1.8,8.4]}
 const SPECIAL = {"-10,-3":"pink","-11,-9":"oak","-4,-8":"oak","-7,2":"oak","-8,6":"pink","-9,4":"pine","6,-6":"pink","7,5":"oak","7,8":"pine","-3,-13":"pine","0,-15":"pink","-6,-15":"gold","-7,-1":"stone","-6,7":"ore","5,6":"copper","-10,0":"ore","6,-2":"stone","-5,7":"coal","1,-3":"sign","-4,-3":"post","5,4":"post","-2,5":"post","3,-9":"post","-3,-9":"post","7,-3":"post","12,-5":"post"}
 static func key(x:int,z:int)->String:
@@ -56,6 +57,7 @@ static func height(s:Dictionary,x:int,z:int)->float:
  return elev(s,x,z)
 
 static func path(s:Dictionary,x:int,z:int)->bool:
+ if s.planet==0 and s.get("grove",0)==1 and ((z==5 and x>=-14 and x<=-10) or (z>=6 and z<=11 and x==0)):return true
  return s.planet==0 and ((abs(x)<=1 and z>=-9 and z<=9) or (z<=-2 and z>=-3 and x>=-9 and x<=6) or (z==-4 and x>=5 and x<=14) or (z<=-4 and z>=-10 and x==5) or (z==-4 and x>=-8 and x<=-6) or (z==5 and x>=-10 and x<=4) or (z==-11 and x>=-10 and x<=-2))
 
 static func terrain(s:Dictionary,x:int,z:int,known:int=-2147483648)->String:
@@ -72,6 +74,10 @@ static func feature(s:Dictionary,x:int,z:int)->String:
  if s.edits.has(k) or s.plots.has(k) or s.machines.has(k) or s.props.has(k):return ""
  if s.planet==0:
   if SPECIAL.has(k):return SPECIAL[k]
+  if s.get("grove",0)==1:
+   if ORCHARD.has(k):return ORCHARD[k]
+   if x>=-15 and x<=-10 and z>=-1 and z<=7:return ""
+   if x>=-5 and x<=0 and z>=8 and z<=12:return ""
   if z==4 and ((x>=-6 and x<=-3) or (x>=2 and x<=4)):return "rail"
   if abs(x)<=11 and z>=-15 and z<=11:return ""
  if x*x+z*z<17 or protected_tile(s,x,z) or path(s,x,z):return ""

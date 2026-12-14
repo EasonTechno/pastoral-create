@@ -117,9 +117,15 @@ func _host() -> void:
 	app.page = "machine"
 	app.machine_key = MACHINE
 	app.net.say("收割开始")
+	if not await _until(func(): return "等待第六天" in str(app.messages), "locked features"):
+		return
+	if app.farm.s.has("apiary") or app.journey.stage(app.farm.s)!=5:
+		_fail("guest bypassed host progression")
+		return
+	app.farm.s.day=6
 	if not await _until(func(): return "访客验证通过" in str(app.messages), "guest commands"):
 		return
-	if not _final_ok(app.farm.s) or app.farm.s.player.x != 1.5 or app.farm.s.seed != "beet":
+	if not _shared_ok(app.farm.s) or app.farm.s.player.x != 1.5 or app.farm.s.seed != "beet":
 		_fail("host state changed unexpectedly")
 		return
 	app.net.say("允许离开")
@@ -132,7 +138,7 @@ func _host() -> void:
 	app.leave()
 	if not await _until(func(): return app.net.room.is_empty(), "close room"):
 		return
-	if not app.playing or app.guest or app.guest_nonce != 0 or not _final_ok(app.storage.read(1)):
+	if not app.playing or app.guest or app.guest_nonce != 0 or not _shared_ok(app.storage.read(1)):
 		_fail("host progress was not saved")
 		return
 	print("PASS host")
@@ -148,6 +154,11 @@ func _final_ok(s: Dictionary) -> bool:
 	return app.valid(s) and not s.has("reply") and s.plots[PLOT].id == "carrot" and \
 		s.stats.get("harvest") == 1 and s.stats.get("plant") == 1 and s.energy == 98 and \
 		not s.machines.has(MACHINE) and app.closed_machine and not app.refreshed_missing
+
+
+func _shared_ok(s: Dictionary) -> bool:
+	return _final_ok(s) and app.journey.claimed(s,1) and s.apiary.beds[0].is_empty() and \
+		s.theatre.cast[app.theatre.CAST[0]].path=="1" and s.voyage.runs==1 and s.voyage.trip.day==6
 
 
 func _visit(code: String) -> void:
@@ -195,6 +206,36 @@ func _visit(code: String) -> void:
 		return
 	if not _final_ok(app.farm.s) or app.farm.s.seed != "carrot":
 		_fail("selection, ephemeral feedback or panel lifecycle")
+		return
+	# The host sets the clock. An early request must be refused, then the
+	# exact same visitor can operate all three venues on the shared farm.
+	app.do("apiary",["cut","flower",0,0])
+	if not await _until(func(): return "尚未开放" in app.feedback, "host gates apiary"):
+		return
+	app.net.say("等待第六天")
+	if not await _until(func(): return app.farm.s.day==6, "host advances day"):
+		return
+	var bread=int(app.farm.s.inv.get("bread",0))
+	app.do("parcel",[1])
+	app.do("parcel",[1])
+	if not await _until(func(): return "已领取" in app.feedback, "parcel replay"):
+		return
+	if app.farm.s.inv.get("bread",0)!=bread+2:
+		_fail("duplicate parcel")
+		return
+	var stamp=app.apiary._stamp(app.apiary._state(app.farm.s))
+	app.do("apiary",["cut","flower",0,stamp])
+	if not await _until(func(): return app.farm.s.has("apiary"),"shared harvest"):
+		return
+	var play=app.theatre._number(app.theatre._ledger(app.farm.s),6)
+	app.do("theatre",["choose",app.theatre.CAST[0],1,play])
+	if not await _until(func(): return app.farm.s.has("theatre"),"shared rehearsal"):
+		return
+	app.do("voyage",["launch","6",0,0])
+	if not await _until(func(): return app.farm.s.has("voyage"),"shared voyage"):
+		return
+	if not _shared_ok(app.farm.s) or app.farm.s.inv.get("bread",0)!=bread+1:
+		_fail("new features failed to replicate")
 		return
 	app.save_local(2)
 	if app.save_now() or not app.storage.read(2).is_empty() or FileAccess.get_sha256(save_path) != original:

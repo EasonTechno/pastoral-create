@@ -27,6 +27,121 @@ var clouds=0.
 var wood="8c552f"
 var p=[]
 
+# One draw call per wooded chunk. Retiring or chopping down a tree removes
+# exactly its slot, even when the tile has already been rebuilt this frame.
+class ShadeBatch:
+ var mesh=MultiMesh.new()
+ var keys=[]
+ var slots={}
+ func _init(g,width,plane):
+  mesh.transform_format=MultiMesh.TRANSFORM_3D
+  mesh.use_custom_data=true
+  mesh.mesh=plane
+  mesh.instance_count=width*width
+  mesh.visible_instance_count=0
+  var shade=MultiMeshInstance3D.new()
+  shade.multimesh=mesh
+  shade.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+  g.get_node("Ground").add_child(shade)
+ func add(tree,tags):
+  var key=tree.get_instance_id()
+  var slot=keys.size()
+  if slot>=mesh.instance_count:return
+  keys.append(key)
+  slots[key]=slot
+  mesh.set_instance_transform(slot,Transform3D(Basis.IDENTITY,tree.position))
+  mesh.set_instance_custom_data(slot,tags)
+  mesh.visible_instance_count=keys.size()
+  tree.tree_exiting.connect(erase.bind(key),CONNECT_ONE_SHOT)
+ func erase(key):
+  var slot=slots[key]
+  var last=keys.pop_back()
+  slots.erase(key)
+  if last!=key:
+   keys[slot]=last
+   slots[last]=slot
+   mesh.set_instance_transform(slot,mesh.get_instance_transform(keys.size()))
+   mesh.set_instance_custom_data(slot,mesh.get_instance_custom_data(keys.size()))
+  mesh.visible_instance_count=keys.size()
+
+const SHADE=preload("res://assets/canopy_shadow.gdshader")
+const WASHES=[Color("163447"),Color("0f3446"),Color("45304a"),Color("375881")]
+var shade_material=ShaderMaterial.new()
+var plane=PlaneMesh.new()
+
+func _shade(v,g,tree,kind,x,y,z,size,t):
+ if not g.has_node("Ground"):return
+ if not plane.material:
+  shade_material.shader=SHADE
+  shade_material.set_shader_parameter("block",_canopy())
+  plane.size=Vector2(4.,4.)
+  plane.center_offset=Vector3(.5,.012,.5)
+  plane.material=shade_material
+  _sunlight(v)
+  v.game.farm.dirty.connect(_terrain_edit.bind(v))
+ if not g.has_meta("boughs"):
+  g.set_meta("boughs",ShadeBatch.new(g,v.fields.side,plane))
+ var mask=0
+ for i in 16:
+  var tx=x+i%4-1
+  var tz=z+i/4-1
+  if v.fields.elevation(v.s,tx,tz)==y:
+   mask|=1<<i
+ var seed=t*.48+(.51 if kind=="pine" else 0.)
+ var tags=Color(float(mask&255)/255.,float(mask>>8)/255.,(size-.48)/.68,seed)
+ g.get_meta("boughs").add(tree,tags)
+
+# Digging at the diagonal or across a chunk seam need not recreate the
+# tree. Refresh that single support bit on nearby loaded prints only.
+func _terrain_edit(k,v):
+ if k=="*" or not v.survey:return
+ var pair=k.split(",")
+ var x=int(pair[0])
+ var z=int(pair[1])
+ var side=float(v.fields.side)
+ var height=v.fields.elevation(v.s,x,z)
+ for i in range(floori((x-2)/side),floori((x+1)/side)+1):
+  for j in range(floori((z-2)/side),floori((z+1)/side)+1):
+   var g=v.chunks.get(Vector2i(i,j))
+   if not g or not g.has_meta("boughs"):continue
+   var mm=g.get_meta("boughs").mesh
+   for slot in mm.visible_instance_count:
+    var root=mm.get_instance_transform(slot).origin
+    var dx=x-roundi(root.x)+1
+    var dz=z-roundi(root.z)+1
+    if dx<0 or dx>3 or dz<0 or dz>3:continue
+    var tags=mm.get_instance_custom_data(slot)
+    var channel=dz/2
+    var value=roundi(tags[channel]*255.)
+    var bit=1<<(dx+4*(dz%2))
+    if bool(value&bit)==(root.y==height):continue
+    tags[channel]=float(value^bit)/255.
+    mm.set_instance_custom_data(slot,tags)
+
+func _sunlight(v):
+ var season=clampi(v.old_season,0,3)
+ var angle=clampf((v.s.hour-12.)/7.,-1.,1.)
+ var tint=WASHES[season].lerp(Color("13203e"),.7*(1.-sun))
+ tint.a=[.37,.42,.35,.33][season]*(.47+.53*sun)*(1.-.46*clouds)
+ shade_material.set_shader_parameter("wash",tint)
+ shade_material.set_shader_parameter("direction",Vector2.from_angle(.75+.235*angle))
+ shade_material.set_shader_parameter("reach",[.96,.86,1.06,1.18][season]+angle*angle*.27*sun)
+ shade_material.set_shader_parameter("clock",time)
+
+func _canopy():
+ # White is dense canopy, charcoal is a sunlit opening. The broad strokes
+ # leave deliberate breaks instead of a regular oval at the crown edges.
+ var body=_path("afafaf","M10 70 Q3 53 20 49 L15 46 L23 43 Q20 32 38 31 Q42 18 53 25 Q65 6 86 13 L88 8 L97 13 Q111 3 125 19 L137 16 L135 21 Q149 19 152 30 Q173 28 171 46 Q187 51 180 69 L186 75 L179 75 Q189 84 173 94 L178 100 L169 98 Q163 120 142 119 L136 126 L130 122 Q115 145 99 136 L92 142 L85 135 Q74 141 61 130 Q40 135 33 114 L25 115 L26 110 Q7 105 14 89 Q2 86 10 70Z")
+ body+=_path("ffffff","M24 71 Q12 62 30 56 Q27 38 45 39 L44 33 L55 35 Q69 17 81 23 L87 18 Q107 10 113 25 Q130 21 143 36 Q161 36 157 52 Q175 58 164 78 Q174 96 147 100 Q148 113 132 108 Q129 123 111 118 Q97 138 71 122 L65 126 L62 120 Q42 119 39 101 L32 104 L30 96 Q14 95 24 71Z")
+ body+=_path("222222","M19 53 Q34 42 29 53 L24 55Z M45 40 Q51 30 58 38 L50 44Z M52 47 L61 41 L60 47Z M19 87 Q24 77 32 81 L28 89Z M41 89 L50 84 L47 92Z M59 99 Q70 86 70 95 L65 100Z M52 109 L58 99 L59 106Z M86 120 Q89 110 98 115 L93 121Z M70 23 L80 20 L76 28Z M86 38 Q90 28 97 31 L95 37Z M102 29 L106 21 L112 26Z M120 48 L128 39 L131 45Z M142 54 Q153 49 149 57 L143 62Z M152 79 Q163 68 164 78 L156 81Z M137 89 L149 84 L146 89Z M120 112 Q128 103 136 107 L131 114Z M36 60 L42 55 L44 59Z M109 79 L115 73 L115 80Z")
+ body+=_path("898989","M4 58 L9 53 L10 58Z M21 34 L26 29 L30 34Z M9 100 L10 108 L5 107Z M162 108 L176 109 L167 114Z M176 36 L184 42 L176 44Z M114 139 L125 135 L123 141Z")
+ var svg='<svg xmlns="http://www.w3.org/2000/svg" width="192" height="150"><rect width="192" height="150" fill="black"/>'+body+'</svg>'
+ var img=Image.new()
+ if img.load_svg_from_string(svg)!=OK:push_error("Cannot rasterize canopy shadow")
+ img.convert(Image.FORMAT_L8)
+ img.generate_mipmaps()
+ return ImageTexture.create_from_image(img)
+
 func plant(v,g,id,x,y,z,t):
  var shade=v.timber.to_html(false)
  if shade!=wood:
@@ -50,11 +165,13 @@ func plant(v,g,id,x,y,z,t):
  tree.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
  tree.set_meta("tree",true)
  g.add_child(tree)
+ _shade(v,g,tree,id,x,y,z,size,t)
 
-func light(_v,day,cloud,time_):
+func light(v,day,cloud,time_):
  sun=day
  clouds=cloud
  time=time_
+ if plane.material:_sunlight(v)
  for stamp in cache.values():
   _set_light(stamp.surface_get_material(0))
 

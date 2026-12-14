@@ -17,12 +17,19 @@ func _ready():
  layer.add_child(print_layer)
  layer.move_child(print_layer,0)
  ui.anchor(print_layer,0,0,1,1)
+ living=preload("res://src/living.gd").new()
+ layer.add_child(living)
+ layer.move_child(living,1)
+ living.setup(self)
+ arrival=preload("res://src/arrival.gd").new()
+ layer.add_child(arrival)
+ arrival.setup(self)
  board.ink=preload("res://src/field_overlay.gd").new(self)
  layer.add_child(board.ink)
- layer.move_child(board.ink,1)
+ layer.move_child(board.ink,2)
  reticle=preload("res://src/reticle.gd").new(self)
  layer.add_child(reticle)
- layer.move_child(reticle,2)
+ layer.move_child(reticle,3)
  get_viewport().size_changed.connect(_fit_touch)
  _fit_touch()
 
@@ -77,6 +84,9 @@ func _process(delta):
    ui_timer=0.
  audio.set_night(1.-farm.daylight())
  world.advance(dt)
+ living.animate(dt)
+ if playing:update_journey()
+ arrival.advance(dt)
  board.ink.refresh()
  reticle.refresh()
 
@@ -217,3 +227,14 @@ func _fit_touch():
  base.offset_top=inset.y
  base.offset_right=(size.x-edge.x-inset.x)/scale+inset.x-size.x
  base.offset_bottom=(size.y-edge.y-inset.y)/scale+inset.y-size.y
+
+func update_journey():
+ # Never replace a toolbar while it has a pointer owner. A long brush or
+ # box can unlock several stops in one action, announced only on release.
+ if page or has_prompt() or board.points or thumbs.points or drag:return
+ var rank_now=journey.stage(farm.s)
+ if rank_now==journey.previous:return
+ var prior=journey.previous
+ journey.previous=rank_now
+ build_screen()
+ if rank_now>prior and prior>=0 and arrival:arrival.unveil(rank_now)

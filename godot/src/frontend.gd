@@ -1,6 +1,7 @@
 extends "res://src/session.gd"
 ## Screen stack. Main menus never own simulation state.
 const PAGES={
+ "journey":["map","田园旅程"],"apiary":["leaf","花房与蜂场"],"voyage":["rocket","星海航运"],"theatre":["heart","山谷剧场"],
  "guild":["coin","星穗商会"],"kitchen":["stew","风车餐厅"],"expedition":["map","野外考察"],"more":["home","农庄总览"],
  "renovate":["hammer","农庄升级"],"almanac":["leaf","农事年鉴"],
  "new":["home","新的农庄"],"saves":["chest","存档管理"],"online":["map","联机大厅"],
@@ -53,6 +54,11 @@ func interface():
  for names in [["workshop","bag","craft","market","tech","machine","seeds","breed"],["journal","book","friends"],["lobby","online","room","cloud"],["saves","saves"],["mod_menu","mods"],["outdoors","fish","home","animal","map"],["guide","help"],["almanac","almanac"]]:
   var module=names[0]
   for id in names.slice(1):panels[id]=module
+ panels.journey=journey
+ panels.apiary=apiary
+ panels.theatre=theatre
+ panels.voyage=voyage
+ ui.reduced=settings.reduced
  panels.renovate=renovate
  panels.guild=guild
  panels.kitchen=kitchen
@@ -139,6 +145,9 @@ func clear_pointers():
 
 func open(id):
  if not PAGES.has(id):return
+ if playing and not journey.available(farm.s,id):
+  journey.requested=journey.PAGE[id]-1
+  id="journey"
  if not playing and id not in ["new","saves","online","cloud","settings","mods","help"]:return
  clear_pointers()
  cancel_ask()
@@ -288,7 +297,7 @@ func welcome():
    var hover=front.duplicate()
    hover.bg_color=front.bg_color.lightened(.09) if state=="hover" else front.bg_color.darkened(.09)
    button.add_theme_stylebox_override(state,hover)
- var ver=outline(ui.label(base,"星穗谷   ·   v3.2.0",16,"fff1ca"),5,"293637")
+ var ver=outline(ui.label(base,"星穗谷   ·   v3.3.0",16,"fff1ca"),5,"293637")
  ui.anchor(ver,1,1,1,1,-175,-44,-20,-14)
  ver.horizontal_alignment=HORIZONTAL_ALIGNMENT_RIGHT
 
@@ -399,6 +408,11 @@ func options():
  ui.label(row,"镜头灵敏度",21)
  for value in [.6,1.,1.5,2.]:
   ui.fill(ui.btn(row,"%d%%"%int(value*100),setting.bind("sensitivity",value),"","green" if is_equal_approx(value,settings.sensitivity) else "cream",0,50))
+ row=ui.h(group)
+ ui.label(row,"动态效果",21)
+ ui.space(row)
+ for option in [false,true]:
+  ui.btn(row,"精简" if option else "完整",setting.bind("reduced",option),"","green" if option==settings.reduced else "cream",160,50)
  if touch:
   row=ui.h(group)
   for pair in [["floating","浮动摇杆"],["brush","连续农活"],["haptic","触感反馈"]]:
@@ -420,6 +434,7 @@ func options():
 
 func setting(id,value):
  settings[id]=value
+ if id=="reduced":ui.reduced=value
  if id=="survey" and playing:
   remember_view()
   reset_camera()
@@ -469,12 +484,15 @@ func manage():
  ui.space(info)
  ui.label(info,"正交经营" if world.survey else "角色漫游",18,"895f38")
  ui.btn(info,"切换模式",change_mode,"map","green",146,48)
- for group in [["guild","kitchen","expedition","renovate"],["market","tech","breed","almanac"],["home","friends","map","book"],["room" if net.room else "online","saves","help","settings"]]:
+ for group in [["journey","apiary","theatre","voyage"],["guild","kitchen","expedition","renovate"],["market","tech","breed","almanac"],["home","friends","map","book"],["room" if net.room else "online","saves","help","settings"]]:
   var line=ui.h(body,12)
   for id in group:
-   var accent="gold" if id in ["guild","expedition","kitchen","renovate"] else "cream"
-   var b=ui.fill(ui.btn(line,PAGES[id][1],open.bind(id),PAGES[id][0],accent,0,71))
-   b.add_theme_font_size_override("font_size",21)
+   var unlocked=journey.available(farm.s,id)
+   var accent="green" if id=="journey" else ("gold" if id in ["apiary","theatre","voyage"] else "cream")
+   var caption=PAGES[id][1] if unlocked else "%d站 · %s"%[journey.PAGE[id],PAGES[id][1]]
+   var b=ui.fill(ui.btn(line,caption,open.bind(id),PAGES[id][0] if unlocked else "clock",accent if unlocked else "plain",0,57))
+   if not unlocked:b.modulate=Color("d0cebc")
+   b.add_theme_font_size_override("font_size",21 if unlocked else 18)
  var bar=ui.h(body,12)
  ui.fill(ui.btn(bar,"返回农庄",close,"leaf","green",0,59))
  ui.fill(ui.btn(bar,"离开房间" if guest else "保存并回主页",title_screen,"home","plain",0,59))

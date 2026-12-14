@@ -11,7 +11,7 @@ import { WebSocket, WebSocketServer } from './vendor/ws/wrapper.mjs';
 
 const MiB = 1024 * 1024;
 const GAME_OPS = new Set([
-  'act', 'place', 'cast', 'field', 'guild', 'kitchen', 'expedition',
+  'act', 'place', 'cast', 'field', 'apiary', 'theatre', 'voyage', 'parcel', 'guild', 'kitchen', 'expedition',
   'trade',
   'feed',
   'craft',

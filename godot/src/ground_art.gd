@@ -91,7 +91,9 @@ func paint(v,g,x:int,z:int,h:int,type:String,col:Color,water:bool,near:bool,feat
  mm.set_instance_color(id,col)
  mm.set_instance_custom_data(id,Color(mode/255.,mask/255.,W.rand_at(x,z,42),shade))
 
-func light(day,cloud,clock):
+func light(day,cloud,clock,s):
+ material.set_shader_parameter("village",1. if s.planet==0 else 0.)
+ material.set_shader_parameter("evening",smoothstep(14.3,17.5,s.hour)*(1.-smoothstep(18.,19.4,s.hour))*(1.-cloud*.65))
  material.set_shader_parameter("daylight",day)
  material.set_shader_parameter("overcast",cloud)
  material.set_shader_parameter("clock",clock)

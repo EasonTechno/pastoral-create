@@ -12,6 +12,12 @@ var renovate=preload("res://src/renovate.gd").new()
 var guild=preload("res://src/guild.gd").new()
 var kitchen=preload("res://src/kitchen.gd").new()
 var expedition=preload("res://src/expedition.gd").new()
+var journey=preload("res://src/journey.gd").new()
+var apiary=preload("res://src/apiary.gd").new()
+var theatre=preload("res://src/theatre.gd").new()
+var voyage=preload("res://src/voyage.gd").new()
+var living
+var arrival
 var story=Story.new()
 var packs=preload("res://src/packs.gd").new()
 var storage=preload("res://src/storage.gd").new()
@@ -24,7 +30,7 @@ var guest=false
 var slot=1
 var new_slot=1
 var look=0
-var settings={"survey":true,"volume":.54,"music":true,"detail":1,"look":0,"touch":false,"floating":true,"brush":true,"haptic":false,"sensitivity":1.,"last":1}
+var settings={"reduced":false,"survey":true,"volume":.54,"music":true,"detail":1,"look":0,"touch":false,"floating":true,"brush":true,"haptic":false,"sensitivity":1.,"last":1}
 var messages=[]
 var feedback=""
 var npc=""
@@ -80,6 +86,7 @@ func begin():
 func seed_farm(farm_name):
  packs.apply(farm,story,packs.active())
  farm.start()
+ farm.expand_farm()
  story.initialize(farm.s)
  farm.s["farm_name"]=farm_name
  farm.s["mods"]=packs.active()
@@ -92,6 +99,7 @@ func valid(data):
  if not data.get("farm_name") is String or data.farm_name.length()>24:return false
  if not data.get("mods") is Array or not data.get("animals") is Dictionary or not data.get("catches") is Dictionary:return false
  if not guild.validate(data) or not kitchen.validate(data) or not expedition.validate(data):return false
+ if not journey.valid(data) or not apiary.valid(data) or not theatre.valid(data) or not voyage.valid(data):return false
  if not renovate.valid(data) or not packs.valid(data.mods):return false
  for k in data.animals:
   if not ANIMAL_NAMES.has(k) or not farm._integer(data.animals[k],0,int(data.day)):return false
@@ -108,6 +116,7 @@ func summary(d):
  return "%s  ·  %s %d 日  ·  Lv.%d  ·  %d 星币"%[d.farm_name,farm.seasons[int((d.day-1)/7)%4],int(d.day-1)%7+1,d.level,d.money]
 
 func start_play():
+ journey.begin(farm.s)
  playing=true
  timer=0.
  hotbar[7]="chest"
@@ -155,6 +164,7 @@ func new_farm(name_field):
  look=new_look
  settings.survey=new_survey
  seed_farm(farm_name)
+ farm.s["path_version"]=1
  start_play()
  if save_now():toast("欢迎来到 "+farm_name+"。点成熟的作物，开始第一次收获。")
 
@@ -338,7 +348,7 @@ func replica(data):
     if not data[collection].has(k):world.dirty(k)
    for k in data[collection]:
     if not old[collection].has(k) or visual_key(collection,old[collection][k])!=visual_key(collection,data[collection][k]):world.dirty(k)
- if page in ["guild","expedition","kitchen"] and not has_prompt() and (old.get(page,{})!=data.get(page,{}) or old.day!=data.day):
+ if page in ["guild","expedition","kitchen","journey","theatre","apiary","voyage"] and not has_prompt() and (old.get(page,{})!=data.get(page,{}) or old.day!=data.day or (page=="journey" and old.stats!=data.stats)):
   refresh()
  var removed=page=="machine" and not data.machines.has(machine_key)
  if removed:close()
@@ -349,7 +359,7 @@ func replica(data):
    guest_nonce=int(serial)
    feedback=str(reply.get("text","")).left(180)
    toast(feedback)
-   if not removed and page in ["guild","kitchen","expedition","friends","book","craft","bag","market","tech","machine","breed","seeds","animal","renovate","almanac"]:refresh()
+   if not removed and page in ["guild","kitchen","expedition","apiary","theatre","voyage","journey","friends","book","craft","bag","market","tech","machine","breed","seeds","animal","renovate","almanac"]:refresh()
 
 func visual_key(kind,obj):
  if kind=="plots":return [obj.id,int(obj.growth*3),obj.wet>0]
@@ -402,13 +412,15 @@ func tile_signature(k):
 
 func execute(op,args,who):
  var s=farm.s
- var pattern={"kitchen":"ssii","guild":"ssii","expedition":"siii","field":"iiiisssi","place":"iissis","cast":"iii","act":"iissis","trade":"sii","craft":"s","eat":"s","research":"","breed":"sii","claim":"s","track":"s","talk":"s","gift":"ss","feed":"ssi","take":"si","recipe":"ss","turn":"s","dismantle":"s","sleep":"","travel":"i","pet":"s","fish":"iii","upgrade":"s"}
+ var pattern={"apiary":"ssii","theatre":"ssii","voyage":"ssii","parcel":"i","kitchen":"ssii","guild":"ssii","expedition":"siii","field":"iiiisssi","place":"iissis","cast":"iii","act":"iissis","trade":"sii","craft":"s","eat":"s","research":"","breed":"sii","claim":"s","track":"s","talk":"s","gift":"ss","feed":"ssi","take":"si","recipe":"ss","turn":"s","dismantle":"s","sleep":"","travel":"i","pet":"s","fish":"iii","upgrade":"s"}
  if not pattern.has(op) or not command_ok(args,pattern[op]):return "操作无效"
  var source=net.peers.get(who,{}) if who else s.player
  if who and (source.is_empty() or int(source.get("planet",0))!=s.planet):return "请等队伍到达"
  var a=args[0] if args else ""
  var b=args[1] if args.size()>1 else ""
  var c=args[2] if args.size()>2 else ""
+ var requirement=journey.key_for(farm,op,args)
+ if requirement and not journey.available(s,requirement):return journey.blocked(s,requirement)
  var remote=op in ["place","cast"]
  if op in ["act","fish","place","cast"]:
   var x=int(a)
@@ -429,6 +441,7 @@ func execute(op,args,who):
    s.inv[id]=int(s.inv.get(id,0))+qty
    farm.stat("fish",1,8)
    audio.sound("fish")
+   if living:living.action(x,z,"fish",id)
    return "钓到"+farm.items[id].name+" ×%d！已收入背包"%qty
   if args[5]!=tile_signature(k):return "地块已变化，已同步最新状态"
   if not farm.crops.has(args[3]) or (not farm.items.has(c) and c!="seed") or args[4]<0 or args[4]>3:return "工具无效"
@@ -436,9 +449,15 @@ func execute(op,args,who):
    for peer in net.peers.values()+[s.player]:
     if roundi(peer.x)==x and roundi(peer.z)==z:return "这里有人，请换一块地"
   var effect="harvest" if s.plots.get(k,{}).get("growth",0)>=1 else "plant" if s.plots.has(k) and not s.plots[k].id else "water" if s.plots.has(k) else "build" if c in farm.factory.machines else "mine" if c=="pick" else "chop" if W.feature(s,x,z) in W.TREES else "hoe"
+  var item=s.plots.get(k,{}).get("id",c) if effect=="harvest" else (args[3] if effect=="plant" else c)
+  var energy=s.energy
   var answer=farm.act(x,z,c,args[3],int(args[4]),remote)
-  world.burst(x,z)
-  audio.sound(effect)
+  if energy!=s.energy or tile_signature(k)!=args[5]:
+   if living:
+    living.action(x,z,effect,item)
+    world.swing=.37
+   else:world.burst(x,z)
+   audio.sound(effect)
   return answer
  if op in ["take","feed","turn","recipe","dismantle"]:
   if not s.machines.has(a):return "设备已被收起"
@@ -460,6 +479,13 @@ func execute(op,args,who):
   return "没有该配方"
  if op in ["sleep","travel"] and who:return "请让房主安排全队的行程"
  match op:
+  "apiary":return apiary.execute(farm,args)
+  "theatre":return theatre.execute(farm,args)
+  "voyage":return voyage.execute(farm,args)
+  "parcel":
+   var reward=journey.collect(farm,int(a))
+   if reward.begins_with("收到了"):audio.sound("reward")
+   return reward
   "guild":return guild.perform(self,args)
   "kitchen":return kitchen.perform(self,args)
   "expedition":return expedition.perform(self,args)
@@ -558,10 +584,13 @@ func work_zone(args):
   if s.energy<1:break
   if job=="播种" and s.inv.get("seed_"+seed,0)<1 and s.strains[seed].is_empty():break
   var before=s.energy
+  var item=s.plots.get(W.key(cell.x,cell.y),{}).get("id",held) if job=="收获" else seed
   farm.act(cell.x,cell.y,held,seed)
   if before>s.energy:
    count+=1
-   if count<=12:world.burst(cell.x,cell.y)
+   if count<=12:
+    if living:living.action(cell.x,cell.y,{"开垦":"hoe","收获":"harvest","播种":"plant","浇水":"water"}[job],item)
+    else:world.burst(cell.x,cell.y)
  if count==0:return "体力不足，请先休息" if s.energy<1 else "请先补充种子"
  audio.sound({"开垦":"hoe","收获":"harvest","播种":"plant","浇水":"water"}[job])
  return "%s完成  ·  %d 格"%[job,count]+("  ·  余下 %d 格"%(work.size()-count) if work.size()>count else "")

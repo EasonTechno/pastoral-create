@@ -6,6 +6,9 @@ render_mode ambient_light_disabled, specular_disabled;
 uniform float daylight=1.;
 uniform float overcast=0.;
 uniform float clock=0.;
+uniform float village=0.;
+uniform float evening=0.;
+varying float houses;
 
 varying vec4 border;
 varying vec3 tile;
@@ -15,6 +18,7 @@ varying vec2 side;
 
 void vertex(){
  vec4 tags=INSTANCE_CUSTOM;
+ houses=all(lessThan(abs(MODEL_MATRIX[3].xz),vec2(28.))) ? village : 0.;
  float edges=floor(tags.y*255.+.5);
  vec4 closed=mod(floor(edges/vec4(1.,2.,4.,8.)),2.);
  vec2 p=VERTEX.xz;
@@ -195,6 +199,18 @@ vec3 block(vec3 hue,vec2 q,float kind,float aa){
  return hue*(.628+.53*ink(board,aa)+.1*step(fract(uv.y),.19));
 }
 
+// Rounded projecting eaves and a cooler narrow band of contact shadow.
+// The four static footprints also work with mobile shadow maps disabled.
+float eave(vec2 q,vec2 ext,float height){
+ float f=clamp((q.x+q.y)*.44,0.,height);
+ vec2 cast=q-vec2(.78,.55)*f;
+ float edge=box(cast,ext,.52);
+ float fill=ink(edge,.13);
+ float penumbra=ink(edge-.13,.26);
+ float wall=ink(box(q,ext*.96,.26)-.11,.28);
+ return .42*wall+.38*fill+.20*penumbra;
+}
+
 void fragment(){
  vec2 p=tile.xy;
  float aa=clamp(max(fwidth(p.x),fwidth(p.y)),.008,.083);
@@ -228,10 +244,37 @@ void fragment(){
   hue*=vec3(.803,.848,.907)+side.y*.054;
  }
  float dusk=4.*daylight*(1.-daylight)*(1.-overcast);
+ float direct=daylight*(1.-.71*overcast);
+ vec3 apron=vec3(0.);
+ if(side.x>.5){
+  // A high, slow bank of cumulus. The same coordinates cross grass, dirt,
+  // the bank and the river so a shadow never stops at a cell boundary.
+  vec2 sky=plane*.148+clock*vec2(-.052,.021);
+  float air=sin(sky.x+sky.y*.37)+.61*sin(sky.y*1.63-.77*sky.x)+.203*sin(3.*sky.y+sky.x);
+  float cloud=1.-smoothstep(-.99,-.53,air);
+  hue*=mix(vec3(1.),vec3(.76,.866,.974),direct*cloud);
+  hue*=mix(vec3(1.),vec3(1.057,1.025,.965),direct*smoothstep(.67,.83,air));
+  if(houses>.5){
+   float long_sun=1.+.65*evening;
+   float shade=max(eave(plane+vec2(7.,6.),vec2(2.92,2.16),2.23*long_sun),
+                   eave(plane+vec2(1.,10.),vec2(2.43,1.61),1.52*long_sun));
+   shade=max(shade,eave(plane-vec2(4.,-12.),vec2(2.03,2.27),2.95*long_sun));
+   shade=max(shade,eave(plane+vec2(3.,19.),vec2(1.96,1.93),3.38*long_sun));
+   hue=mix(hue,hue*vec3(.57,.68,.835)+vec3(.018,.019,.033),shade*(.42+.54*direct));
+   float pool=max(bead(plane+vec2(7.,3.67),vec2(.78,1.),1.14,.94),
+                  bead(plane+vec2(1.,8.17),vec2(.69,1.),1.24,1.05));
+   apron=vec3(.32,.15,.028)*pool*(1.-daylight);
+   if(abs(kind-7.)<.5){
+    float under=box(plane-vec2(10.3,-3.52),vec2(3.06,1.86),.37);
+    hue*=mix(vec3(1.),vec3(.39,.52,.67),ink(under,.38));
+   }
+  }
+ }
+ hue*=mix(vec3(1.),vec3(1.07,.962,.861),evening);
  hue*=mix(vec3(1.),vec3(.913,.972,1.04),overcast);
  vec3 fill=mix(vec3(.364,.414,.682),vec3(.726,.74,.794),daylight);
  ALBEDO=hue;
- EMISSION=hue*(fill+vec3(.139,-.012,-.03)*dusk)+vec3(.032,.039,.058)*(1.-hue);
+ EMISSION=apron+hue*(fill+vec3(.139,-.012,-.03)*dusk)+vec3(.032,.039,.058)*(1.-hue);
 }
 
 void light(){

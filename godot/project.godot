@@ -3,10 +3,10 @@ config_version=5
 
 [application]
 config/name="发条农庄 · 星穗谷"
-config/version="3.2.0"
+config/version="3.3.0"
 config/use_custom_user_dir=true
 config/custom_user_dir_name="PastoralValley"
-run/main_scene="res://main.tscn"
+run/main_scene="res://overture.tscn"
 config/features=PackedStringArray("4.4", "GL Compatibility")
 config/icon="res://icon.png"
 boot_splash/image="res://assets/sunrise.png"

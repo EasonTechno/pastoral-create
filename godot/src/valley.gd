@@ -806,13 +806,14 @@ func environment(dt):
  var clouds={"rain":1.,"snow":.75,"cloud":.4}.get(weather,0.)
  var night=1.-light
  palette.light(light,clouds,time)
- fields.light(light,clouds,time)
+ fields.light(light,clouds,time,s)
  if survey:minerals.light(self,light,clouds,time)
  if survey:woodcut.light(self,light,clouds,time)
  if survey:sheaves.light(self,light,clouds,time)
  var p=Vector3(survey_center.x,0,survey_center.y) if survey else hero.position
  sun.light_energy=(.088+light*.434)*(1.-clouds*.59)
- sun.light_color=Color("ffae62").lerp(Color("fff2d6"),light)
+ var amber=smoothstep(14.3,17.5,s.hour)*(1.-smoothstep(18.,19.4,s.hour))
+ sun.light_color=Color("ffae62").lerp(Color("fff2d6"),light*(1.-amber*.66))
  env.ambient_light_color=Color("869ff7").lerp(Color("fff4ed"),light)
  env.ambient_light_energy=.24+light*.28
  var haze=[Color("ccf1ff"),Color("ffe6f4"),Color("ffd7a7")][s.planet]

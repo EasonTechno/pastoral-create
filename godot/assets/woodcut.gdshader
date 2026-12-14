@@ -17,7 +17,7 @@ void vertex(){
  float live=smoothstep(.20,.99,u);
  float x=VERTEX.x*(3.91+.21*MODEL_MATRIX[0].x)+live*(.076*MODEL_MATRIX[0].z+.053*sin(clock*1.83+phase));
  // The bend must stay monotone across the roots, including at 79°.
- float y=(u-.083)*4.61-overhead*(1.09+.94*min(u*4.4,1.));
+ float y=(u-.083)*4.61-overhead*(.97+1.06*smoothstep(0.,.53,u));
  float z=.172+.43*overhead+min(1.,u*1.64)*mix(1.72,2.24,overhead);
  if(MODEL_MATRIX[0].z<-.14){UV.x=1.-UV.x;}
  vec3 view=MODELVIEW_MATRIX[3].xyz+vec3(x,y,z)*size;

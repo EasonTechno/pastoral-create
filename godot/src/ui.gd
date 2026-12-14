@@ -8,6 +8,7 @@ const TONES={
  "green":["347966","1c4943","fff6d3"], "red":["b64835","662524","fff0c7"],
  "dark":["393d3b","21262d","ffe3a8"], "cream":["ffefc9","85452b","553124"],
  "glass":["192d33df","1f3236","fff0c9"],"sky":["356e86","184656","fff6d3"]}
+var reduced=false
 var defer_buttons=OS.has_feature("mobile")
 var cache={}
 var frames={}
@@ -114,6 +115,8 @@ func btn(parent,text,callback,icon_id="",kind="plain",width=0,height=54):
   if text:b.alignment=HORIZONTAL_ALIGNMENT_CENTER
  # A touch release may still be bubbling through a ScrollContainer when
  # its button swaps screens. Let the viewport finish routing it first.
+ b.button_down.connect(_squish.bind(b,true))
+ b.button_up.connect(_squish.bind(b,false))
  if callback:b.pressed.connect(callback,CONNECT_DEFERRED if defer_buttons else 0)
  parent.add_child(b)
  return b
@@ -172,9 +175,33 @@ func clear(parent):
   parent.remove_child(child)
   child.queue_free()
 
+func _squish(b,down):
+ if not is_instance_valid(b):return
+ if b.has_meta("motion"):
+  var old=b.get_meta("motion")
+  if is_instance_valid(old):old.kill()
+ if reduced:
+  b.scale=Vector2.ONE
+  return
+ b.pivot_offset=b.size*.5
+ var tw=b.create_tween()
+ b.set_meta("motion",tw)
+ tw.tween_property(b,"scale",Vector2.ONE*(.967 if down else 1.),.07 if down else .2).set_trans(Tween.TRANS_QUAD if down else Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+
 func fade(node):
- node.modulate.a=0
- node.create_tween().tween_property(node,"modulate:a",1.,.17)
+ if reduced:
+  node.modulate.a=1.
+  return
+ node.modulate.a=0.
+ var tw=node.create_tween().set_parallel()
+ tw.tween_property(node,"modulate:a",1.,.16)
+ if node.get_parent() is CenterContainer:
+  var start=func():
+   if not is_instance_valid(node):return
+   node.pivot_offset=node.size*.5
+   node.scale=Vector2(.967,.952)
+   node.create_tween().tween_property(node,"scale",Vector2.ONE,.22).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+  start.call_deferred()
 
 func center(node):
  node.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER

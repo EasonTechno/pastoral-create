@@ -127,6 +127,25 @@ func start() -> void:
 	]:
 		s.machines[_key(m[1], m[2])] = factory.create_machine(m[0], m[1], m[2], m[3])
 
+# Called exactly once for new game worlds. Existing farms keep their
+# own landscape, even if they built factories where the new rows go.
+func expand_farm() -> void:
+	s["grove"] = 1
+	for z in range(1, 5):
+		for x in range(-13, -9):
+			var crop = "berry" if z <= 2 else "grape"
+			var stage = 1.0 if z in [1, 3] else .63
+			s.plots[_key(x, z)] = _plot(crop, stage, _wild())
+	for z in range(8, 12):
+		for x in range(-4, 0):
+			s.plots[_key(x, z)] = _plot()
+	for z in range(0, 5):
+		s.props[_key(-14, z)] = "fence"
+	for x in [-14, -13, -12, -10]:
+		s.props[_key(x, 6)] = "fence"
+	for x in [-5, -4, -3, -2]:
+		s.props[_key(x, 12)] = "fence"
+
 func _plot(id: String = "", growth: float = 0.0, genes: Array = [0, 0, 0], wet: float = 0.0) -> Dictionary:
 	return {"id": id, "growth": growth, "genes": genes, "wet": wet}
 

@@ -26,7 +26,7 @@ func refresh():
   last=v.time
  clock=v.time
  pins.clear()
- if not app.board.boxing:
+ if not app.board.boxing and app.journey.available(v.s,"expedition"):
   for m in locations:
    if m.done and not m.ready:continue
    var at=v.camera.unproject_position(Vector3(m.x,app.W.height(v.s,m.x,m.z)+.45,m.z))

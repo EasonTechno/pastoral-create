@@ -204,6 +204,35 @@ test('private rooms, identity, guest restrictions, snapshots, kick, abrupt host 
   await third.request({ t: 'leave' }, 'left');
 });
 
+test('3.3 guest actions reach the host in order and unknown operations stay out of the room', async (t) => {
+  const f = await fixture(t);
+  const host = await f.player('谷主');
+  const guest = await f.player('春芽');
+  const { code } = await host.request({ t: 'create', blob }, 'room');
+  await guest.request({ t: 'join', code }, 'room');
+  await host.next('peers');
+
+  const commands = [
+    { op: 'parcel', args: [0] },
+    { op: 'apiary', args: ['cut', 'flower', 0, 6] },
+    { op: 'theatre', args: ['choose', 'su', 1, 786] },
+    { op: 'voyage', args: ['launch', '6', 0, 0] },
+  ];
+  // Use a valid payload so only the unrecognized operation can cause rejection.
+  const rejected = await guest.request(
+    { t: 'action', command: { op: 'voyages', args: commands[3].args } },
+    'error',
+  );
+  assert.equal(rejected.op, 'action');
+  assert.match(rejected.message, /无效的农场操作/);
+  for (const command of commands) guest.send({ t: 'action', who: '谷主', command });
+  for (const command of commands) {
+    assert.deepEqual(await host.next('action'), { t: 'action', who: '春芽', command });
+  }
+  await host.request({ t: 'ping' }, 'pong');
+  await guest.request({ t: 'ping' }, 'pong');
+});
+
 test('burst-limited guest operations and room isolation', async (t) => {
   const f = await fixture(t);
   const host = await f.player('主场');

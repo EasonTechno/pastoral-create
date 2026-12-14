@@ -34,11 +34,12 @@ func go():
  await shot("eve")
  app.settings.touch=false
  app.farm.s.hour=8.
+ app.farm.s.day=6
  app.build_screen()
  app.machine_key=app.farm.s.machines.keys()[0]
  app.animal="cat"
  app.fish_tile=Vector2i(9,0)
- for id in ["more","guild","kitchen","expedition","renovate","almanac","book","settings","saves","friends","home","animal","map","fish","mods","help","bag","seeds","craft","market","tech","machine","breed","online"]:
+ for id in ["more","journey","apiary","theatre","voyage","guild","kitchen","expedition","renovate","almanac","book","settings","saves","friends","home","animal","map","fish","mods","help","bag","seeds","craft","market","tech","machine","breed","online"]:
   app.open(id)
   await shot(id)
   app.close()

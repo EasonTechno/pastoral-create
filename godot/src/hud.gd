@@ -106,6 +106,22 @@ func _clock():
  ui.anchor(hud.money,0,0,0,0,242,43,309,78)
 
 func _quest():
+ var next=_button(base,"journey",open.bind("journey"))
+ ui.anchor(next,0,0,0,0,24,208,334,271)
+ _framed(next,ui.frame("fff3ddeb",INK,18,2,3,0),ui.frame("ffdfa4",INK,18,2,1,0))
+ hud.road_icon=_badge(next,"map",33,0,0)
+ ui.anchor(hud.road_icon,0,.5,0,.5,13,-17,47,17)
+ hud.road=ui.label(next,"",18,"2c4c45")
+ ui.anchor(hud.road,0,0,1,0,57,0,-7,48)
+ hud.road.clip_text=true
+ var track=ProgressBar.new()
+ track.show_percentage=false
+ track.add_theme_stylebox_override("background",ui.frame("cfb793","bd9661",4,0,0,0))
+ track.add_theme_stylebox_override("fill",ui.frame("359779","1e826b",4,0,0,0))
+ next.add_child(track)
+ track.mouse_filter=Control.MOUSE_FILTER_IGNORE
+ ui.anchor(track,0,0,1,0,60,44,-21,51)
+ hud.road_track=track
  var q=_button(base,"quest",open.bind("book"))
  ui.anchor(q,0,0,0,0,24,122,334,196)
  _framed(q,ui.frame(GLASS,INK,18,1,2,0),ui.frame("356f62",INK,18,1,1,0))
@@ -123,6 +139,8 @@ func _quest():
 func _navigation():
  var order=["bag","craft","market","book","friends","map","room" if net.room else "online","settings"]
  if world.survey:order=["bag","craft","market","book","map","more"]
+ for id in order.duplicate():
+  if not journey.available(farm.s,id):order.erase(id)
  for i in order.size():
   var id=order[i]
   var left=-102-(order.size()-1-i)*82
@@ -141,7 +159,8 @@ func _slot_lane():
  base.add_child(bar)
  bar.add_theme_stylebox_override("panel",ui.frame("173d41e8",INK,23,2,3,7))
  var fit=func():
-  var w=clampf(base.size.x-594,464,704)
+  var slots=8 if journey.available(farm.s,"machine") else 6
+  var w=clampf(base.size.x-594,464,slots*88)
   ui.anchor(bar,.5,1,.5,1,-w/2,-116,w/2,-18)
  base.resized.connect(fit)
  bar.tree_exiting.connect(func():base.resized.disconnect(fit),CONNECT_ONE_SHOT)
@@ -151,6 +170,7 @@ func _slot_lane():
  ui.anchor(keys,0,0,1,1,8,7,-8,-9)
  for i in hotbar.size():
   var b=ui.fill(_button(keys,"slot"+str(i),switch_slot.bind(i)))
+  if i>=6 and not journey.available(farm.s,"machine"):b.hide()
   var active=_art(b,"active")
   var picture=_icon(b,hotbar[i],50,0,-1)
   _icons["slot"+str(i)]=picture
@@ -226,7 +246,7 @@ func hud_touch_at(pos:Vector2)->String:
  if not playing or not base.visible or page:return ""
  for id in hud_targets:
   var b=hud_targets[id]
-  if not is_instance_valid(b) or b.disabled:continue
+  if not is_instance_valid(b) or not b.is_visible_in_tree() or b.disabled:continue
   var rect=b.get_global_rect()
   # Do not let any point between two tools fall through to the world.
   if id.begins_with("slot"):
@@ -295,6 +315,17 @@ func hud_update():
  hud.dial.dial(fposmod(s.hour,24.)/24.)
  hud.power.value=s.energy
  hud.num.text=str(int(s.energy))
+ var lv=journey.stage(s)
+ var parcel=journey.first_parcel(s)
+ var full=lv==journey.STEPS.size()
+ if full:
+  hud.road.text="田园旅程  ·  全境开放" if parcel<0 else "田园旅程  ·  有礼物可领"
+  hud.road_track.value=100
+ else:
+  var row=journey.STEPS[lv]
+  hud.road.text="%s  ·  %s"%[row[0],journey.summary(s)]
+  hud.road_track.value=100.*mini(int(s.stats.get(row[1],0)),row[2])/row[2]
+ hud.road_icon.texture=ui.texture("chest" if parcel>=0 else ("trophy" if full else "map"))
  var task=story.focus(s)
  hud.task.text=("可领取  ·  " if task.get("ready",false) else "")+task.get("title","山谷漫游")
  hud.progress.text=task.get("progress","今日的风吹向何处？")
@@ -347,6 +378,9 @@ func hud_update():
  if is_instance_valid(wallet) and page:wallet.text=str(int(s.money))
 
 func equip(id):
+ if (id in farm.factory.machines or id=="fence") and not journey.available(farm.s,"machine"):
+  open("machine")
+  return
  if id.begins_with("seed_"):
   farm.s.seed=id.substr(5)
   id="seed"
@@ -387,6 +421,7 @@ func interact():pass
 func _survey_controls():
  for i in 3:
   var id=["guild","kitchen","expedition"][i]
+  if not journey.available(farm.s,id):continue
   var b=_button(base,id,open.bind(id))
   var y=(i-1)*89
   ui.anchor(b,1,.5,1,.5,-146,y-35,-15,y+35)
