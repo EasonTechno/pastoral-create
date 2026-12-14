@@ -1,0 +1,447 @@
+extends Node
+
+const W=preload("res://src/world.gd")
+const Farm=preload("res://src/farm.gd")
+const Story=preload("res://src/story.gd")
+const Valley=preload("res://src/valley.gd")
+const ANIMAL_NAMES={"chick":"奶糖","chick2":"布丁","sheep":"毛球","cow":"杏仁","cat":"柚子"}
+const ITEM_COST={"chick":"wheat","chick2":"wheat","cow":"corn","sheep":"wheat","cat":"fish"}
+const PRODUCT={"chick":"egg","chick2":"egg","cow":"milk","sheep":"wool","cat":"berry"}
+var farm=Farm.new()
+var story=Story.new()
+var packs=preload("res://src/packs.gd").new()
+var storage=preload("res://src/storage.gd").new()
+var audio=preload("res://src/audio.gd").new()
+var net=preload("res://src/network.gd").new()
+var world=Valley.new()
+var ui=preload("res://src/ui.gd").new()
+var playing=false
+var guest=false
+var slot=1
+var new_slot=1
+var look=0
+var settings={"volume":.54,"music":true,"detail":1,"look":0,"touch":false,"sensitivity":1.,"last":1}
+var messages=[]
+var feedback=""
+var npc=""
+var machine_key=""
+var page=""
+var tool="hoe"
+var hotbar=["hoe","can","seed","pick","axe","grass","belt","chest"]
+var selected=0
+var timer=0.
+var net_timer=0.
+var ui_timer=0.
+var status_text=""
+var animal=""
+var fish_tile=Vector2i.ZERO
+var cast_started=0
+var fish_time={}
+var current_code=""
+var guest_nonce=0
+var last_replica={}
+var initialized=false
+var new_look=0
+
+func begin():
+ var preferences=storage.settings()
+ for id in settings:
+  if preferences.has(id) and typeof(preferences[id]) in [TYPE_INT,TYPE_FLOAT,TYPE_BOOL]:
+   settings[id]=preferences[id]
+ look=clampi(int(settings.look),0,4)
+ slot=clampi(int(settings.last),1,3)
+ world.detail=clampi(int(settings.detail),0,2)
+ add_child(audio)
+ audio.configure(settings.volume,settings.music)
+ add_child(net)
+ net.changed.connect(network_changed)
+ net.notice.connect(toast)
+ net.chat.connect(receive_chat)
+ net.loaded.connect(receive_cloud)
+ net.saved.connect(func(i,_rev):toast("已同步到云端 %d 号档"%i))
+ net.left.connect(disconnected)
+ net.snapshot.connect(replica)
+ net.action.connect(from_peer)
+ farm.dirty.connect(world.dirty)
+ farm.notice.connect(toast)
+ seed_farm("星穗谷")
+ add_child(world)
+ world.setup(self)
+ initialized=true
+ get_tree().auto_accept_quit=false
+ get_tree().quit_on_go_back=false
+
+func seed_farm(farm_name):
+ packs.apply(farm,story,packs.active())
+ farm.start()
+ story.initialize(farm.s)
+ farm.s["farm_name"]=farm_name
+ farm.s["mods"]=packs.active()
+ farm.s["animals"]={}
+ farm.s["catches"]={}
+ farm.s["look"]=look
+
+func valid(data):
+ if not farm.validate(data) or not story.valid(data):return false
+ if not data.get("farm_name") is String or data.farm_name.length()>24:return false
+ if not data.get("mods") is Array or not data.get("animals") is Dictionary or not data.get("catches") is Dictionary:return false
+ if not packs.valid(data.mods):return false
+ for k in data.animals:
+  if not ANIMAL_NAMES.has(k) or not str(data.animals[k]).is_valid_float():return false
+ for k in data.catches:
+  if k not in ["fish","trout","koi"] or not str(data.catches[k]).is_valid_float():return false
+ return str(data.get("look",0)).is_valid_float()
+
+func save_preferences():
+ settings.look=look
+ settings.last=slot
+ if not storage.save_settings(settings):toast(storage.last_error)
+
+func summary(d):
+ return "%s  ·  %s %d 日  ·  Lv.%d  ·  %d 星币"%[d.farm_name,farm.seasons[int((d.day-1)/7)%4],int(d.day-1)%7+1,d.level,d.money]
+
+func start_play():
+ playing=true
+ timer=0.
+ hotbar[7]="chest"
+ tool="hoe"
+ selected=0
+ feedback=""
+ messages.clear()
+ world.title=false
+ reset_camera()
+ world.reset()
+ close()
+ build_screen()
+ if not guest:save_preferences()
+
+func reset_camera():
+ world.yaw=.215
+ world.pitch=.166
+ world.zoom=12.15
+ world.mode=0
+
+func new_farm(name_field):
+ var farm_name=name_field.text.strip_edges().left(16)
+ if not farm_name:farm_name="星穗谷"
+ if net.room or guest:return
+ if playing and not save_now():return
+ slot=new_slot
+ look=new_look
+ seed_farm(farm_name)
+ start_play()
+ if save_now():toast("欢迎来到 "+farm_name+"。点成熟的作物，开始第一次收获。")
+
+func title_screen():
+ if guest:
+  net.leave_room()
+  return
+ if playing and not save_now():return
+ if net.room:net.leave_room()
+ playing=false
+ guest=false
+ page=""
+ world.title=true
+ reset_camera()
+ seed_farm("星穗谷")
+ world.reset()
+ close()
+ build_screen()
+
+func save_now()->bool:
+ if not playing or guest:return false
+ if not storage.write(slot,farm.s):
+  toast(storage.last_error)
+  return false
+ return true
+
+func save_local(index):
+ if not playing or guest or (net.room and index!=slot):return
+ if not storage.write(index,farm.s):
+  toast(storage.last_error)
+  return
+ slot=index
+ save_preferences()
+ toast("已保存到本机 %d 号档"%slot)
+ refresh()
+
+func load_local(index,backup=false):
+ if net.room or guest:return
+ var data=storage.read(index,backup)
+ if not valid(data):
+  toast("存档内容不完整，请检查备份")
+  return
+ if playing and index!=slot and not save_now():return
+ if not packs.apply(farm,story,data.mods):
+  toast(packs.last_error)
+  return
+ slot=index
+ # Discard any transient network replies left by earlier saves.
+ data.erase("reply")
+ farm.s=data
+ look=clampi(int(data.look),0,4)
+ start_play()
+ if backup:save_now()
+ toast("已返回 "+data.farm_name)
+
+func save_cloud(index):
+ if playing and not guest and save_now():net.save_cloud(index,farm.s,summary(farm.s))
+
+func load_cloud(index):
+ if not net.room:net.load_cloud(index)
+
+func receive_cloud(index,data):
+ if not valid(data) or net.room:
+  toast("云端存档版本不兼容")
+  return
+ if playing and not save_now():return
+ data.erase("reply")
+ ask("将「%s」写入本机 %d 号档？原有进度会转入该槽的备份。"%[data.farm_name,index],func():
+  if storage.write(index,data):load_local(index)
+  else:toast(storage.last_error))
+
+func host():
+ if playing and save_now():net.create_room(farm.s)
+
+func join(code):
+ if playing and not save_now():return
+ net.join_room(code)
+
+func leave():
+ if net.is_host and not save_now():return
+ net.leave_room()
+
+func disconnected(reason):
+ current_code=""
+ guest_nonce=0
+ messages.clear()
+ fish_time.clear()
+ if guest:
+  guest=false
+  playing=false
+  title_screen()
+ else:
+  if playing:save_now()
+  if page in ["room","online","cloud"]:open("online")
+  elif playing:build_screen()
+ toast(reason)
+
+func network_changed():
+ if net.room!=current_code:
+  current_code=net.room
+  guest_nonce=0
+  if current_code:
+   build_screen()
+   open("room")
+   return
+ if page in ["online","room","cloud"]:refresh()
+
+func receive_chat(who,text):
+ var line=who+"  ·  "+text
+ messages.append(line)
+ if messages.size()>40:messages.pop_front()
+ if page=="room":refresh()
+ else:toast(line)
+
+func replica(data):
+ if net.is_host or not net.room:return
+ if not valid(data):
+  net.leave_room()
+  toast("房间状态校验未通过")
+  return
+ var replies=data.get("reply",{})
+ data.erase("reply")
+ if not guest:
+  if not packs.apply(farm,story,data.mods):
+   net.leave_room()
+   toast(packs.last_error)
+   return
+  guest=true
+  farm.s=data
+  farm.s.player={"x":0.,"z":1.,"face":.17}
+  start_play()
+  return
+ var old=farm.s
+ var planet_changed=int(old.planet)!=int(data.planet)
+ if not planet_changed:
+  data.player=old.player
+ data.seed=old.seed
+ data.dir=old.dir
+ farm.s=data
+ world.s=data
+ if planet_changed:
+  close()
+  world.reset()
+ else:
+  for collection in ["edits","plots","props","machines"]:
+   for k in old[collection]:
+    if not data[collection].has(k):world.dirty(k)
+   for k in data[collection]:
+    if not old[collection].has(k) or visual_key(collection,old[collection][k])!=visual_key(collection,data[collection][k]):world.dirty(k)
+ var removed=page=="machine" and not data.machines.has(machine_key)
+ if removed:close()
+ if replies is Dictionary:
+  var reply=replies.get(net.username,{})
+  var serial=reply.get("n",0) if reply is Dictionary else 0
+  if (serial is int or serial is float) and serial>guest_nonce and serial<=9007199254740991 and int(serial)==serial:
+   guest_nonce=int(serial)
+   feedback=str(reply.get("text","")).left(180)
+   toast(feedback)
+   if not removed and page in ["friends","book","craft","bag","market","tech","machine","breed","seeds","animal"]:refresh()
+
+func visual_key(kind,obj):
+ if kind=="plots":return [obj.id,int(obj.growth*3),obj.wet>0]
+ if kind=="machines":return [obj.id,int(obj.dir)]
+ return obj
+
+func from_peer(who,command):
+ if not net.is_host or not playing:return
+ var op=command.get("op","")
+ var args=command.get("args",[])
+ if not args is Array or args.size()>8:return
+ # Guest planting changes the shared tile but not the host's selected seed.
+ var host_seed=farm.s.seed
+ var answer=execute(op,args,who)
+ farm.s.seed=host_seed
+ if page=="machine" and not farm.s.machines.has(machine_key):close()
+ guest_nonce+=1
+ net.publish(farm.s,{who:{"text":answer,"n":guest_nonce}})
+
+func do(op,args=[]):
+ if guest:
+  net.send_action({"op":op,"args":args})
+  return
+ feedback=execute(op,args,"")
+ if feedback:toast(feedback)
+ if net.is_host:net.publish(farm.s)
+ if page=="machine" and not farm.s.machines.has(machine_key):close()
+ elif page and page!="fish":refresh()
+ hud_update()
+
+func command_ok(args,signature):
+ if args.size()!=signature.length():return false
+ for i in args.size():
+  var v=args[i]
+  if signature[i]=="s":
+   if not v is String or v.length()>128:return false
+  elif not (v is int or v is float) or not is_finite(v) or abs(v)>1100000 or int(v)!=v:return false
+ return true
+
+func tile_signature(k):
+ var s=farm.s
+ if s.plots.has(k):
+  var p=s.plots[k]
+  return "p"+p.id+str(int(p.growth*3))+str(int(p.wet>0))
+ if s.machines.has(k):return "m"+s.machines[k].id
+ if s.props.has(k):return "prop"
+ return "b"+str(int(s.edits.get(k,{}).get("h",0)))+str(s.edits.has(k))
+
+func execute(op,args,who):
+ var s=farm.s
+ var pattern={"act":"iissis","trade":"sii","craft":"s","eat":"s","research":"","breed":"sii","claim":"s","track":"s","talk":"s","gift":"ss","feed":"ssi","take":"si","recipe":"ss","turn":"s","dismantle":"s","sleep":"","travel":"i","pet":"s","fish":"iii"}
+ if not pattern.has(op) or not command_ok(args,pattern[op]):return "操作无效"
+ var source=net.peers.get(who,{}) if who else s.player
+ if who and (source.is_empty() or int(source.get("planet",0))!=s.planet):return "请等队伍到达"
+ var a=args[0] if args else ""
+ var b=args[1] if args.size()>1 else ""
+ var c=args[2] if args.size()>2 else ""
+ if op in ["act","fish"]:
+  var x=int(a)
+  var z=int(b)
+  if Vector2(source.x-x,source.z-z).length()>16.2:return "请走近一些"
+  var k=W.key(x,z)
+  if op=="fish":
+   if not W.water(s,x,z) or c<0 or c>2:return "请在水面垂钓"
+   var now=Time.get_ticks_msec()
+   if now-fish_time.get(who,-4500)<1350:return "鱼群还没游回来"
+   if s.energy<2:return "体力不足，吃点东西吧"
+   fish_time[who]=now
+   var id=["fish","trout","koi"][int(c)]
+   s.energy-=2
+   s.catches[id]=int(s.catches.get(id,0))+1
+   s.inv[id]=int(s.inv.get(id,0))+1
+   farm.stat("fish",1,8)
+   audio.sound("fish")
+   return "钓到"+farm.items[id].name+"！已收入背包"
+  if args[5]!=tile_signature(k):return "地块已变化，已同步最新状态"
+  if not farm.crops.has(args[3]) or (not farm.items.has(c) and c!="seed") or args[4]<0 or args[4]>3:return "工具无效"
+  if c in farm.factory.machines or c=="fence":
+   for peer in net.peers.values()+[s.player]:
+    if roundi(peer.x)==x and roundi(peer.z)==z:return "这里有人，请换一块地"
+  var effect="harvest" if s.plots.get(k,{}).get("growth",0)>=1 else "plant" if s.plots.has(k) and not s.plots[k].id else "water" if s.plots.has(k) else "build" if c in farm.factory.machines else "mine" if c=="pick" else "chop" if W.feature(s,x,z) in W.TREES else "hoe"
+  var answer=farm.act(x,z,c,args[3],int(args[4]))
+  world.burst(x,z)
+  audio.sound(effect)
+  return answer
+ if op in ["take","feed","turn","recipe","dismantle"]:
+  if not s.machines.has(a):return "设备已被收起"
+  var m=s.machines[a]
+  if op=="turn":
+   m.dir=(int(m.dir)+1)%4
+   world.dirty(a)
+   return "朝向已调整"
+  if op=="take":return "已取出 %d 件物品"%farm.factory.take(m,s.inv,bool(b))
+  if op=="feed":return "已放入 %d 件物品"%farm.factory.feed(m,s.inv,b,clampi(int(c),1,16))
+  if op=="dismantle":return farm.act(int(m.x),int(m.z),"pick")
+  if not farm.factory.recipes.has(m.id):return "此设备没有配方"
+  for r in farm.factory.recipes[m.id]:
+   if r.out==b or b=="auto":
+    m.recipe=b
+    m.progress=0.
+    m.erase("current")
+    return "已调整配方"
+  return "没有该配方"
+ if op in ["sleep","travel"] and who:return "请让房主安排全队的行程"
+ match op:
+  "pet":
+   if not ITEM_COST.has(a) or s.planet!=0:return "动物不在这里"
+   var food=ITEM_COST[a]
+   if s.animals.get(a,0)==s.day:return "今天已经喂过啦"
+   if s.inv.get(food,0)<1:return "缺少"+farm.items[food].name
+   s.animals[a]=s.day
+   s.inv[food]-=1
+   s.inv[PRODUCT[a]]=s.inv.get(PRODUCT[a],0)+1
+   farm.stat("pet",1,7)
+   audio.sound("reward")
+   return ANIMAL_NAMES[a]+"送来了"+farm.items[PRODUCT[a]].name
+  "trade":
+   if b<=0 or b>99999:return "数量有误"
+   audio.sound("sell")
+   return farm.trade(a,int(b),bool(c))
+  "craft":return farm.craft(a)
+  "research":return farm.research()
+  "eat":return farm.eat(a)
+  "breed":return farm.breed(a,int(b),int(c))
+  "talk":return story.talk(s,a)
+  "gift":return story.gift(s,a,b)
+  "claim":
+   audio.sound("reward")
+   return story.claim(s,a)
+  "track":return story.track(s,a)
+  "sleep":
+   audio.sound("day")
+   return farm.sleep()
+  "travel":
+   var answer=farm.travel(int(a))
+   reset_camera()
+   return answer
+ return ""
+
+func _notification(what):
+ if not initialized:return
+ if what==NOTIFICATION_APPLICATION_PAUSED or what==NOTIFICATION_APPLICATION_FOCUS_OUT:
+  if playing and not guest:save_now()
+ elif what==NOTIFICATION_WM_CLOSE_REQUEST:
+  if playing and not guest:save_now()
+  get_tree().quit()
+ elif what==NOTIFICATION_WM_GO_BACK_REQUEST:back()
+
+# The scene implements these hooks, allowing the session to run in headless tests too.
+func toast(_message):pass
+func back():pass
+func ask(_message,_action):pass
+func open(_page):pass
+func refresh(_keep=true):pass
+func close():pass
+func build_screen():pass
+func hud_update():pass

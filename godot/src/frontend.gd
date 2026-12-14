@@ -1,0 +1,354 @@
+extends "res://src/session.gd"
+## Screen stack. Main menus never own simulation state.
+const PAGES={
+ "new":["home","新的农庄"],"saves":["chest","存档管理"],"online":["map","联机大厅"],
+ "cloud":["cloud","云存档"],"room":["leaf","共建房间"],"mods":["flask","模组工坊"],
+ "settings":["gear","游戏设置"],"bag":["bag","随身背包"],"craft":["hammer","制作工坊"],
+ "market":["cart","河畔集市"],"tech":["flask","科技研究"],"machine":["factory","设备管理"],
+ "seeds":["seed","种子袋"],"breed":["leaf","育种温室"],"friends":["heart","谷中伙伴"],
+ "book":["book","农庄手记"],"home":["home","农舍"],"animal":["milk","牧场伙伴"],
+ "fish":["fish","河湾垂钓"],"map":["map","探索星图"],"help":["book","谷中指南"]}
+const LOOK_NAMES=["麦穗金","松针绿","莓果红","鸢尾紫","海盐蓝"]
+var layer=CanvasLayer.new()
+var base=Control.new()
+var modal=Control.new()
+var confirm=Control.new()
+var notices=Control.new()
+var panels={}
+var scroll
+var body
+var wallet
+var result
+var toast_t=0.
+var toast_box
+var toast_label
+var toast_icon
+var choice=Callable()
+var draft=""
+var hud={}
+var key_buttons=[]
+var touch=false
+var stick_axis=Vector2.ZERO
+var stick_id=-1
+var stick_base
+var stick_tip
+var jump_request=false
+var fingers={}
+var drag=false
+var moved=false
+var hit_point=Vector2.ZERO
+
+func interface():
+ add_child(layer)
+ for node in [base,modal,confirm,notices]:
+  layer.add_child(node)
+  node.mouse_filter=Control.MOUSE_FILTER_IGNORE
+  ui.anchor(node,0,0,1,1)
+ for names in [["workshop","bag","craft","market","tech","machine","seeds","breed"],["journal","book","friends"],["lobby","online","room","cloud"],["saves","saves"],["mod_menu","mods"],["outdoors","fish","home","animal","map"],["guide","help"]]:
+  var module=names[0]
+  for id in names.slice(1):panels[id]=module
+ toast_box=ui.panel(notices,ui.frame("193337f5","ffdd86",13,2,2,17))
+ var row=ui.h(toast_box)
+ toast_icon=ui.sprite(row,"star",30)
+ toast_label=ui.label(row,"",19,"fff5d1")
+ toast_box.mouse_filter=Control.MOUSE_FILTER_IGNORE
+ toast_box.hide()
+ build_screen()
+
+func toast(message):
+ if not is_instance_valid(toast_box) or not message:return
+ toast_label.text=str(message).replace("\n"," ").left(45)
+ toast_t=3.1
+ toast_box.show()
+ toast_box.reset_size()
+ place_toast.call_deferred()
+
+func place_toast():
+ var size=toast_box.get_combined_minimum_size()
+ var y=base.size.y-62 if page else (base.size.y*.73 if playing else 32.)
+ toast_box.size=size
+ toast_box.position=Vector2((base.size.x-size.x)*.5,y)
+ toast_box.modulate.a=1.
+
+func shade(node):
+ var bg=ColorRect.new()
+ bg.color=Color("0819239f")
+ node.add_child(bg)
+ ui.anchor(bg,0,0,1,1)
+ var c=CenterContainer.new()
+ node.add_child(c)
+ ui.anchor(c,0,0,1,1)
+ return c
+
+func ask(message,action):
+ cancel_ask()
+ choice=action
+ var box=ui.panel(shade(confirm),ui.frame("ffdf98","5e382c",18,4,6,26))
+ box.custom_minimum_size.x=580
+ var content=ui.v(box,18)
+ var line=ui.h(content)
+ ui.sprite(line,"star")
+ ui.label(line,"请确认",25)
+ ui.label(content,message,22,"553421",true)
+ var buttons=ui.h(content)
+ ui.fill(ui.btn(buttons,"取消",cancel_ask,"","cream",0,60))
+ ui.fill(ui.btn(buttons,"确定",accept_ask,"check","green",0,60))
+ ui.fade(box)
+
+func cancel_ask():
+ choice=Callable()
+ ui.clear(confirm)
+
+func accept_ask():
+ var fn=choice
+ cancel_ask()
+ if fn.is_valid():fn.call()
+
+func back():
+ if confirm.get_child_count():cancel_ask()
+ elif page:close()
+ elif playing:open("settings")
+ else:ask("要离开星穗谷吗？",get_tree().quit)
+
+func clear_pointers():
+ drag=false
+ moved=false
+ fingers.clear()
+ stick_id=-1
+ stick_axis=Vector2.ZERO
+ jump_request=false
+ world.focus={}
+ world.moving=false
+ if is_instance_valid(stick_tip):stick_tip.position=Vector2(46,46)
+
+func open(id):
+ if not PAGES.has(id):return
+ if not playing and id not in ["new","saves","online","cloud","settings","mods","help"]:return
+ clear_pointers()
+ cancel_ask()
+ ui.clear(modal)
+ toast_box.hide()
+ base.visible=false
+ page=id
+ feedback=""
+ if id=="new":
+  new_look=look
+  draft=""
+ if panels.has(id):
+  if panels[id] is String:
+   var name_ref=panels[id]
+   var loaded=load("res://src/"+name_ref+".gd").new()
+   for entry in panels:
+    if panels[entry] is String and panels[entry]==name_ref:panels[entry]=loaded
+  panels[id].reset()
+ var box=ui.panel(shade(modal),ui.frame("f9d691","593220",20,4,7,18))
+ box.custom_minimum_size=Vector2(1000,638)
+ var col=ui.v(box,11)
+ var top=ui.h(ui.panel(col,ui.frame("315756","193738",12,2,3,12)),12)
+ ui.sprite(top,PAGES[id][0],42)
+ ui.label(top,PAGES[id][1],26,"fff1ca")
+ ui.space(top)
+ if playing:
+  result=ui.label(top,"",17,"aee7d1")
+  ui.fill(result)
+  result.clip_text=true
+  result.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
+  ui.sprite(top,"coin",29)
+  wallet=ui.label(top,"",22,"ffd777")
+ ui.btn(top,"×",close,"","red",58,52).add_theme_font_size_override("font_size",30)
+ scroll=ScrollContainer.new()
+ col.add_child(scroll)
+ scroll.horizontal_scroll_mode=ScrollContainer.SCROLL_MODE_DISABLED
+ scroll.size_flags_vertical=Control.SIZE_EXPAND_FILL
+ scroll.scroll_deadzone=12
+ scroll.follow_focus=true
+ body=ui.fill(ui.v(scroll,10))
+ refresh(false)
+ ui.fade(box)
+ audio.sound("click")
+
+func refresh(keep=true):
+ if page=="" or not is_instance_valid(body):return
+ var at=scroll.scroll_vertical if keep else 0
+ ui.clear(body)
+ if playing:
+  result.text=feedback
+  wallet.text=str(int(farm.s.money))
+ match page:
+  "new":creation()
+  "settings":options()
+  _:panels[page].render(self,page,body)
+ scroll.set_deferred("scroll_vertical",at)
+
+func close():
+ clear_pointers()
+ cancel_ask()
+ var rebuild=page in ["saves","mods","settings"] or not playing
+ page=""
+ feedback=""
+ ui.clear(modal)
+ body=null
+ base.visible=true
+ if rebuild:build_screen()
+ elif playing:hud_update()
+ if is_instance_valid(toast_box) and toast_box.visible:place_toast.call_deferred()
+
+func build_screen():
+ ui.clear(base)
+ hud.clear()
+ key_buttons.clear()
+ stick_tip=null
+ touch=OS.has_feature("mobile") or DisplayServer.is_touchscreen_available() or settings.touch
+ if playing:build_hud()
+ else:welcome()
+ base.visible=page==""
+ ui.fade(base)
+
+func build_hud():pass
+
+func outline(l,size=6,color="45291e",offset=0):
+ l.add_theme_constant_override("outline_size",size)
+ l.add_theme_color_override("font_outline_color",Color(color))
+ if offset:
+  l.add_theme_constant_override("shadow_offset_y",offset)
+  l.add_theme_constant_override("shadow_offset_x",1)
+  l.add_theme_constant_override("shadow_outline_size",size+1)
+  l.add_theme_color_override("font_shadow_color",Color("321d1bf2"))
+ return l
+
+func welcome():
+ var dark=TextureRect.new()
+ var strip=GradientTexture1D.new()
+ strip.gradient=Gradient.new()
+ strip.gradient.offsets=PackedFloat32Array([0.,.24,.46,1.])
+ strip.gradient.colors=PackedColorArray([Color("0c2732e8"),Color("133a42aa"),Color("12394a00"),Color("142e3b00")])
+ dark.texture=strip
+ dark.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
+ base.add_child(dark)
+ ui.anchor(dark,0,0,1,1)
+ var column=ui.v(base,12)
+ ui.anchor(column,.065,.5,.065,.5,0,-289,338,294)
+ var crest=ui.h(column,11)
+ crest.alignment=BoxContainer.ALIGNMENT_CENTER
+ ui.sprite(crest,"wheat",43)
+ outline(ui.label(crest,"星  穗  谷",25,"ffe797"),5,"223533",2)
+ ui.sprite(crest,"wheat",43).flip_h=true
+ var title=ui.center(outline(ui.label(column,"发条农庄",78,"fff3be"),13,"69361e",7))
+ title.add_theme_color_override("font_shadow_color",Color("3b2019"))
+ title.add_theme_constant_override("shadow_outline_size",16)
+ ui.center(outline(ui.label(column,"P A S T O R A L    C R E A T E",17,"ffdc86"),4,"263335",1))
+ ui.space(column).custom_minimum_size.y=9
+ var active=slot
+ var resume=storage.read(active)
+ if not valid(resume):
+  active=0
+  for i in range(1,4):
+   if valid(storage.read(i)) and (not active or storage.modified(i)>storage.modified(active)):active=i
+ var first=ui.btn(column,"继续游戏" if active else "开启新农庄",load_local.bind(active) if active else quick_start,"leaf" if active else "home","gold",338,73)
+ first.add_theme_font_size_override("font_size",25)
+ ui.btn(column,"存档管理   /   新建" if active else "存档管理",open.bind("saves"),"chest","cream",0,60)
+ ui.btn(column,"联机大厅",open.bind("online"),"map","cream",0,60)
+ var small=ui.h(column,10)
+ ui.fill(ui.btn(small,"模组",open.bind("mods"),"flask","green",0,58))
+ ui.fill(ui.btn(small,"设置",open.bind("settings"),"gear","green",0,58))
+ var extra=ui.h(column,10)
+ ui.fill(ui.btn(extra,"玩法指南",open.bind("help"),"book","glass",0,52))
+ ui.fill(ui.btn(extra,"离开",back,"","glass",0,52))
+ var ver=outline(ui.label(base,"星穗谷   ·   v3.0.0",16,"fff1ca"),5,"293637")
+ ui.anchor(ver,1,1,1,1,-165,-44,-20,-14)
+ ver.horizontal_alignment=HORIZONTAL_ALIGNMENT_RIGHT
+
+func quick_start():
+ for i in range(1,4):
+  if storage.modified(i)==0:
+   new_slot=i
+   open("new")
+   return
+ open("saves")
+
+func creation():
+ var pane=ui.card(body)
+ var r=ui.h(pane)
+ ui.sprite(r,"home")
+ ui.label(r,"本机存档  %02d"%new_slot,22)
+ ui.space(r)
+ ui.btn(r,"切换位置",open.bind("saves"),"chest","plain",150,46)
+ var field=ui.field(pane,"为你的农庄取个名字，默认「星穗谷」",draft)
+ field.max_length=16
+ field.text_changed.connect(func(value):draft=value)
+ var styles=ui.card(body)
+ ui.label(styles,"选择农夫装束",21)
+ var row=ui.h(styles)
+ for i in 5:
+  var option=ui.fill(ui.btn(row,LOOK_NAMES[i],change_look.bind(i),"check" if i==new_look else "","green" if i==new_look else "cream",0,68))
+  var band=ui.h(option,0)
+  band.mouse_filter=Control.MOUSE_FILTER_IGNORE
+  ui.anchor(band,0,1,1,1,12,-17,-12,-9)
+  for color in Valley.STYLES[i]:
+   var swatch=ColorRect.new()
+   swatch.color=Color(color)
+   swatch.mouse_filter=Control.MOUSE_FILTER_IGNORE
+   band.add_child(swatch)
+   ui.fill(swatch)
+ var info=ui.card(body)
+ var mods=[]
+ for item in packs.active():mods.append(item.name)
+ ui.label(info,"已启用模组   ·   "+("、".join(mods) if mods else "原版世界"),18,"396856",true)
+ ui.label(info,"山谷里有座停摆的钟楼。收下第一捧麦子，翻开手记，和伙伴们一起让它重新报时。",19,"795039",true)
+ ui.btn(body,"定居星穗谷",confirm_start.bind(field),"leaf","green",0,64)
+
+func confirm_start(field):
+ if storage.modified(new_slot)>0:
+  ask("要在 %d 号档创建新农庄吗？现有进度会转入备份。"%new_slot,new_farm.bind(field))
+ else:new_farm(field)
+
+func change_look(i):
+ new_look=i
+ refresh()
+
+func options():
+ var group=ui.card(body)
+ var row=ui.h(group)
+ ui.label(row,"画面",22)
+ for i in 3:
+  ui.fill(ui.btn(row,["省电","均衡","精细"][i],setting.bind("detail",i),"check" if world.detail==i else "","green" if world.detail==i else "plain",0,54))
+ if not OS.has_feature("mobile"):
+  ui.btn(row,"全屏切换",fullscreen,"","sky",130,54)
+ row=ui.h(group)
+ ui.label(row,"声音",22)
+ ui.btn(row,"−",setting.bind("volume",maxf(0.,settings.volume-.1)),"","plain",55,50)
+ ui.center(ui.label(row,"%d%%"%roundi(settings.volume*100),20)).custom_minimum_size.x=66
+ ui.btn(row,"+",setting.bind("volume",minf(1.,settings.volume+.1)),"","plain",55,50)
+ ui.fill(ui.btn(row,"音乐  "+("开" if settings.music else "关"),setting.bind("music",not settings.music),"leaf","green" if settings.music else "plain"))
+ ui.fill(ui.btn(row,"触控布局  "+("开" if touch else "关"),setting.bind("touch",not settings.touch),"hand","green" if touch else "plain")).disabled=OS.has_feature("mobile") or DisplayServer.is_touchscreen_available()
+ row=ui.h(group)
+ ui.label(row,"镜头灵敏度",21)
+ for value in [.6,1.,1.5,2.]:
+  ui.fill(ui.btn(row,"%d%%"%int(value*100),setting.bind("sensitivity",value),"","green" if is_equal_approx(value,settings.sensitivity) else "cream",0,50))
+ if playing:
+  var links=ui.grid(body,4)
+  for id in ["saves","room" if net.room else "online","home","map","help","tech","breed","friends"]:
+   ui.btn(links,PAGES[id][1],open.bind(id),PAGES[id][0],"cream",217,56)
+  var footer=ui.h(body)
+  ui.fill(ui.btn(footer,"返回农庄",close,"leaf","green",0,62))
+  ui.fill(ui.btn(footer,"离开房间" if guest else "保存并回主页",title_screen,"home","gold",0,62))
+  ui.center(ui.label(body,"房间时间照常流动" if net.room else "已暂停  ·  每 12 秒自动存档",17,"7f5437"))
+ else:
+  ui.btn(body,"玩法指南",open.bind("help"),"book","green",0,55)
+  ui.center(ui.label(body,"发条农庄   ·   星穗谷    /    Godot 4.4.1",18,"805634"))
+
+func setting(id,value):
+ settings[id]=value
+ if id=="detail":
+  world.detail=int(value)
+  world.apply_detail()
+  world.center=Vector2i(9000000,9000000)
+ touch=OS.has_feature("mobile") or DisplayServer.is_touchscreen_available() or settings.touch
+ audio.configure(settings.volume,settings.music)
+ audio.sound("click")
+ save_preferences()
+ refresh()
+
+func fullscreen():
+ var active=DisplayServer.window_get_mode()==DisplayServer.WINDOW_MODE_FULLSCREEN
+ DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_WINDOWED if active else DisplayServer.WINDOW_MODE_FULLSCREEN)

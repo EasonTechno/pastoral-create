@@ -4,3 +4,8 @@ server/data/
 node_modules/
 .cache/
 *.log
+godot/.godot/
+godot/android/
+godot/export_credentials.cfg
+valley-server/data/
+*.keystore
