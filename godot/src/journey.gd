@@ -2,19 +2,19 @@ extends RefCounted
 ## The route is cumulative. Reading a card never writes progress, local
 ## actions and guest commands use the same checks on the authoritative farm.
 const STEPS=[
- ["麦香集市","harvest",3,2,"wheat","收获","轻点任意金色麦穗，或长按后沿着一行划过。","集市、邻里与牧场","seed_carrot",5,"market"],
- ["风车开工","plant",2,2,"hammer","播种","选种子，点收获后的空田。再点种子格可以换种。","工坊、钓鱼与农庄升级","bread",2,"craft"],
+ ["麦香集市","harvest",3,2,"wheat","收获","轻点任意金色麦穗，或长按后沿着一行划过。","集市、邻里、灯会与牧场","seed_carrot",5,"market"],
+ ["风车开工","plant",2,2,"hammer","播种","选种子，点收获后的空田。再点种子格可以换种。","工坊、苗圃、营造与钓鱼","bread",2,"craft"],
  ["河畔工匠","water",2,3,"can","浇水","选水壶浇灌新苗。雨天土地湿润，可以先去做别的事。","小镇、轨道与商会","plank",3,"guild"],
- ["一桌好菜","harvest",8,3,"stew","收获","田地东边还有南瓜。试试在成熟作物上拖一个框。","餐厅与科技研究","egg",4,"kitchen"],
- ["越过木桥","plant",6,4,"map","播种","开垦更多耕地，种下不同作物，预留一些亲本。","船坞、聚落、考察与育种","seed_berry",6,"expedition"],
+ ["一桌好菜","harvest",8,3,"stew","收获","田地东边还有南瓜。试试在成熟作物上拖一个框。","食谱、餐厅与科技研究","egg",4,"kitchen"],
+ ["越过木桥","plant",6,4,"map","播种","开垦更多耕地，种下不同作物，预留一些亲本。","奇境、船坞、聚落与育种","seed_berry",6,"expedition"],
  ["花间来信","harvest",12,4,"leaf","收获","再多收几垄。花房已准备好第一对盛开的亲本。","花房与蜂场","wood",6,"apiary"],
  ["好戏开场","plant",10,5,"heart","播种","给村民留下一块菜地，听听钟楼下的旧故事。","山谷剧场","cotton",4,"theatre"],
  ["迎风远航","harvest",24,6,"rocket","收获","收齐这一季的粮食，带上面包，扬帆寻找远方的岛屿。","星海航运","bread",4,"voyage"]
 ]
-const PAGE={"neighbors":1,"cosmos":5,"airship":5,"district":3,"rail":3,"market":1,"friends":1,"animal":1,"craft":2,"renovate":2,"fish":2,
+const PAGE={"fauna":1,"social":1,"garden":2,"decor":2,"galley":4,"routes":5,"neighbors":1,"cosmos":5,"airship":5,"district":3,"rail":3,"market":1,"friends":1,"animal":1,"craft":2,"renovate":2,"fish":2,
  "machine":3,"guild":3,"tech":4,"kitchen":4,"expedition":5,"breed":5,
  "apiary":6,"theatre":7,"voyage":8}
-const ACTION={"neighbors":"neighbors","cosmos":"cosmos","airship":"airship","district":"district","tram":"rail","trade":"market","talk":"friends","gift":"friends","pet":"animal","fish":"fish","cast":"fish",
+const ACTION={"fauna":"fauna","social":"social","garden":"garden","decor":"decor","galley":"galley","routes":"routes","neighbors":"neighbors","cosmos":"cosmos","airship":"airship","district":"district","tram":"rail","trade":"market","talk":"friends","gift":"friends","pet":"animal","fish":"fish","cast":"fish",
  "upgrade":"renovate","take":"machine","turn":"machine","feed":"machine","dismantle":"machine",
  "recipe":"machine","research":"tech","craft":"craft","guild":"guild","kitchen":"kitchen","expedition":"expedition",
  "breed":"breed","apiary":"apiary","theatre":"theatre","voyage":"voyage"}

@@ -6,7 +6,8 @@ const HEAD = '<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" v
 const TAIL = '</g></svg>'
 const SOIL = '<ellipse cx="65" cy="100" rx="49" ry="16" fill="#6f382d"/>'
 const Botany=preload("res://src/seasons_botany.gd")
-const EXTRA=Botany.EXTRA
+const GardenArt=preload("res://src/garden_art.gd")
+static var EXTRA=Botany.EXTRA+GardenArt.Catalog.IDS
 const PLANTS = ["wheat","rice","pumpkin","potato","carrot","beet","berry","tomato","grape","corn","melon","cotton"]
 var sheets = {}
 var sun = 1.
@@ -25,13 +26,14 @@ func _weather(m):
 	m.set_shader_parameter("daylight",sun)
 	m.set_shader_parameter("overcast",mist)
 
-func plant(_v,g,id:String,p:Vector3,t:float)->bool:
+func plant(_v,g,id:String,p:Vector3,t:float,line:=-1)->bool:
 	if id not in PLANTS and id not in EXTRA:return false
-	if not sheets.has(id):
-		sheets[id]=_make(id)
-	if not sheets[id]:return false
+	var key=id if line<0 else id+str(line)
+	if not sheets.has(key):
+		sheets[key]=_make(id,line)
+	if not sheets[key]:return false
 	var o=MeshInstance3D.new()
-	o.mesh=sheets[id]
+	o.mesh=sheets[key]
 	o.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	o.extra_cull_margin=1.
 	o.position=p
@@ -40,6 +42,7 @@ func plant(_v,g,id:String,p:Vector3,t:float)->bool:
 	return true
 
 func _svg(id):
+	if id in GardenArt.Catalog.ART:return GardenArt.art(id)
 	if id in EXTRA:return Botany.art(id)
 	var svg=""
 	match id:
@@ -52,9 +55,10 @@ func _svg(id):
 		_:return ""
 	return svg
 
-func _make(id):
+func _make(id,line:=-1):
 	var svg=_svg(id)
 	if not svg:return null
+	if line>=0:svg=GardenArt.cultivar(svg,id,line)
 	var image=Image.new()
 	if not image.has_method("load_svg_from_string") or image.load_svg_from_string(HEAD+SOIL+svg+TAIL,1.5)!=OK:
 		return null
@@ -216,6 +220,16 @@ func _corn():
 # Close camera mode uses a solid, wind-responsive mesh at every growth stage.
 var seasonal_meshes={}
 func extra(v,g,bed,p,t):
+	var line=int(bed.get("cultivar",-1))
+	if v.survey and line>=0 and bed.growth>=1. and plant(v,g,bed.id,p,t,line):return true
+	if line>=0:
+		var flag_key="crest"+str(line)
+		if not seasonal_meshes.has(flag_key):
+			seasonal_meshes[flag_key]=Botany.new().crest(line,v.palette.cereal)
+		var flag=MeshInstance3D.new()
+		flag.mesh=seasonal_meshes[flag_key]
+		flag.position=p+Vector3(.31,0,-.26)
+		g.add_child(flag)
 	if bed.id not in EXTRA:return false
 	if v.survey and bed.growth>=1. and plant(v,g,bed.id,p,t):return true
 	var step=clampi(floori(bed.growth*3.),0,3)
@@ -230,8 +244,9 @@ func extra(v,g,bed,p,t):
 	g.add_child(plant_mesh)
 	return true
 
-func icon(id):
+func icon(id,line:=-1):
 	var svg=_svg(id)
+	if line>=0:svg=GardenArt.cultivar(svg,id,line)
 	if not svg:return null
 	var image=Image.new()
 	if image.load_svg_from_string(HEAD+svg+TAIL,1.)!=OK:return null

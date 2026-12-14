@@ -2,6 +2,7 @@ extends RefCounted
 ## Shop, inventory and production views. All mutations go through the host's
 ## command dispatcher so the same panels work for solo and shared farms.
 
+const Garden = preload("res://src/garden.gd")
 const INK = "503320"
 const QUIET = "78553b"
 const GREEN = "31694c"
@@ -21,6 +22,7 @@ var parents := []
 var bank_snapshot := []
 var confirming := false
 var live := {}
+var offsets := {}
 
 func reset() -> void:
 	tab = 0
@@ -30,6 +32,7 @@ func reset() -> void:
 	bank_snapshot.clear()
 	confirming = false
 	live.clear()
+	offsets.clear()
 
 func render(a, page: String, body: VBoxContainer) -> void:
 	match page:
@@ -52,6 +55,30 @@ func _tabs(a, body, titles: Array) -> void:
 		var kind = "green" if tab == i else "plain"
 		a.ui.fill(a.ui.btn(row, titles[i], _switch.bind(a, i), "", kind, 0, 48))
 
+func _turn(a, key: String, page: int) -> void:
+	offsets[key] = page
+	a.refresh(false)
+
+func _slice(a, body, key: String, values: Array, per_page: int, focus := "") -> Array:
+	if values.size() <= per_page:
+		return values
+	var total = ceili(values.size() / float(per_page))
+	var first = maxi(0, values.find(focus))
+	var page = clampi(int(offsets.get(key, floori(first / float(per_page)))), 0, total - 1)
+	offsets[key] = page
+	var ui = a.ui
+	var row = ui.h(body, 7)
+	ui.btn(row, "上页", _turn.bind(a, key, posmod(page - 1, total)), "", "cream", 104, 44)
+	ui.space(row)
+	if total <= 7:
+		for i in total:
+			ui.btn(row, str(i + 1), _turn.bind(a, key, i), "", "green" if page == i else "plain", 54, 44)
+	else:
+		ui.label(row, "第 %d / %d 页" % [page + 1, total], 18, GREEN)
+	ui.space(row)
+	ui.btn(row, "下页", _turn.bind(a, key, posmod(page + 1, total)), "", "cream", 104, 44)
+	return values.slice(page * per_page, (page + 1) * per_page)
+
 func _icon(id: String) -> String:
 	return id.trim_prefix("seed_").trim_prefix("rare_")
 
@@ -65,7 +92,11 @@ func _amount(n: int) -> String:
 func _stock(f, id: String) -> int:
 	var n = int(f.s.inv.get(id, 0))
 	if id.begins_with("seed_"):
-		n += f.s.strains[_icon(id)].size()
+		var crop = _icon(id)
+		n += f.s.strains[crop].size()
+		var line = Garden.chosen(f.s, crop)
+		if line >= 0:
+			n += int(Garden.entry(f.s, crop, line).seeds)
 	return n
 
 func _funds(a, row) -> void:
@@ -112,11 +143,14 @@ func _bag(a, body) -> void:
 	ui.btn(bar, "种子袋", a.open.bind("seeds"), "seed", "plain", 120, 46)
 	ui.btn(bar, "去工坊", a.open.bind("craft"), "hammer", "plain", 120, 46)
 	ui.btn(bar, "去集市", a.open.bind("market"), "cart", "gold", 120, 46)
-	var grid = ui.grid(body, 2)
+	var visible = []
 	for id in f.items:
+		if (_stock(f, id) > 0 or id == "hand") and _bag_in_tab(f, id):
+			visible.append(id)
+	var current = _slice(a, body, "bag" + str(tab), visible, 16)
+	var grid = ui.grid(body, 2)
+	for id in current:
 		var n = _stock(f, id)
-		if (n <= 0 and id != "hand") or not _bag_in_tab(f, id):
-			continue
 		var row = ui.h(_tile(ui, grid), 8)
 		ui.sprite(row, _icon(id), 44)
 		var title = f.items[id].name
@@ -129,7 +163,8 @@ func _bag(a, body) -> void:
 				hint = TOOLS[id]
 				action = "装备"
 			elif id.begins_with("seed_"):
-				hint = "优选种 %d 粒" % f.s.strains[_icon(id)].size()
+				var active = Garden.chosen(f.s, _icon(id))
+				hint = "优先播下「%s」" % Garden.Catalog.NAMES[_icon(id)][active] if active >= 0 else "优选种 %d 粒" % f.s.strains[_icon(id)].size()
 				action = "播种"
 			elif id in f.BLOCKS:
 				hint = "堆高地面、铺路搭桥"
@@ -213,7 +248,7 @@ func _market(a, body) -> void:
 	var goods = _market_goods(f)
 	if goods.is_empty():
 		ui.label(body, "背包里还没有能出售的物品。试试收割成熟的作物。", 20, QUIET, true)
-	for id in goods:
+	for id in _slice(a, body, "market" + str(tab), goods, 16):
 		var stock = _stock(f, id)
 		var n = mini(stock, 99999) if quantity == 0 else quantity
 		var price = f.price(id, buy)
@@ -332,11 +367,13 @@ func _seeds(a, body) -> void:
 	var bar = ui.h(body)
 	_funds(a, bar)
 	ui.space(bar)
-	ui.label(bar, "当季生长加快 25%  ·  优先播下优选种", 18, GREEN)
+	ui.label(bar, "播种顺序  特种 / 优选 / 普通", 17, GREEN)
+	ui.btn(bar, "苗圃", a.open.bind("garden"), "leaf", "green", 112, 46)
 	ui.btn(bar, "买种子", _shop_at.bind(a, 2), "cart", "plain", 116, 46)
 	ui.btn(bar, "去育种", a.open.bind("breed"), "flask", "plain", 130, 46)
+	var list = _slice(a, body, "seeds", f.crops.keys(), 16, f.s.seed)
 	var grid = ui.grid(body, 2)
-	for id in f.crops:
+	for id in list:
 		var crop = f.crops[id]
 		var seed = "seed_" + id
 		var n = _stock(f, seed)
@@ -348,6 +385,9 @@ func _seeds(a, body) -> void:
 		ui.sprite(row, id, 46)
 		var details = "%s季  ·  %d 秒  ·  产量 %d" % [season, crop.seconds, crop["yield"]]
 		_text(ui, row, "%s  ×%s" % [crop.name, _amount(n)], details, GREEN if in_season else INK)
+		var active = Garden.chosen(f.s, id)
+		if active >= 0:
+			ui.label(tile, "优先播下「%s」 ×%d" % [Garden.Catalog.NAMES[id][active], Garden.entry(f.s, id, active).seeds], 17, GREEN, true)
 		var strains = f.s.strains[id]
 		if not strains.is_empty():
 			ui.label(tile, "优选种 %d 粒  ·  %s" % [strains.size(), f.gene_name(strains[0])], 17, AMBER, true)
@@ -406,8 +446,9 @@ func _breed(a, body) -> void:
 	if bank_snapshot != bank:
 		parents.clear()
 		bank_snapshot = bank.duplicate(true)
+	var choices = _slice(a, body, "breed", f.crops.keys(), 18, variety)
 	var species = ui.grid(body, 6)
-	for id in f.crops:
+	for id in choices:
 		var title = f.crops[id].name
 		if title.length() > 3:
 			title = title.left(2) + "…"

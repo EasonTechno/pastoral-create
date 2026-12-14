@@ -114,6 +114,9 @@ func _up(a,idx,pos,canceled):
   return
  if p.role=="field" and not p.moved and not canceled and p.start.distance_to(pos)<=SLOP and p.marker!=-1:
   points.erase(idx)
+  if p.marker<-1:
+   ink.on_trail(-2-p.marker)
+   return
   a.expedition.select(p.marker)
   a.open("expedition")
   return

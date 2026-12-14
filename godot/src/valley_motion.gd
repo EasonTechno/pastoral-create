@@ -6,6 +6,8 @@ const Tram=preload("res://src/tram.gd")
 const District=preload("res://src/district.gd")
 const Visitors=preload("res://src/neighbors.gd")
 const Cast=preload("res://src/neighbors_cast.gd")
+const Social=preload("res://src/social.gd")
+const Portrait=preload("res://src/social_portrait.gd")
 const PLACES={
  "mill":Vector2i(4,-8),"market":Vector2i(-1,-8),"tower":Vector2i(-2,-16),
  "cottage":Vector2i(-6,-3),"bridge":Vector2i(8,-4),"dock":Vector2i(6,-5),
@@ -27,6 +29,9 @@ var gauge=[]
 
 
 func _home(v,id):
+ if id.begins_with("fair_"):
+  var at=PLACES[Social.PLACES[int(Social.CAST[int(id.trim_prefix("fair_"))].route[0])]]
+  return Vector3(at.x,0,at.y)
  return Cast.LOC[id] if Cast.LOC.has(id) else v.LOC[id]
 
 func reset(v):
@@ -77,12 +82,36 @@ func _walk(s,src,dest,taken):
   closest=parent[closest]
  return route
 
+func _procession(v):
+ var coming=[] if v.title or v.s.planet!=0 else Social.visitors(v.s)
+ var ids={}
+ for i in coming:
+  var key="fair_"+str(i)
+  ids[key]=true
+  if v.people.has(key):continue
+  var look=Portrait.STYLE[i]
+  var actor=Cast.new().dress(v,Portrait.CUT[look[0]],Portrait.dyes(i),Portrait.CUT[look[1]],key)
+  actor.position=_home(v,key)
+  phase[key]=0.
+  v.people[key]=actor
+ for key in v.people.keys():
+  if key.begins_with("fair_") and not ids.has(key):
+   v.people[key].queue_free()
+   v.people.erase(key)
+   paths.erase(key)
+   phase.erase(key)
+
 func _plan(v):
+ _procession(v)
  accessible.clear()
  var taken={}
  var weather=v.game.farm.weather()
  for id in v.people:
-  var dest=Visitors.schedule(v.s,id,weather)[0] if Cast.LOC.has(id) else District.schedule(v.s,id,weather)[0]
+  var dest
+  if id.begins_with("fair_"):
+   dest=Social.PLACES[Social.shift(v.s,int(id.trim_prefix("fair_")),weather in ["rain","snow"])]
+  else:
+   dest=Visitors.schedule(v.s,id,weather)[0] if Cast.LOC.has(id) else District.schedule(v.s,id,weather)[0]
   var loc=_home(v,id)
   var goal=PLACES.get(dest,Vector2i(loc.x,loc.z))
   # Leave the ornamental bird at the foot of the bridge visible.
@@ -98,6 +127,7 @@ func _motion(v,dt):
   tick+=":%s:%d:%d"%[s.neighbors.resident,s.stats.get("neighbor_chapter",0),s.neighbors.people.size()]
   tick+=":"+str(int(s.stats.get("neighbor_supper",0)))
   for p in s.neighbors.people.values():tick+=str(int(p.reply))
+ if s.has("social"):tick+=":%d:%d:%d:%d"%[s.social.guest,s.stats.get("fair_friend",0),s.planet,int(v.title)]
  if roster!=tick:
   roster=tick
   _plan(v)
@@ -120,7 +150,7 @@ func _motion(v,dt):
    if p.is_equal_approx(point):path.pop_back()
   # A visitor follows the farmer's approach, or waves while pointed at.
   var greet=0.
-  if not path and Cast.LOC.has(id) and not v.title:
+  if not path and (Cast.LOC.has(id) or id.begins_with("fair_")) and not v.title:
    var toward=Vector2(s.player.x-p.x,s.player.z-p.z)
    var seen=v.focus.get("who","")==id
    if seen or (not v.survey and toward.length_squared()<7.):

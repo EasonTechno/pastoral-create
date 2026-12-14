@@ -298,8 +298,18 @@ func _crops(a, body) -> void:
 	ui.sprite(top, "trophy", 32)
 	ui.label(top, "累计收获 %d 株" % int(s.stats.get("harvest", 0)), 20, INK, true)
 	ui.label(top, "精品 %d 次" % int(s.stats.get("rare", 0)), 18, AMBER)
+	# Derive the spread from the selected specimen so changing the parent
+	# sample never jumps back to the first page of the herbarium.
+	var page = floori(ids.find(_crop) / 9.)
+	var pages = ceili(ids.size() / 9.)
+	var pager = ui.h(left, 8)
+	ui.btn(pager, "上页", _select_crop.bind(a, ids[posmod(page - 1, pages) * 9]), "", "cream", 92, 44)
+	ui.space(pager)
+	ui.label(pager, "%d / %d" % [page + 1, pages], 18, GREEN)
+	ui.space(pager)
+	ui.btn(pager, "下页", _select_crop.bind(a, ids[posmod(page + 1, pages) * 9]), "", "cream", 92, 44)
 	var grid = ui.grid(left, 3)
-	for id in ids:
+	for id in ids.slice(page * 9, (page + 1) * 9):
 		var total = int(s.stats.get("harvest_" + id, 0))
 		var selected = id == _crop
 		var c = f.crops[id]
@@ -332,7 +342,10 @@ func _crops(a, body) -> void:
 	ui.label(right, "基础生长 %d 秒  ·  每株产量 %d" % [crop.seconds, crop["yield"]], 18, INK, true)
 	var seed_id = "seed_" + _crop
 	var stock = int(s.inv.get(seed_id, 0)) + s.strains[_crop].size()
-	ui.label(right, "种子 %d 粒  ·  买入每粒 %d 星币" % [stock, f.price(seed_id, true)], 17, QUIET, true)
+	var cultivar = Farm.Garden.chosen(s, _crop)
+	if cultivar >= 0:
+		stock += int(Farm.Garden.entry(s, _crop, cultivar).seeds)
+	ui.label(right, "可播 %d 粒  ·  普通种每粒 %d 星币" % [stock, f.price(seed_id, true)], 17, QUIET, true)
 	var price_line = "今日%s %d 币  ·  精品 %d 币" % ["热卖" if f.hot(_crop) else "收购", f.price(_crop), f.price("rare_" + _crop)]
 	ui.label(right, price_line, 18, AMBER, true)
 	var tip = "现在播种生长加快 25%，也更容易收获精品。" if crop.season == f.season() else "现在也能播种。等到%s季，生长速度会提高 25%%。" % f.seasons[int(crop.season)]

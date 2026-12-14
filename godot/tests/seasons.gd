@@ -66,7 +66,7 @@ func test_species():
 	f.start()
 	var legacy=f.s.duplicate(true)
 	var inv=legacy.inv.duplicate(true)
-	for id in Season.MORE:
+	for id in Season.MORE.keys()+Season.Catalog.IDS:
 		legacy.bank.erase(id)
 		legacy.strains.erase(id)
 		check(f.items.has("seed_"+id) and f.items.has("rare_"+id),"catalog "+id)
@@ -76,7 +76,7 @@ func test_species():
 		for stage in 4:
 			var mesh=Botany.new().shape(id,stage,null)
 			check(mesh.surface_get_array_len(0)>20,"walk mesh "+id)
-	check(f.validate(legacy) and legacy.bank.size()==20 and legacy.inv==inv,"legacy migration")
+	check(f.validate(legacy) and legacy.bank.size()==108 and legacy.inv==inv,"legacy migration")
 	var bad=legacy.duplicate(true)
 	bad.bank.erase("pepper")
 	check(not f.validate(bad),"do not repair partial journal")

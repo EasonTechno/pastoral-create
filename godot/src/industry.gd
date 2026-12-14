@@ -10,7 +10,8 @@ const HARVEST_LIMIT := OUTPUT - 1 + 100 + 1
 const SAFE_INT := 9007199254740991
 const EPS := 1e-9
 const DIRS := [Vector2i.DOWN, Vector2i.RIGHT, Vector2i.UP, Vector2i.LEFT]
-const ITEMS := [
+const GardenCatalog=preload("res://src/garden_catalog.gd")
+static var ITEMS = [
 	"wood", "stone", "coal", "ore", "copper", "iron", "gear", "crystal",
 	"plate", "chip", "glass", "sand", "brick", "plank", "flour", "bread",
 	"wheat", "carrot", "beet", "potato", "pumpkin", "berry",
@@ -20,7 +21,7 @@ const ITEMS := [
 	"pea", "flax", "sunflower", "pepper", "buckwheat", "soy", "kale", "radish",
 	"rare_pea", "rare_flax", "rare_sunflower", "rare_pepper", "rare_buckwheat", "rare_soy", "rare_kale", "rare_radish",
 	"stew", "juice", "fish", "trout", "koi", "milk", "egg", "wool",
-]
+]+GardenCatalog.IDS+GardenCatalog.RARE
 const JOBS := {
 	"miner": "采矿中", "deepMiner": "钻探中", "sprinkler": "灌溉中", "harvester": "巡田中",
 }

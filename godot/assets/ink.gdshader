@@ -11,11 +11,13 @@ void vertex(){
                          normalize(MODELVIEW_MATRIX[2].xyz))*sign(VERTEX));
  if(curved){ dir=normalize(mat3(MODELVIEW_MATRIX)*NORMAL); }
  float world_per_px=2.*(PROJECTION_MATRIX[3][3]>.5?1.:abs(view.z))/(720.*PROJECTION_MATRIX[1][1]);
- float width=min(curved?.009:.025,world_per_px*nib);
+ // A tilted nib leaves the underside of a form heavier than its crown.
+ float weight=clamp(1.+.166*dir.x-.187*dir.y,.791,1.224);
+ float width=min(curved?.009:.025,world_per_px*nib)*weight;
  view.xy+=dir.xy*width*1.51;
  view.z-=width*(curved?1.75:1.24);
  POSITION=PROJECTION_MATRIX*vec4(view,1.);
 }
 void fragment(){
- ALBEDO=vec3(.084,.068,.123)+COLOR.rgb*vec3(.19,.16,.2);
+ ALBEDO=vec3(.083,.051,.139)+COLOR.rgb*vec3(.185,.138,.21);
 }

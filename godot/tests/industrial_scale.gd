@@ -1,6 +1,6 @@
 extends SceneTree
 ## Optional scale test. Build three automated farms, then stress transport
-## with one of every accepted cargo type in every bin. Uses isolated slots.
+## with every bin at capacity and all cargo types in rotation. Uses isolated slots.
 const W=preload("res://src/works_core.gd")
 const Session=preload("res://src/session.gd")
 var session
@@ -57,17 +57,17 @@ func _initialize():
 		var m=f.s.works.maps[str(i)]
 		for k in m.cells:
 			var bin=W._install(W.spec("bin"))
-			for item in W.Factory.ITEMS:W._accept(bin,item)
+			fill(bin,k)
 			m.cells[k]=bin
 		snapshot("stress_%d_mixed_bin_planets"%(i+1))
 		if i==0 or i==2:disk_roundtrip("mixed_%dplanets"%(i+1))
-	print("items=",W.Factory.ITEMS.size())
+	print("items=",W.CARGO.size())
 	f.s=original
 	for i in 3:
 		var m=f.s.works.maps[str(i)]
 		for k in m.cells:
 			var bin=W._install(W.spec("bin"))
-			for item in W.Factory.ITEMS:W._accept(bin,item)
+			fill(bin,k)
 			m.cells[k]=bin
 		if i==0:
 			f.s.works.maps.erase("1")
@@ -81,6 +81,13 @@ func _initialize():
 	session.audio.free()
 	session.free()
 	quit(0 if not failures else 1)
+
+func fill(bin,k):
+	# A bin stores exactly 120 items. Rotate the accepted cargo window
+	# across bins so all items are covered, including specialised outputs.
+	var offset=absi(hash(k))%W.CARGO.size()
+	for j in 120:W._accept(bin,W.CARGO[(offset+j)%W.CARGO.size()])
+	verify(W.qty(bin.out)==120 and bin.out.size()==120,"mixed bins at capacity")
 
 func bench(n,tag):
 	var times=[]

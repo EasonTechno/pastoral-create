@@ -9,6 +9,12 @@ const World = preload("res://src/world.gd")
 const Seasons = preload("res://src/seasons.gd")
 const Works = preload("res://src/works_core.gd")
 const Neighbors = preload("res://src/neighbors.gd")
+const Decor = preload("res://src/decor.gd")
+const Fauna = preload("res://src/fauna.gd")
+const Garden = preload("res://src/garden.gd")
+const Social = preload("res://src/social.gd")
+const Galley = preload("res://src/galley.gd")
+const Routes = preload("res://src/routes.gd")
 const Chronicle = preload("res://src/chronicle.gd")
 const Cosmos = preload("res://src/cosmos.gd")
 const STEP = 0.2
@@ -92,6 +98,8 @@ func _init() -> void:
 		items[id] = {"name": m.name, "price": m.price}
 		crafts[id] = {"cost": m.cost, "count": 1, "tech": m.tech}
 
+	Works.extend(self)
+
 func _key(x: int, z: int) -> String:
 	return "%d,%d" % [x, z]
 
@@ -112,7 +120,8 @@ func start() -> void:
 		},
 	}
 	for id in crops:
-		s.inv["seed_" + id] = 16 if id == "wheat" else 6
+		if id in Garden.Catalog.OLD:
+			s.inv["seed_" + id] = 16 if id == "wheat" else 6
 		s.bank[id] = []
 		s.strains[id] = []
 	for z in range(-1, 4):
@@ -211,6 +220,7 @@ func daylight() -> float:
 func _new_day(hour: float) -> String:
 	s.hour = hour
 	s.day = int(s.day) + 1
+	Fauna.tick(self)
 	s.orders.clear()
 	return "第 %d 天 · %s季 · %s" % [s.day, seasons[season()], WEATHER_NAMES[weather()]]
 
@@ -276,6 +286,9 @@ func _step() -> void:
 	Works.tick(self)
 	Cosmos.tick(self)
 	Neighbors.tick(self)
+	Decor.tick(self)
+	Garden.tick(self)
+	Social.tick(self)
 	Chronicle.tick(self)
 	program.tick(self)
 
@@ -351,6 +364,8 @@ func _harvest(k: String, p: Dictionary) -> String:
 	_gain(id, n)
 	_gain("seed_" + id, seeds)
 	var msg = "%s +%d · 种子 +%d" % [crops[id].name, n, seeds]
+	if p.has("cultivar"):
+		msg += " · 苗圃留果「%s」" % Garden.Catalog.NAMES[id][int(p.cultivar)]
 	# An extra premium crop rewards hand picking. Machines always deliver
 	# the normal batch, keeping downstream recipes and transport predictable.
 	var chance = 0.03
@@ -374,7 +389,9 @@ func _tend(x: int, z: int, k: String, tool: String, crop_id: String) -> String:
 	if p.id != "" and p.growth >= 1.0:
 		return _harvest(k, p)
 	if tool == "pick":
-		if p.id != "":
+		if p.has("cultivar"):
+			Garden.recover(s,p)
+		elif p.id != "":
 			_gain("seed_" + p.id, 1)
 		s.plots.erase(k)
 		dirty.emit(k)
@@ -392,27 +409,35 @@ func _tend(x: int, z: int, k: String, tool: String, crop_id: String) -> String:
 	if not crops.has(crop_id):
 		return "请先选择种子"
 	var selected = not s.strains[crop_id].is_empty()
-	if not selected and s.inv.get("seed_" + crop_id, 0) < 1:
+	var cultivar = Garden.chosen(s,crop_id)
+	if cultivar < 0 and not selected and s.inv.get("seed_" + crop_id, 0) < 1:
 		return "%s种子用完了，去集市补充吧" % crops[crop_id].name
 	if not _spend(1):
 		return TIRED
 	var genes: Array
-	if selected:
+	if cultivar >= 0:
+		genes = Garden.draw_seed(s,crop_id,cultivar)
+	elif selected:
 		genes = s.strains[crop_id].pop_front()
 	else:
 		_gain("seed_" + crop_id, -1)
 		genes = _wild()
 	s.plots[k] = _plot(crop_id, 0.0, genes, p.wet)
+	if cultivar >= 0:
+		s.plots[k].cultivar = cultivar
 	Seasons.carry(p, s.plots[k])
 	s.seed = crop_id
 	stat("plant")
 	dirty.emit(k)
+	if cultivar >= 0:
+		return "播下%s · %s" % [crops[crop_id].name,Garden.Catalog.NAMES[crop_id][cultivar]]
 	return "播下%s%s" % [crops[crop_id].name, "优选种" if selected else "种子"]
 
 func hot(id: String) -> bool:
 	return id == crops.keys()[(int(s.day) + 1) % crops.size()]
 
 func price(id: String, buy: bool = false) -> int:
+	if buy and id.begins_with("made_"):return 0
 	if not items.has(id) or id == "rocket":
 		return 0
 	if id.begins_with("seed_"):
@@ -599,6 +624,7 @@ func act(x: int, z: int, tool: String, crop_id: String = "", dir: int = -1, remo
 	if abs(x) > LIMIT or abs(z) > LIMIT:
 		return "超出地图范围"
 	var k = _key(x, z)
+	if Decor.busy(s,x,z):return "请在花园营造中编辑此处"
 	if s.machines.has(k):
 		var m = s.machines[k]
 		if tool != "pick":
@@ -759,6 +785,12 @@ func validate(data: Variant) -> bool:
 	for id in data.bank:
 		if data.bank[id].size() > 8:
 			return false
+	if not Decor.valid(data):return false
+	if not Fauna.valid(data):return false
+	if not Garden.valid(data):return false
+	if not Social.valid(data):return false
+	if not Galley.valid(data):return false
+	if not Routes.valid(data):return false
 	if not Chronicle.valid(data) or not program.valid(data, items) or not clockwork.valid(data) or not tram.valid(data):
 		return false
 	if not _valid_landscape(data) or not Seasons.valid(data) or not Works.valid(data) or not Cosmos.valid(data) or not Neighbors.valid(data):

@@ -67,6 +67,8 @@ func _shale(x,y,size,angle):
  out+=_path("958e9b","M13 -36 L29 -26 L35 -15 L23 -5 L10 -11 L17 -25Z M-24 -4 L-10 1 L-15 8 L-24 8Z")
  out+=_path("e4d7be","M-32 -25 L-13 -36 L6 -35 L-9 -29 L-23 -26 L-32 -16Z M-8 -5 L4 -11 L-1 -4Z")
  out+=_path("5c5367","M11 -15 L5 -4 L6 3 L-5 10 L1 1 L-2 -5Z M-32 -9 L-25 -9 L-21 -3Z")
+ out+=_path("5d536d","M-9 -23 L-4 -19 L-7 -21 L-8 -14 L-11 -9 L-9 -19 L-16 -20Z M16 5 L25 1 L20 6 L17 13Z")
+ out+=_path("e7cbc1","M-29 -11 L-23 -7 L-24 -11Z M-7 -30 L1 -33 L7 -29Z M19 -11 L24 -20 L24 -14Z")
  return out+"</g>"
 
 func _nugget(p,x,y,size,angle):
@@ -83,6 +85,8 @@ func _gem(p,x,y,size,angle):
  out+=_path(p[2],"M-11 2 L-15 -45 L-4 -62 L12 -48 L1 -36 L4 8Z")
  out+=_path(p[3],"M-15 -45 L-4 -63 L13 -48 L0 -39Z M-14 -42 L-3 -34 L1 4 L-10 0Z M5 -28 L12 -37 L10 -24 L5 -19Z")
  out+=_path(p[4],"M-14 -45 L-4 -63 L-1 -44 L11 -48 L0 -41Z M-12 -38 L-7 -34 L-7 -24 L-11 -17Z")
+ out+=_path(p[4],"M-6 -20 L-2 -23 L0 -20 L-6 -12Z M6 -19 L11 -23 L9 -18 L6 -15Z M-2 -34 L2 -30 L1 -26 L-4 -31Z")
+ out+=_path("fff7a2","M-7 -2 L-4 -8 L-1 -2 L5 0 L-1 2 L-4 7 L-7 2 L-11 0Z")
  return out+"</g>"
 
 func _spark(x,y,size):

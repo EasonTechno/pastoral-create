@@ -2,7 +2,7 @@ extends RefCounted
 ## Three local farm slots and preferences. Each file has one prior generation.
 ## Reads are on demand. The caller validates farm rules before adopting a save.
 
-const SLOT_LIMIT := 8 * 1024 * 1024
+const SLOT_LIMIT := 16 * 1024 * 1024
 const SETTINGS_LIMIT := 256 * 1024
 const SAFE_INT := 9007199254740991
 const SETTINGS := "preferences.json"

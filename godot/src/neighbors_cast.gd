@@ -14,8 +14,11 @@ const LOC = {"he":Vector3(-6,0,-2),"mo":Vector3(3,0,-7),"ting":Vector3(7,0,-4),
 const DARK = "38253a"
 const IVORY = "fff7d6"
 
-func dress(v,id):
- var tones=INK[id]
+var swatch=[]
+
+func dress(v,id,tones=[],cap="",key=""):
+ if tones.is_empty():tones=INK[id]
+ swatch=tones
  skin=tones[1]
  hair=tones[0]
  cloth=tones[2]
@@ -24,12 +27,12 @@ func dress(v,id):
  material=v.palette.figure
  var body=Node3D.new()
  v.home.add_child(body)
- body.name="Visitor_"+id
+ body.name="Visitor_"+(key if key else id)
  body.scale=Vector3.ONE*tones[9]
  pivot=Vector3.ZERO
  _tunic(id)
  _face(id)
- _crown(id)
+ _crown(cap if cap else id)
  _mount(body)
  for sign_ in [1,-1]:
   pivot=Vector3(.329*sign_,.735,0)
@@ -77,7 +80,7 @@ func _face(id):
   oval(.447*side,1.099,.04,.061,.08,.064,skin,8)
   oval(.392*side,1.243,.176,.078,.163,.116,hair,10,-side*.226)
   oval(.168*side,1.092,.402,.056,.078,.034,DARK,12,0.,ROUND)
-  oval(.168*side,1.065,.427,.044,.04,.016,INK[id][6])
+  oval(.168*side,1.065,.427,.044,.04,.016,swatch[6])
   oval(.171*side-.012,1.114,.434,.02,.021,.011,"fffdeb",7)
   oval(.161*side,1.207,.411,.065,.016,.018,hair,8,.124*side)
   oval(.278*side,1.013,.355,.069,.027,.021,"f68167",8,side*.13)
@@ -88,7 +91,7 @@ func _face(id):
    oval(0,1.102,.447,.064,.013,.01,"743834",6)
  if id=="cen":
   oval(0,.947,.123,.387,.204,.282,hair,15)
-  for i in [-1,1]:oval(i*.083,.983,.41,.119,.031,.042,INK[id][5],9,.173*i)
+  for i in [-1,1]:oval(i*.083,.983,.41,.119,.031,.042,swatch[5],9,.173*i)
  else:
   for i in [-1,1]:oval(i*.027,.955,.423,.035,.011,.013,"9b4041",7,.22*i)
  for i in range(-2,3):

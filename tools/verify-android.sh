@@ -18,7 +18,7 @@ def dump(command, *options):
     return subprocess.check_output(['aapt2','dump',command,str(apk),*options], text=True)
 info = dump('badging')
 print(info.splitlines()[0])
-assert info.startswith("package: name='com.clockwork.farm5' versionCode='60' versionName='6.0.0' ")
+assert info.startswith("package: name='com.clockwork.farm5' versionCode='61' versionName='6.0.0' ")
 for name in ('INTERNET','VIBRATE'):
     assert f"uses-permission: name='android.permission.{name}'" in info
 manifest = dump('xmltree','--file','AndroidManifest.xml')

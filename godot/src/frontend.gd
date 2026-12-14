@@ -1,6 +1,13 @@
 extends "res://src/session.gd"
 ## Screen stack. Main menus never own simulation state.
 const PAGES={
+ "registry":["book","万象图鉴"],
+ "routes":["map","十二奇境"],
+ "galley":["stew","百味食谱"],
+ "social":["heart","百家灯会"],
+ "garden":["seed","万种苗圃"],
+ "fauna":["koi","万灵牧场"],
+ "decor":["leaf","花园营造"],
  "works":["hammer","大地机械"],"neighbors":["heart","河谷邻里"],"seasons":["wheat","四季农事"],
  "cosmos":["rocket","星际聚落"],"program":["flask","发条谱"],"chronicle":["trophy","山谷共建"],
  "airship":["rocket","云梭船坞"],
@@ -68,6 +75,7 @@ func interface():
  for names in [["workshop","bag","craft","market","tech","machine","seeds","breed"],["journal","book","friends"],["lobby","online","room","cloud"],["saves","saves"],["mod_menu","mods"],["outdoors","fish","home","animal","map"],["guide","help"],["almanac","almanac"]]:
   var module=names[0]
   for id in names.slice(1):panels[id]=module
+ panels.registry=preload("res://src/registry.gd").new()
  panels.journey=journey
  panels.apiary=apiary
  panels.theatre=theatre
@@ -82,6 +90,11 @@ func interface():
  panels.seasons=agronomy
  panels.program=preload("res://src/program_desk.gd").new()
  panels.inventions=preload("res://src/inventions.gd").new()
+ panels.fauna=Farm.Fauna.new()
+ panels.garden=Farm.Garden.new()
+ panels.social=Farm.Social.new()
+ panels.galley=Farm.Galley.new()
+ panels.routes=Farm.Routes.new()
  panels.rail=preload("res://src/rail_desk.gd").new()
  panels.guild=guild
  panels.kitchen=kitchen
@@ -123,7 +136,7 @@ func panels_for_edit():return panels.has("program") and panels.program.tab==1
 func place_toast():
  var size=toast_box.get_combined_minimum_size()
  var area=notices.size
- var y=area.y-size.y-88. if page in ["bench","works"] else area.y-size.y-10. if page else (area.y-226. if playing else 32.)
+ var y=area.y-size.y-88. if page in ["bench","works","decor"] else area.y-size.y-10. if page else (area.y-226. if playing else 32.)
  toast_box.size=size
  toast_box.position=Vector2((area.x-size.x)*.5,y)
  toast_box.modulate.a=1.
@@ -166,7 +179,7 @@ func accept_ask():
 
 func back():
  if confirm.get_child_count():cancel_ask()
- elif page in ["bench","works"] and modal.get_child_count() and modal.get_child(-1).has_method("back_step") and modal.get_child(-1).back_step():return
+ elif page in ["bench","works","decor"] and modal.get_child_count() and modal.get_child(-1).has_method("back_step") and modal.get_child(-1).back_step():return
  elif page:close()
  elif playing:open("settings")
  else:ask("要离开星穗谷吗？",get_tree().quit)
@@ -194,6 +207,11 @@ func open(id):
  title_shade.hide()
  page=id
  feedback=""
+ if id=="decor":
+  body=null
+  decor.mount(self)
+  audio.sound("open")
+  return
  if id=="works" and works:
   body=null
   works.mount(self)
@@ -215,10 +233,13 @@ func open(id):
    for entry in panels:
     if panels[entry] is String and panels[entry]==name_ref:panels[entry]=loaded
   panels[id].reset()
- var box=ui.panel(shade(modal),ui.frame("f9d691","593220",20,4,7,18))
+ var box=ui.panel(shade(modal),ui.frame("f3d299","422a25",19,4,6,18))
+ ui.engrave(box,false)
  box.custom_minimum_size=Vector2(1000,638)
  var col=ui.v(box,11)
- var top=ui.h(ui.panel(col,ui.frame("315756","193738",12,2,3,12)),12)
+ var crest=ui.panel(col,ui.frame("153f42","172e34",11,2,3,12))
+ ui.engrave(crest,true)
+ var top=ui.h(crest,12)
  ui.sprite(top,PAGES[id][0],42)
  ui.label(top,PAGES[id][1],26,"fff1ca")
  ui.space(top)
@@ -345,7 +366,7 @@ func welcome():
    var hover=front.duplicate()
    hover.bg_color=front.bg_color.lightened(.09) if state=="hover" else front.bg_color.darkened(.09)
    button.add_theme_stylebox_override(state,hover)
- var ver=outline(ui.label(base,"万象工坊   ·   v"+ProjectSettings.get_setting("application/config/version",""),16,"fff1ca"),5,"293637")
+ var ver=outline(ui.label(base,"万象奇境   ·   v"+ProjectSettings.get_setting("application/config/version",""),16,"fff1ca"),5,"293637")
  ui.anchor(ver,1,1,1,1,-242,-44,-20,-14)
  ver.horizontal_alignment=HORIZONTAL_ALIGNMENT_RIGHT
 
@@ -531,25 +552,48 @@ func hover_hint(dt):
  if y+size.y>base.size.y-8:y=bounds.position.y-size.y-7
  hint_box.position=Vector2(clampf(bounds.get_center().x-size.x/2.,8.,base.size.x-size.x-8.),y)
 
+var section=0
+const CHAPTERS=["常用","农庄","工坊","小镇","远行","系统"]
+const LINKS=[
+ [["garden","decor","fauna","routes"],["registry","works","galley","social"],["journey","market","bag","settings"]],
+ [["seasons","garden","decor","fauna"],["market","almanac","breed","apiary"],["galley","home","renovate","seeds"]],
+ [["works","program","inventions","bench"],["rail","craft","tech","mods"],["district","cosmos","airship","registry"]],
+ [["social","chronicle","guild","kitchen"],["neighbors","theatre","friends","district"],["journey","home","book","market"]],
+ [["routes","expedition","voyage","airship"],["map","cosmos","tech","inventions"],["almanac","fauna","journey","registry"]],
+ [["saves","online","mods","settings"],["help","book","journey","registry"],["market","bag","friends","home"]]]
+const PLATES=[[0,2,4,11],[0,5,2,4],[3,6,9,1],[4,1,6,5],[7,8,10,11],[0,1,3,7]]
+
+func tab_overview(n):
+ section=n
+ refresh(false)
+
 func manage():
- var info=ui.h(ui.card(body))
+ var info=ui.h(body)
  ui.sprite(info,"leaf",36)
- ui.label(info,farm.s.farm_name+"  ·  "+farm.regions[int(farm.s.planet)],23,"214f47")
- ui.space(info)
+ var name_label=ui.fill(ui.label(info,farm.s.farm_name+"  ·  "+farm.regions[int(farm.s.planet)],23,"214f47"))
+ name_label.clip_text=true
  ui.label(info,"正交经营" if world.survey else "角色漫游",18,"895f38")
  ui.btn(info,"切换模式",change_mode,"map","green",146,48)
- for group in [["works","seasons","neighbors","cosmos"],["chronicle","program","mods"],["bench","rail","inventions","district"],["journey","apiary","theatre","voyage","airship"],["guild","kitchen","expedition","renovate"],["market","tech","breed","almanac"],["home","friends","map","book"],["room" if net.room else "online","saves","help","settings"]]:
-  var line=ui.h(body,12)
-  for id in group:
+ var tabs=ui.h(body,7)
+ for i in CHAPTERS.size():
+  ui.fill(ui.btn(tabs,CHAPTERS[i],tab_overview.bind(i),"","green" if section==i else "cream",0,49))
+ for j in 3:
+  var line=ui.h(body,9)
+  for k in 4:
+   var id=LINKS[section][j][k]
+   if id=="online" and net.room:id="room"
    var unlocked=journey.available(farm.s,id)
-   var accent="green" if id in ["works","seasons","neighbors","cosmos","journey","bench","airship"] else ("gold" if id in ["chronicle","program","mods","rail","inventions","district"] else "cream")
    var caption=PAGES[id][1] if unlocked else "%d站 · %s"%[journey.PAGE[id],PAGES[id][1]]
-   var b=ui.fill(ui.btn(line,caption,open.bind(id),PAGES[id][0] if unlocked else "clock",accent if unlocked else "plain",0,57))
-   if not unlocked:b.modulate=Color("d0cebc")
-   b.add_theme_font_size_override("font_size",21 if unlocked else 18)
+   if j==0:
+    Farm.Routes.print_tile(ui,line,PLATES[section][k],caption,open.bind(id),196,142,false,not unlocked)
+    continue
+   var accent="green" if id in ["works","seasons","journey","airship"] else ("gold" if id in ["registry","galley","social","chronicle","rail","program"] else "cream")
+   var b=ui.fill(ui.btn(line,caption,open.bind(id),PAGES[id][0] if unlocked else "clock",accent if unlocked else "plain",0,55))
+   if not unlocked:b.modulate=Color("dfd6c8")
+   b.add_theme_font_size_override("font_size",20 if unlocked else 18)
  var bar=ui.h(body,12)
- ui.fill(ui.btn(bar,"返回农庄",close,"leaf","green",0,59))
- ui.fill(ui.btn(bar,"离开房间" if guest else "保存并回主页",title_screen,"home","plain",0,59))
+ ui.fill(ui.btn(bar,"返回农庄",close,"leaf","green",0,56))
+ ui.fill(ui.btn(bar,"离开房间" if guest else "保存并回主页",title_screen,"home","plain",0,56))
 
 func change_mode():
  setting("survey",not settings.survey)

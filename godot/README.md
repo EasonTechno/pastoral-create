@@ -1,6 +1,6 @@
-# 发条农庄 · 星穗谷 6.0 万象工坊
+# 发条农庄 · 星穗谷 6.0 万象奇境
 
-[下载 6.0 候选版](https://github.com/EasonTechno/pastoral-create/releases/tag/v6.0.0-rc.1) · [旧档迁移](#旧档迁移) · [第一台机器](#第一台机器) · [八人联机](#八人联机) · [从源码运行](#从源码运行)
+[下载 6.0 正式版](https://github.com/EasonTechno/pastoral-create/releases/tag/v6.0.0) · [旧档迁移](#旧档迁移) · [第一台机器](#第一台机器) · [八人联机](#八人联机) · [从源码运行](#从源码运行)
 
 ![星穗谷 6.0 主菜单](../docs/v6/cover.png)
 
@@ -10,7 +10,7 @@
 
 ## 下载与安装
 
-打开 [GitHub Releases 的 v6.0.0-rc.1 页面](https://github.com/EasonTechno/pastoral-create/releases/tag/v6.0.0-rc.1)，展开 **Assets**，按下表选择成品。直接游玩无需安装 Godot。页面底部的 Source code 压缩包供开发使用。
+打开 [GitHub Releases 的 v6.0.0 页面](https://github.com/EasonTechno/pastoral-create/releases/tag/v6.0.0)，展开 **Assets**，按下表选择成品。直接游玩无需安装 Godot。页面底部的 Source code 压缩包供开发使用。
 
 | 平台 | 如何启动 |
 | --- | --- |
@@ -34,7 +34,7 @@
 3. 在 6.0 的「联机大厅」连接同一台服务器，登录同一个账号。在「云存档」找到刚才的记录，点「读取」。
 4. **云档会写入本机同编号的槽位。** 如果那里已有农庄，先在「存档管理 → 管理」复制到空位，再确认写入。进游戏后核对日期、背包和地块，返回主页再读档一次。确认所有农庄都迁移成功后再考虑清理旧应用。
 
-云存档有三个槽位，按服务器和账号分别保存。每份存档上传前的 JSON 大小上限为 8 MiB，gzip 压缩后上限为 2 MiB。上传、覆盖和读取都需要手动操作。云档时间以 UTC 显示，列表有变化时先刷新再操作。
+云存档有三个槽位，按服务器和账号分别保存。每份存档上传前的 JSON 大小上限为 16 MiB，gzip 压缩后上限为 2 MiB。上传、覆盖和读取都需要手动操作。云档时间以 UTC 显示，列表有变化时先刷新再操作。
 
 ### 桌面版
 
@@ -162,6 +162,18 @@
 godot --headless --path godot --import
 godot --path godot
 ```
+
+### 6.0 万象图鉴
+
+横屏点「总览 → 万象图鉴」，电脑也可以按 F1。入口、制作方法与航点见[旅行手册](../docs/v6/atlas.md)。图鉴使用客户端实际内容表，控制台可导出同一份[清单](../docs/v6/catalog.csv)。
+
+```sh
+godot --headless --path godot --script res://tests/export_catalog.gd -- "$PWD/docs/v6/catalog.csv"
+godot --headless --path godot --script res://tests/expansion.gd
+VALLEY_STRESS=1 sh tools/test-valley.sh
+```
+
+最后一条在日常回归外增加满仓压力测试、所有建筑与花木模型烘焙。运行 `tests/atlas_play.gd` 并设置有写权限的 `PRINTS` 目录后，可用带图形输出的 Godot 捕获图鉴、六个总览分页、各卷跳转和十二处目的地。
 
 ### 测试与截图
 

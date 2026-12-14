@@ -343,7 +343,9 @@ func hud_update():
   hud.side.text="转向 R" if turn else "指南 H"
   hud.side.icon=ui.texture("gear" if turn else "book")
  var held="seed_"+s.seed if tool=="seed" else tool
+ var line=Farm.Garden.chosen(s,s.seed)
  var caption=farm.items[held].name
+ if tool=="seed" and line>=0:caption=Farm.Garden.Catalog.NAMES[s.seed][line]
  if tool in farm.factory.machines:caption+="  ·  朝"+DIRECTION[int(s.dir)]
  elif tool=="seed":caption+="  ·  再点换种"
  else:caption+="   ·   Lv.%d"%s.level
@@ -358,6 +360,7 @@ func hud_update():
    key_buttons[i][3].state(is_on)
   key_buttons[i][1].texture=ui.texture(id)
   key_buttons[i][2].text=str(int(s.inv.get(id,0))) if i in [2,5,6,7] else ""
+  if i==2 and line>=0:key_buttons[i][2].text=str(int(Farm.Garden.entry(s,s.seed,line).get("seeds",0)))
   b.set_meta("tip", farm.items[id].name if not touch else "")
  if world.survey:
   hud.tool.text=("划出矩形  ·  最多 8 × 8" if board.boxing else (caption if tool=="seed" or turn else farm.items[held].name+"  ·  "+["耕作","浇水","","挖掘","伐木","铺地","运输","建造"][selected]))
@@ -375,6 +378,7 @@ func hud_update():
     hud.hint.text=farm.items[m.id].name+"  ·  "+m.status
     hud.sub.text="矿镐回收  /  其他工具管理"
    elif W.water(s,t.x,t.z):hud.hint.text="河湾  ·  点击垂钓"
+   elif str(t.who).begins_with("fair_"):hud.hint.text="交谈  ·  "+Farm.Social.CAST[int(str(t.who).trim_prefix("fair_"))].name
    elif t.who:hud.hint.text="点击互动  ·  "+ANIMAL_NAMES.get(t.who,Story.PEOPLE.get(t.who,{}).get("name","伙伴"))
  if is_instance_valid(wallet) and page:wallet.text=str(int(s.money))
 

@@ -121,7 +121,7 @@ test('cloud slot isolation, optimistic concurrency, recovery and independent raw
   await a.request({ ...save, slot: 0 }, 'error');
   await b.request({ ...save, slot: 4 }, 'error');
   await a.request({ ...save, blob: 'xxxx' }, 'error');
-  await b.request({ ...save, blob: pack({ note: 'x'.repeat(8 * 1024 * 1024) }) }, 'error');
+  await b.request({ ...save, blob: pack({ note: 'x'.repeat(16 * 1024 * 1024) }) }, 'error');
   const results = await Promise.all([a.request(save), b.request(save)]);
   assert.deepEqual(results.map((p) => p.t).sort(), ['error', 'saved']);
   assert.match(results.find((p) => p.t === 'error').message, /冲突/);

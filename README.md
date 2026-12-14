@@ -1,22 +1,34 @@
-# 发条农庄 · 星穗谷　6.0 万象工坊
+# 发条农庄 · 星穗谷　6.0 万象奇境
 
-[![发条农庄主界面，玻璃风车房与黄铜云梭](docs/v6/cover.png)](https://github.com/EasonTechno/pastoral-create/releases/tag/v6.0.0-rc.1)
+[![发条农庄主界面，玻璃风车房与黄铜云梭](docs/v6/cover.png)](https://github.com/EasonTechno/pastoral-create/releases/tag/v6.0.0)
 
 **把收割机开进自己种的麦田。** 给履带车接一排机架，前面装收割头，后面装喷头。田边的风力面包房正等着第一袋小麦。想给星港留点粮，就让感应箱在仓库见底前停下石磨。
 
-[下载 6.0 候选版](https://github.com/EasonTechno/pastoral-create/releases/tag/v6.0.0-rc.1) · [更新说明](docs/v6/CHANGELOG.md) · [操作与存档](godot/README.md) · [5.0 稳定版](https://github.com/EasonTechno/pastoral-create/releases/tag/v5.0.0)
+[下载 6.0 正式版](https://github.com/EasonTechno/pastoral-create/releases/tag/v6.0.0) · [更新说明](docs/v6/CHANGELOG.md) · [操作与存档](godot/README.md) · [5.0 稳定版](https://github.com/EasonTechno/pastoral-create/releases/tag/v5.0.0)
+
+## 在农庄里找一件想做的事
+
+点「总览 → 万象图鉴」或按 F1，搜索品种、居民或机器的名字。选中条目就能进入对应玩法。新农庄里还没开放的功能会显示旅程条件。
+
+[第一次育种和远行](docs/v6/atlas.md) · [工业专机与多关节机架](docs/v6/foundry.md) · [居民故事和节庆](docs/v6/social.md) · [野生观察和水族展](docs/v6/fauna.md) · [逐条查阅 3,017 项内容](docs/v6/catalog.csv)
+
+| 正午的谷仓 | 入夜的星穗谷 |
+| --- | --- |
+| ![正交视角的麦田与风车](docs/v6/grove-day.png) | ![夜间玻璃和灯笼](docs/v6/grove-night.png) |
+| 万象图鉴 | 十二奇境 |
+| ![从游戏索引打开各玩法](docs/v6/registry.png) | ![十二处可以落地的目的地](docs/v6/routes.png) |
 
 ## 选一个平台
 
 | 平台 | 安装文件 | 说明 |
 | --- | --- | --- |
-| Android | [APK](https://github.com/EasonTechno/pastoral-create/releases/download/v6.0.0-rc.1/Pastoral-Create-6.0.0-Android.apk) | 横屏触控，支持 ARM64、ARMv7、x86-64 |
-| Windows | [x86-64 ZIP](https://github.com/EasonTechno/pastoral-create/releases/download/v6.0.0-rc.1/Pastoral-Create-6.0.0-Windows-x86_64.zip) | 解压后运行 EXE |
-| Linux | [x86-64 ZIP](https://github.com/EasonTechno/pastoral-create/releases/download/v6.0.0-rc.1/Pastoral-Create-6.0.0-Linux-x86_64.zip) | 解压后运行 .x86_64 文件 |
-| macOS | [Universal ZIP](https://github.com/EasonTechno/pastoral-create/releases/download/v6.0.0-rc.1/Pastoral-Create-6.0.0-macOS-universal.zip) | Apple Silicon 与 Intel，临时签名，未经 Apple 公证 |
-| 自建联机 | [星穗谷服务端](https://github.com/EasonTechno/pastoral-create/releases/download/v6.0.0-rc.1/Pastoral-Valley-Server-6.0.0.zip) | 含 Linux x86-64 常驻引擎，另需 Node.js 22+ |
+| Android | [APK](https://github.com/EasonTechno/pastoral-create/releases/download/v6.0.0/Pastoral-Create-6.0.0-Android.apk) | 横屏触控，支持 ARM64、ARMv7、x86-64 |
+| Windows | [x86-64 ZIP](https://github.com/EasonTechno/pastoral-create/releases/download/v6.0.0/Pastoral-Create-6.0.0-Windows-x86_64.zip) | 解压后运行 EXE |
+| Linux | [x86-64 ZIP](https://github.com/EasonTechno/pastoral-create/releases/download/v6.0.0/Pastoral-Create-6.0.0-Linux-x86_64.zip) | 解压后运行 .x86_64 文件 |
+| macOS | [Universal ZIP](https://github.com/EasonTechno/pastoral-create/releases/download/v6.0.0/Pastoral-Create-6.0.0-macOS-universal.zip) | Apple Silicon 与 Intel，临时签名，未经 Apple 公证 |
+| 自建联机 | [星穗谷服务端](https://github.com/EasonTechno/pastoral-create/releases/download/v6.0.0/Pastoral-Valley-Server-6.0.0.zip) | 含 Linux x86-64 常驻引擎，另需 Node.js 22+ |
 
-[文件校验值](https://github.com/EasonTechno/pastoral-create/releases/download/v6.0.0-rc.1/SHA256SUMS) · [版本测试记录](docs/v6/verification.md)
+[文件校验值](https://github.com/EasonTechno/pastoral-create/releases/download/v6.0.0/SHA256SUMS) · [版本测试记录](docs/v6/validation.md)
 
 **升级前先备份。** 安卓 6.0 沿用 5.0 的包名和签名，直接覆盖安装。不要先卸载。3.x 用不同的包名，请按[旧档迁移](godot/README.md#旧档迁移)转移。电脑沿用原生版存档目录。新版存档请勿用旧版写回。
 
@@ -29,10 +41,10 @@
 | 想试什么 | 从哪里开始 |
 | --- | --- |
 | [在地面组装机器](docs/v6/works.md) | 点「建造」或按 X。先把巡田风车放在麦垄之间。 |
-| [第一次轮作和授粉](docs/v6/seasons.md) | 总览 → 四季农事。开局就能用。先放蜂，再手摘。 |
+| [第一次轮作和授粉](docs/v6/seasons.md) | 总览 → 农庄 → 四季农事。开局就能用。先放蜂，再手摘。 |
 | [听河岸的故事](docs/v6/neighbors.md) | 收获三株，打开河谷邻里。点人物卡寻找今天的去处。 |
-| [给家里点灯](docs/v6/chronicle.md) | 总览 → 山谷共建。把三份小麦交给钟楼。 |
-| [让离合器看懂日落](docs/v6/rivet.md) | 总览 → 发条谱。打开「日照离合器」，点试运行。 |
+| [给家里点灯](docs/v6/chronicle.md) | 总览 → 小镇 → 山谷共建。把三份小麦交给钟楼。 |
+| [让离合器看懂日落](docs/v6/rivet.md) | 总览 → 工坊 → 发条谱。打开「日照离合器」，点试运行。 |
 | [到云鲸星建港](docs/v6/cosmos.md) | 旅程第五站开放星际聚落。先为麦灯星准备木材、面包和赤铜。 |
 | [把世界留给朋友](valley-server/README.zh.md) | 联机大厅提供临时房间和常驻农庄。使用同版本自建服务，最多八人。 |
 
@@ -44,7 +56,7 @@
 
 ## 从一张图纸到一座工厂
 
-![风力面包房的地面布局](docs/v6/works.png)
+![大地机械的巡田风车](docs/v6/factory.png)
 
 七张预制图纸可以随意拆改。把石磨前的直轴换成离合器，接到一只感应箱。给转台加上装卸货钩，再让两路传送带分走原料。现场点选部件就能查看动力、负载和库存。框选整套机构即可收藏、旋转、镜像，或带到另一颗星球。
 

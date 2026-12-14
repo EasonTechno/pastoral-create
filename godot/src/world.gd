@@ -1,5 +1,6 @@
 extends RefCounted
 
+const Islands=preload("res://src/islands.gd")
 const TREES = ["oak","pine","gold","pink"]
 const ORCHARD={"-14,-2":"gold","-12,-1":"oak","-15,4":"pink","-13,8":"gold","-9,9":"oak","-6,10":"pink","-4,14":"gold"}
 const HOUSES = {"cottage": [-7,-6,2.9,2.2,5.3], "market":[-1,-10,1.82,1.3,3.1], "mill":[4,-12,2.1,2.1,7.2], "tower":[-3,-19,1.8,1.8,8.4]}
@@ -31,9 +32,11 @@ static func bridge(s:Dictionary,x:int,z:int)->bool:
  return s.planet==0 and x>=7 and x<=12 and z>=-5 and z<=-3
 
 static func protected_tile(s:Dictionary,x:int,z:int)->bool:
- return building(s,x,z)!="" or bridge(s,x,z) or (s.planet==0 and x==0 and z==1)
+ return Islands.cell(s,x,z) in ["X","a","b","c"] or building(s,x,z)!="" or bridge(s,x,z) or (s.planet==0 and x==0 and z==1)
 
 static func base(s:Dictionary,x:int,z:int)->int:
+ var mark=Islands.cell(s,x,z)
+ if mark:return Islands.height(mark)
  var salt=int(s.planet)*3
  var dist=Vector2(x,z).length()
  if salt==0:
@@ -57,6 +60,7 @@ static func height(s:Dictionary,x:int,z:int)->float:
  return elev(s,x,z)
 
 static func path(s:Dictionary,x:int,z:int)->bool:
+ if Islands.cell(s,x,z)=="=":return true
  if s.planet==0 and s.get("grove",0)==1 and ((z==5 and x>=-14 and x<=-10) or (z>=6 and z<=11 and x==0)):return true
  return s.planet==0 and ((abs(x)<=1 and z>=-9 and z<=9) or (z<=-2 and z>=-3 and x>=-9 and x<=6) or (z==-4 and x>=5 and x<=14) or (z<=-4 and z>=-10 and x==5) or (z==-4 and x>=-8 and x<=-6) or (z==5 and x>=-10 and x<=4) or (z==-11 and x>=-10 and x<=-2))
 
@@ -65,6 +69,11 @@ static func terrain(s:Dictionary,x:int,z:int,known:int=-2147483648)->String:
  if edit.get("type","")!="":return edit.type
  var h=known if known!=-2147483648 else elev(s,x,z)
  if h<0:return "stone" if edit else "sand"
+ var mark=Islands.cell(s,x,z)
+ if mark:
+  if mark in ["X","=","a","b","c"]:return "path"
+  if mark=="s":return "sand"
+  return "grass"
  if path(s,x,z):return "path"
  if s.planet==2:return "stone" if h>4 else "sand"
  return "stone" if h>5 else "grass"
@@ -72,6 +81,8 @@ static func terrain(s:Dictionary,x:int,z:int,known:int=-2147483648)->String:
 static func feature(s:Dictionary,x:int,z:int)->String:
  var k=key(x,z)
  if s.edits.has(k) or s.plots.has(k) or s.machines.has(k) or s.props.has(k):return ""
+ var mark=Islands.cell(s,x,z)
+ if mark:return Islands.OBJECTS.get(mark,"")
  if s.planet==0:
   if SPECIAL.has(k):return SPECIAL[k]
   if s.get("grove",0)==1:
@@ -102,6 +113,9 @@ static func feature(s:Dictionary,x:int,z:int)->String:
 
 static func solid(s:Dictionary,x:int,z:int)->bool:
  var k=key(x,z)
- if building(s,x,z)!="" or s.props.has(k):return true
+ if s.has("decor"):
+  var design=s.decor.maps.get(str(int(s.planet)),{}).get(k,{})
+  if design and design.id<1120:return true
+ if Islands.cell(s,x,z)=="X" or building(s,x,z)!="" or s.props.has(k):return true
  if s.machines.has(k):return s.machines[k].id not in ["belt","fastBelt","cable"]
  return feature(s,x,z) in TREES

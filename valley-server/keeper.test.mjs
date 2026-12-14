@@ -203,3 +203,37 @@ test('6.0 · Godot lobby, replica sessions, local isolation and automatic reconn
     assert.equal(status, 0, output);
     assert.match(output, /PASS keeper/);
   });
+
+test('6.0 · guest opens the atlas, repairs a beacon and restores six new ledgers from cloud',
+  { skip: !game, timeout: 90000 }, async (t) => {
+    const engine = await fixture(t);
+    const host = await engine.player('谷仓主人');
+    const guest = await engine.player('桃林访客');
+    const {code} = await host.ask({t: 'settle', title: '蓝晶村', mods: []}, 'room');
+    await guest.ask({t: 'join', code}, 'room');
+    const send = async (op, args, match) => unpack(await guest.ask(act(op, args), 'state', p => match(unpack(p))));
+    const harvest = await send('field', [-6,0,-3,0,'收获','hoe','wheat',0], s => s.stats.harvest >= 3);
+    const bank = harvest.bank.wheat;
+    assert.ok(bank.length >= 2);
+    const stamp = bank.flat().reduce((n,a) => (n * 31 + a + 1) % 1000000, bank.length);
+    for (const day of [2,3,4,5]) {
+      await host.ask(act('sleep'), 'state', p => unpack(p).day === day);
+    }
+    await send('garden', ['register','wheat',0,0,1,0,stamp,0], s => s.garden?.rev === 1);
+    await send('social', ['read',0,1,0,5], s => s.social?.rev === 1);
+    await send('fauna', ['adopt',0,0,0,0,5], s => s.fauna?.rev === 1);
+    await send('decor', ['put',1120,1,0,0,0,0,5], s => s.decor?.rev === 1);
+    await send('galley', ['supply',0,1,0,5], s => s.galley?.rev === 1);
+    await send('galley', ['cook',0,1,1,5], s => s.galley?.rev === 2);
+    const paid = await send('routes', ['light',1,0,0,5], s => s.routes?.rev === 1);
+    assert.equal(paid.stats.beacon, 1);
+    await guest.ask({t: "leave"}, "left");
+    await host.ask({t: "leave"}, "left");
+    await host.ask({t: 'backup',code,slot: 1,rev: 0}, 'saved');
+    const restored = unpack(await host.ask({t: 'load',slot: 1}, 'loaded'));
+    for (const key of ['garden','social','fauna','decor','galley','routes']) {
+      assert.deepEqual(restored[key], paid[key],key);
+    }
+    assert.equal(restored.galley.shelf[0][1],1);
+    assert.equal(restored.routes.lights[1],1);
+  });

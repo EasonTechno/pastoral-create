@@ -172,7 +172,7 @@ func _send(packet: Dictionary) -> bool:
 func _pack(state: Dictionary) -> String:
 	var data := JSON.stringify(state, "", false, true).to_utf8_buffer()
 	if state.is_empty() or data.size() > MAX_STATE:
-		notice.emit("农场数据为空或超过 8 MiB，无法同步")
+		notice.emit("农场数据为空或超过 16 MiB，无法同步")
 		return ""
 	var compressed := data.compress(FileAccess.COMPRESSION_GZIP)
 	if compressed.is_empty() or compressed.size() > MAX_WIRE:

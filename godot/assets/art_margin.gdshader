@@ -1,4 +1,5 @@
 shader_type spatial;
+#include "res://assets/paper.gdshaderinc"
 render_mode unshaded, cull_disabled;
 
 uniform sampler2D sheet : source_color, filter_linear_mipmap, repeat_disable;
@@ -8,7 +9,9 @@ uniform float clock=0.;
 varying float kind;
 varying vec2 phase;
 
+varying float air;
 void vertex() {
+ air=paper_sky(MODEL_MATRIX[3].xz,clock);
  kind=floor(INSTANCE_CUSTOM.x*8.);
  float f=INSTANCE_CUSTOM.y;
  float t=clock*(1.08+.52*f)+f*36.;
@@ -51,7 +54,11 @@ void fragment(){
  vec4 ink=texture(sheet,uv*vec2(.25,.5));
  if(ink.a<.42){discard;}
  vec3 wash=mix(vec3(.383,.48,.728),vec3(1.043,1.047,.981),sunlight);
- vec3 pigment=ink.rgb;
- if(phase.y>.5){pigment=mix(pigment,vec3(.20,.695,.767),.19);}
+ vec3 pigment=paper_dye(ink.rgb,sunlight)*paper_light(air,.56*sunlight*(1.-rain));
+ if(phase.y>.5){
+  float flicker=sin(phase.x*.57+uv.x*11.+uv.y*3.);
+  pigment=mix(pigment,vec3(.216,.78,.801),.17);
+  pigment+=vec3(.31,.29,.186)*smoothstep(.842,.962,flicker)*pigment.r;
+ }
  ALBEDO=pigment*wash*mix(vec3(1.),vec3(.81,.866,.963),rain)+vec3(.023,.039,.066)*(1.-pigment);
 }

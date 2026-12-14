@@ -4,12 +4,13 @@ extends RefCounted
 const World=preload("res://src/world.gd")
 const Factory=preload("res://src/industry.gd")
 const Bench=preload("res://src/clockwork.gd")
+const Atlas=preload("res://src/works_atlas.gd")
 const D=Bench.DIR
 const CAP=1536
 const BLUEPRINT=256
 const LIMIT=999940
 const BAD="机械指令无效"
-const GROUPS=[
+static var GROUPS=[
 	["wind","water","steam","traction","spring","shaft","elbow","junction"],
 	["small","large","speed","brake","reverse","clutch","sensor","drum"],
 	["feed","belt","split","sort","bin","drop","lift","bell"],
@@ -17,7 +18,7 @@ const GROUPS=[
 	["bearing","slide","arm","reaper","pump","sower","fork","palm","rover"]
 ]
 # Display name, icon, torque at 30 rpm, inspector text.
-const PART={
+static var PART={
 	"wind":["风帆","wind",0,"四面出轴。风力随天气改变，晴天 120 W，雨天 220 W。"],
 	"water":["水轮","water",0,"装在水上或紧靠水面，稳定提供 180 W。"],
 	"steam":["汽机","steam",0,"消耗背包的煤。带负载时每 30 秒一块，输出 360 W。"],
@@ -60,13 +61,14 @@ const PART={
 	"fork":["装货钩","saw",10,"经过其他货仓或地面设备时抓取成品，送到自己的转台或滑台。"],
 	"palm":["卸货钩","clutch",10,"把转台或滑台中一件货物放进经过的输送带、加工机或货仓。"]
 }
-const JOBS={"mill":["flour"],"oven":["bread"],"saw":["plank"],"press":["gear"],"kiln":["iron","brick","glass"],"chef":["juice","stew"],"lathe":["fence","plate","chip","rocket"]}
-const TOOLS=["arm","reaper","pump","sower","fork","palm"]
-const HUBS=["bearing","slide","rover"]
-const LINK=["shaft","clutch","sensor","speed","brake","reverse","elbow","drum"]
+static var JOBS={"mill":["flour"],"oven":["bread"],"saw":["plank"],"press":["gear"],"kiln":["iron","brick","glass"],"chef":["juice","stew"],"lathe":["fence","plate","chip","rocket"]}
+static var TOOLS=["arm","reaper","pump","sower","fork","palm"]
+static var HUBS=["bearing","slide","rover"]
+static var LINK=["shaft","clutch","sensor","speed","brake","reverse","elbow","drum"]
+const JOINTS=["固定杆","正转一周","反转一周","正转两周","反转两周","摇摆 90°","伸缩两格","伸缩四格"]
 const SENSE=["白昼","夜晚","下雨","晴朗","小麦充足","面粉充足","煤炭充足","面包不足","邻仓有货","附近成熟","附近缺水","工坊运行"]
 const MUSIC=["高音 E","高音 D","B","A","升 F","E","D","低音 B"]
-const SEEDS=["wheat","carrot","potato","beet","pumpkin","berry","corn","tomato","melon","grape","rice","cotton","pea","flax","sunflower","pepper","buckwheat","soy","kale","radish"]
+static var SEEDS=["wheat","carrot","potato","beet","pumpkin","berry","corn","tomato","melon","grape","rice","cotton","pea","flax","sunflower","pepper","buckwheat","soy","kale","radish"]
 const NAMES=["巡田风车","滑轨农场","风力面包房","矿山齿轮厂","木料分拣","钟楼乐队","田野巡游车"]
 const NOTES=["把收割头伸到成熟农田。喷头随转台浇水，收成进入背包。","把机架对准菜畦。边收割边浇水，滑台上的收成落入货仓。","消耗背包小麦。每四份小麦自动磨粉、烘焙并交付一个面包。","钻机采矿，窑炉吃煤，冲床吃赤铜。煤和赤铜取自背包。","从背包取原木锯成木板，交替送到两只货仓。","两路滚筒轮替驱动铜铃。点滚筒改节拍，点铜铃换音高。","点履带车开始驾驶。三格宽的收割架经过麦田就收成，后喷头沿路灌溉。"]
 const PRESETS=[
@@ -78,6 +80,81 @@ const PRESETS=[
 	[[-2,0,"wind"],[-1,0,"junction"],[-1,1,"elbow",3],[0,0,"drum",0,"",53],[1,0,"bell",0,"",3],[0,1,"drum",0,"",202],[1,1,"bell",0,"",5]],
 	[[0,0,"rover"],[1,-1,"reaper"],[1,0,"reaper"],[1,1,"reaper"],[-1,0,"pump"],[-1,-1,"pump"],[-1,1,"pump"]]
 ]
+
+# Definitions are built once, before editors, validators or simulations run.
+# Product prices are derived per farm so mods can adjust the source materials.
+const CHOICE=["feed","sort","reserve","shortage","selectfork","selectpalm","reject"]
+const CROP=["sower","twins","nurse","picker"]
+const ADJUST=["quota","value"]
+const BRANCH=["sort","split","crosswise","bypass","fanout","quota"]
+static var LABELS=["动力","变速","物流","加工","机架"]
+static var CARGO=Factory.ITEMS.duplicate()
+static var CARGO_SET={}
+static var PRODUCTS={}
+static var CHAPTER={}
+static var TEETH={"small":12,"large":24}
+static var CONVEYORS=["belt","split","sort"]
+static var STROKE=["slide"]
+
+static func _chapter(title,parts):
+	LABELS.append(title)
+	GROUPS.append(parts.keys())
+	for id in parts:
+		PART[id]=parts[id]
+		CHAPTER[id]=GROUPS.size()-1
+
+static func _static_init():
+	if PRODUCTS:return
+	var gears={}
+	var boxes={}
+	var cams={}
+	for id in Atlas.TEETH:
+		var teeth=Atlas.TEETH[id]
+		TEETH[id]=teeth
+		gears[id]=[Atlas.GEARS[gears.size()],"small" if teeth<15 else "large",1+ceili(teeth/12.),"%d 齿。啮合时反向，输出转速按主动轮与从动轮的齿数比变化。"%teeth]
+	for id in Atlas.RATIOS:
+		var ratio=Atlas.RATIOS[id]
+		boxes[id]=[Atlas.BOXES[boxes.size()],"reverse" if ratio<0 else "speed" if ratio>1 else "brake",3 if absf(ratio)<=2 else 5,"沿箭头变速。输入 30 转/分，输出 %d 转/分。反接可逆变。"%roundi(ratio*30)]
+	for id in Atlas.CAMS:
+		var cam=Atlas.CAMS[id]
+		cams[id]=[cam[0],"drum",2,"输入轴每转一圈走一拍。每 %d 拍循环，前 %d 拍接通输出。"%[cam[2],cam[1]]]
+	_chapter("天候动力",Atlas.SOURCES)
+	_chapter("精密齿系",gears)
+	_chapter("齿比箱",boxes)
+	_chapter("节拍轮",cams)
+	_chapter("时序轴",Atlas.TIMERS)
+	_chapter("逻辑门",Atlas.LOGIC)
+	_chapter("输运",Atlas.ROUTERS)
+	_chapter("分选",Atlas.SORTERS)
+	_chapter("轨迹台",Atlas.TRAVEL)
+	_chapter("农具钩爪",Atlas.HEADS)
+	for bank in [boxes,cams,Atlas.TIMERS,Atlas.LOGIC]:LINK.append_array(bank.keys())
+	for bank in [Atlas.SORTERS,Atlas.ROUTERS]:CONVEYORS.append_array(bank.keys())
+	HUBS.append_array(Atlas.TRAVEL.keys())
+	STROKE.append_array(Atlas.TRAVEL.keys())
+	TOOLS.append_array(Atlas.HEADS.keys())
+	for title in Atlas.PROCESSES:
+		var parts={}
+		for row in Atlas.PROCESSES[title]:
+			var id="forge_"+row[0]
+			var item="made_"+row[0]
+			parts[id]=[row[1],row[8],row[3],"每 %d 圈制成 %s ×%d。%s"%[row[4],row[2],row[6],"基础工艺。" if not row[5] else "需要科技 %d 级。"%row[5]]]
+			PRODUCTS[item]={"name":row[2],"turns":row[4],"tech":row[5],"count":row[6],"cost":row[7],"machine":id}
+			JOBS[id]=[item]
+			CARGO.append(item)
+		_chapter(title,parts)
+	for item in CARGO:CARGO_SET[item]=true
+
+static func extend(f):
+	SEEDS=f.crops.keys()
+	for item in PRODUCTS:
+		var r=PRODUCTS[item]
+		var raw=0
+		for input in r.cost:raw+=int(f.items[input].price)*int(r.cost[input])
+		f.items[item]={"name":r.name,"price":ceili((raw*1.12+r.turns*(r.tech+1))/r.count)}
+
+static func recipe(f,item):
+	return PRODUCTS[item] if item in PRODUCTS else f.crafts[item]
 
 static func key(p:Vector2i)->String:
 	return World.key(p.x,p.y)
@@ -93,9 +170,9 @@ static func land(s)->Dictionary:
 
 static func spec(id,d=0,item="",opt=-1)->Dictionary:
 	if item=="":
-		if id in ["feed","sort","sower"]:item="wheat"
+		if id in CHOICE or id in CROP:item="wheat"
 		elif JOBS.has(id):item=JOBS[id][0]
-	if opt<0:opt=85 if id=="drum" else 5 if id=="slide" else 0
+	if opt<0:opt=85 if id=="drum" else 5 if id in STROKE else 0
 	return {"id":id,"d":d,"item":item,"opt":opt,"level":1 if id=="clutch" else 4,"on":true}
 
 static func _install(plan):
@@ -108,12 +185,15 @@ static func number(v,low=0,high=9007199254740991):
 
 static func _good_item(id,item):
 	if not item is String:return false
-	if id in ["feed","sort"]:return item in Factory.ITEMS
-	if id=="sower":return item in SEEDS
+	if id in CHOICE:return CARGO_SET.has(item)
+	if id in CROP:return item in SEEDS
 	return item in JOBS[id] if JOBS.has(id) else item==""
 
 static func _good_opt(id,opt):
-	if id=="slide":return number(opt,1,16)
+	if id in ADJUST:return number(opt,0,1)
+	if id=="arm":return number(opt,0,JOINTS.size()-1)
+	if id=="feed":return number(opt,0,999)
+	if id in STROKE:return number(opt,1,16)
 	return number(opt,0,{"drum":255,"bell":7,"sensor":SENSE.size()*2-1}.get(id,0))
 
 static func _valid_cells(cells,live)->bool:
@@ -130,13 +210,14 @@ static func _valid_cells(cells,live)->bool:
 		if not live:continue
 		if not number(t.get("progress"),0,period(t)-1) or not number(t.get("phase"),0,2559):return false
 		if not number(t.get("inlet"),0,3) or not number(t.get("count")) or not number(t.get("step"),0,7):return false
-		if not number(t.get("stock"),0,5400 if t.id=="spring" else 150 if t.id=="steam" else 60 if t.id=="rover" else 0):return false
+		if t.id in Atlas.CAMS and t.step>=Atlas.CAMS[t.id][2]:return false
+		if not number(t.get("stock"),0,Atlas.FUEL[t.id][1] if t.id in Atlas.FUEL else 5400 if t.id=="spring" else 150 if t.id=="steam" else 60 if t.id=="rover" else 0):return false
 		for name in ["bag","out"]:
-			if not t.get(name) is Dictionary or t[name].size()>Factory.ITEMS.size()+1:return false
+			if not t.get(name) is Dictionary or t[name].size()>CARGO.size()+1:return false
 			var total=0
 			for item in t[name]:
 				var qty=t[name][item]
-				if item not in Factory.ITEMS and item!="rocket":return false
+				if not CARGO_SET.has(item) and item not in ["rocket","fence"]:return false
 				if not number(qty,1,999 if name=="bag" else 224):return false
 				total+=int(qty)
 			if name=="bag":
@@ -148,7 +229,7 @@ static func _valid_cells(cells,live)->bool:
 				elif t.id=="drill":capacity=24
 				elif t.id=="drop":capacity=8
 				elif JOBS.has(t.id):capacity=100
-				elif t.id in ["belt","split","sort","lift","feed"]:capacity=1
+				elif t.id in CONVEYORS or t.id in ["lift","feed"]:capacity=1
 				if total>capacity:return false
 	return true
 
@@ -167,9 +248,59 @@ static func rotate(p:Vector2i,d:int)->Vector2i:
 	for j in d&3:p=Vector2i(-p.y,p.x)
 	return p
 
+# A plain machine ID gives a continuous line. A suffix requests exactly N
+# batches. Each feeder meters its own raw material, even across save/load.
+static func line_order(id:String)->Dictionary:
+	if not id.begins_with("forge_"):return {}
+	var machine=id.get_slice("@",0)
+	if not JOBS.has(machine):return {}
+	var runs=0
+	if id!=machine:
+		runs=int(id.get_slice("@",1))
+		if runs<1 or runs>120 or id!=machine+"@"+str(runs):return {}
+	return {"machine":machine,"runs":runs}
+
+# Quantify the whole upstream tree once. A reverse topological walk combines
+# demand from sibling processes before rounding to batches or using stock.
+static func manifest(f,item:String,batches:int,stock=true)->Dictionary:
+	if not PRODUCTS.has(item) or batches<1 or batches>120:return {}
+	var demand={item:batches*PRODUCTS[item].count}
+	var plan=[]
+	var seconds=0
+	var order=PRODUCTS.keys()
+	order.reverse()
+	for out in order:
+		if not demand.has(out):continue
+		var have=int(f.s.inv.get(out,0)) if out!=item and stock else 0
+		var need=maxi(0,int(demand[out])-have)
+		demand.erase(out)
+		if not need:continue
+		var job=PRODUCTS[out]
+		var runs=ceili(float(need)/job.count)
+		plan.push_front([out,runs,runs*job.count-need])
+		seconds+=runs*job.turns*2
+		for input in job.cost:_change(demand,input,runs*int(job.cost[input]))
+	return {"cost":demand,"lines":plan,"seconds":seconds}
+
 static func stamp(s,id:String,p:Vector2i,d:int,mirror:int)->Dictionary:
 	var book={}
 	if id=="plan":book=state(s).plan
+	elif id.begins_with("forge_"):
+		var order=line_order(id)
+		if not order:return {}
+		id=order.machine
+		# Two sails cover the largest complete line even in winter.
+		# The machine faces the return box and accepts up to three feeds.
+		book["0,0"]=spec(id)
+		book["1,0"]=spec("drop")
+		book["-2,0"]=spec("wind")
+		book["-3,0"]=spec("wind")
+		var index=0
+		var cost=PRODUCTS[JOBS[id][0]].cost
+		for raw in cost:
+			var side=[2,3,1][index]
+			book[key(D[side])]=spec("feed",(side+2)&3,raw,cost[raw]*order.runs)
+			index+=1
 	elif id in ["b0","b1","b2"]:
 		var cells=s.get("clock",{}).get("books",[{}, {}, {}])[int(id.right(1))]
 		for k in cells:
@@ -191,7 +322,8 @@ static func stamp(s,id:String,p:Vector2i,d:int,mirror:int)->Dictionary:
 		var q=pos(k)
 		if mirror:
 			# Sorters and splitters are handed, unlike straight belts.
-			if t.id in ["sort","split"]:t.level=4 if t.level==1 else 1
+			if t.id in ADJUST:t.opt=1-int(t.opt)
+			elif t.id in BRANCH or t.id in Atlas.SORTERS:t.level=4 if t.level==1 else 1
 			if t.has("mask"):
 				var mask=int(t.mask)
 				t.mask=(mask&5)|((mask&2)<<2)|((mask&8)>>2)
@@ -224,8 +356,9 @@ static func line_plan(id:String,p:Vector2i,end:Vector2i,cells:Dictionary)->Dicti
 	return plan
 
 static func can_place(s,cells,k):
+	if s.get("decor",{}).get("maps",{}).get(str(int(s.planet)),{}).has(k):return false
 	var p=pos(k)
-	return maxi(absi(p.x),absi(p.y))<=LIMIT and not cells.has(k) and not World.building(s,p.x,p.y) and World.feature(s,p.x,p.y) not in World.TREES
+	return maxi(absi(p.x),absi(p.y))<=LIMIT and not cells.has(k) and World.Islands.cell(s,p.x,p.y) not in ["X","a","b","c"] and not World.building(s,p.x,p.y) and World.feature(s,p.x,p.y) not in World.TREES
 
 static func _return(f,t):
 	var taken=0
@@ -255,6 +388,15 @@ static func execute(f,args:Array)->String:
 	var plan={}
 	var note=""
 	match op:
+		"commission":
+			if id!="made_airship" or n!=0 or r!=0:return BAD
+			if s.tech<3:return "请先研究星际科技"
+			if s.inv.get(id,0)<1:return "请先建造一艘月桂号星艇"
+			f._gain(id,-1)
+			f._gain("rocket",1)
+			f.stat("craft_rocket",1,0)
+			f.stat("craft",1,0)
+			note="月桂号已入港，可在星图中前往其他星球"
 		"drive":
 			if n<0 or n>3 or r not in [0,1] or not cells.has(k) or cells[k].id!="rover":return BAD
 			var failure=_drive(f,m,k,n,r)
@@ -267,6 +409,10 @@ static func execute(f,args:Array)->String:
 			plan[k]=spec(id,n)
 		"stamp":
 			if n<0 or n>3 or r<0 or r>1:return BAD
+			if id.begins_with("forge_"):
+				var order=line_order(id)
+				if not order:return BAD
+				if f.s.tech<PRODUCTS[JOBS[order.machine][0]].tech:return "请先研究对应科技"
 			plan=stamp(s,id,p,n,r)
 		"line":
 			if id not in ["shaft","belt","arm"]:return BAD
@@ -295,11 +441,15 @@ static func execute(f,args:Array)->String:
 				if book.size()>BLUEPRINT:return "每张图纸最多收藏 %d 件"%BLUEPRINT
 				w.plan=book
 			note=("已收藏 %d 件，库存与进度留在原处" if op=="copy" else "拆下 %d 件，余料放回背包")%book.size()
-		"turn","toggle","erase","take","set","move","ports":
+		"turn","toggle","erase","take","set","move","ports","refill":
 			if not cells.has(k):return "这里没有机械"
 			var t=cells[k]
 			note=PART[t.id][0]
 			match op:
+				"refill":
+					if t.id!="feed" or not t.opt or t.count<t.opt or t.out:return BAD
+					t.count=0
+					note+="已重置取料计数"
 				"ports":
 					if not number(n,0,15) or t.id in TOOLS or t.id in LINK or t.id=="rover":return BAD
 					if n==15:t.erase("mask")
@@ -328,6 +478,7 @@ static func execute(f,args:Array)->String:
 					if id!=t.item:
 						_return(f,t)
 						t.item=id
+						if t.id=="feed":t.count=0
 					t.opt=n
 					t.level=r
 					note+="已调好"
@@ -393,6 +544,31 @@ static func _signal(f,cells,p,t,mode):
 		11:return s.get("clock",{}).get("power",0)>0
 	return false
 
+static func _gate(f,cells,p,t):
+	var h=f.s.hour
+	match t.id:
+		"morning":return h>=6 and h<10
+		"noon":return h>=10 and h<14
+		"dusk":return h>=14 and h<18
+		"vigil":return h>=18
+		"early":return h<6
+		"even":return int(f.s.day)%2==0
+		"odd":return int(f.s.day)%2==1
+		"cycle":return fposmod(h,1.)<.5
+		"reserve":return f.s.inv.get(t.item,0)>=t.level
+		"shortage":return f.s.inv.get(t.item,0)<t.level
+	var side=D[(int(t.d)+1)&3]
+	var right=qty(cells.get(key(p+side),{}).get("out",{}))>=t.level
+	var left=qty(cells.get(key(p-side),{}).get("out",{}))>=t.level
+	match t.id:
+		"batch":return right
+		"hungry":return not right
+		"both":return right and left
+		"either":return right or left
+		"xor":return right!=left
+		"equal":return right==left
+	return false
+
 static func ports(t):
 	var d=int(t.d)
 	if t.id in LINK:return [d,(d+(1 if t.id=="elbow" else 2))&3]
@@ -405,6 +581,7 @@ static func ports(t):
 
 static func _factor(t,d):
 	if d==int(t.d):
+		if t.id in Atlas.RATIOS:return Atlas.RATIOS[t.id]
 		match t.id:
 			"speed":return 2.
 			"brake":return .5
@@ -412,19 +589,19 @@ static func _factor(t,d):
 	return 1.
 
 static func _ratio(t,b,d):
-	if t.id in ["large","small"] and b.id in ["large","small"]:
-		return -1. if t.id==b.id else (-2. if t.id=="large" else -.5)
+	if t.id in TEETH and b.id in TEETH:
+		return -float(TEETH[t.id])/TEETH[b.id]
 	return _factor(t,d)/_factor(b,(d+2)&3)
 
-# Discover the complete rigid shape by flood fill over adjacent tools.
-# A shape cannot attach to two motors. The entire body parks on conflict.
+# A tool tree can contain articulated arms. Adjacent rigid sections can
+# close loops, but a return path across a moving pivot would bind the crane.
 static func bind_bodies(cells)->Dictionary:
 	var bodies={}
 	var seen={}
 	var owners={}
 	for k in cells:
 		var t=cells[k]
-		if t.id in HUBS:bodies[k]={"units":[],"jam":false,"torque":0}
+		if t.id in HUBS:bodies[k]={"units":[],"jam":false,"torque":0,"paths":{},"hinged":false}
 		elif t.id in TOOLS and not seen.has(k) and t.on:
 			var todo=[k]
 			var drives={}
@@ -453,19 +630,87 @@ static func bind_bodies(cells)->Dictionary:
 				continue
 			for q in set_[0]:
 				var reach=(pos(q)-pos(hub)).length()
-				if reach>16:b.jam=true
+				if reach>24:b.jam=true
 				b.units.append(q)
+				if cells[q].id=="arm" and cells[q].opt:
+					b.hinged=true
+					b.torque+=7
 				b.torque+=PART[cells[q].id][2]+floori(reach*.5)
+		if b.hinged and not b.jam and cells[hub].id!="rover":_articulate(cells,hub,b)
 	return bodies
 
-static func body_point(origin:Vector2,p:Vector2,t,phase:float)->Vector2:
-	if t.id=="rover":return p
-	if t.id=="slide":
-		return p+Vector2(D[int(t.d)])*float(t.opt)*(1.-cos(phase*TAU))*.5
-	return origin+(p-origin).rotated(phase*TAU)
+static func _articulate(cells,hub,b):
+	var queue=[hub]
+	var origin=pos(hub)
+	var parent={hub:""}
+	var members={}
+	for k in b.units:members[k]=true
+	b.paths[hub]=[]
+	var i=0
+	while i<queue.size():
+		var k=queue[i]
+		i+=1
+		var arm=cells[k]
+		var path=b.paths[k]
+		if arm.id=="arm" and arm.opt:
+			if path.size()>=6:
+				b.jam=true
+				break
+			# Child transforms act first, then their parents, then the hub.
+			path=path.duplicate()
+			path.push_front([Vector2(pos(k)-origin),int(arm.opt),Vector2(D[int(arm.d)])])
+		for delta in D:
+			var next=key(pos(k)+delta)
+			if next==parent[k] or not members.has(next):continue
+			if b.paths.has(next):
+				if b.paths[next]!=path:
+					b.jam=true
+					break
+				continue
+			b.paths[next]=path
+			parent[next]=k
+			queue.append(next)
+		if b.jam:break
+	if b.jam:b.paths.clear()
 
-static func body_rotation(t,phase:float):
-	return (TAU*phase if t.id=="bearing" else 0.)
+static func joint_angle(mode,phase):
+	if mode==5:return (1.-cos(TAU*phase))*PI*.25
+	if mode in [1,2,3,4]:return TAU*phase*[0.,1.,-1.,2.,-2.][mode]
+	return 0.
+
+static func body_point(origin:Vector2,p:Vector2,t,phase:float,path=[])->Vector2:
+	if t.id=="rover":return p
+	var angle=phase*TAU
+	for joint in path:
+		if joint[1]>=6:p+=joint[2]*(1.-cos(angle))*(2. if joint[1]==7 else 1.)
+		else:
+			var pivot=origin+joint[0]
+			p=pivot+(p-pivot).rotated(joint_angle(joint[1],phase))
+	if t.id=="bearing":return origin+(p-origin).rotated(angle)
+	var dir=Vector2(D[int(t.d)])
+	var along=dir*float(t.opt)
+	var across=along.orthogonal()
+	var u=(1.-cos(angle))*.5
+	var v=sin(angle)*.5
+	match t.id:
+		"orbital":return p+along*u+across*v
+		"oval":return p+along*u+across*v*.5
+		"weave":return p+along*u+across*sin(2.*angle)*.25
+		"square":
+			var s=fposmod(phase,1.)*4.
+			return p+along*clampf(minf(s,3.-s),0.,1.)+across*clampf(minf(s-1.,4.-s),0.,1.)
+		"diagonal":return p+(along+across)*u
+		"camrail":return p+along*clampf((u-.1464466)*sqrt(2.),0.,1.)
+		"rocker","spiral":
+			var arm=p-origin+along*(u if t.id=="rocker" else sin(angle)*sin(angle))
+			return origin+arm.rotated(body_rotation(t,phase))
+	return p+along*u
+
+static func body_rotation(t,phase:float,path=[]):
+	var angle=TAU*phase if t.id in ["bearing","spiral"] else 0.
+	if t.id=="rocker":angle=PI*.25*(1.-cos(TAU*phase))
+	for joint in path:angle+=joint_angle(joint[1],phase)
+	return angle
 
 static func report(f,advance=false)->Dictionary:
 	var m=land(f.s)
@@ -481,7 +726,7 @@ static func report(f,advance=false)->Dictionary:
 		var p=pos(k)
 		var active=t.on and m.run
 		var issue=""
-		if active and t.id=="sensor" and not _sense(f,cells,p,t):
+		if active and ((t.id=="sensor" and not _sense(f,cells,p,t)) or ((t.id in Atlas.TIMERS or t.id in Atlas.LOGIC) and not _gate(f,cells,p,t))):
 			active=false
 			issue="等待条件"
 		if active and t.id=="water":
@@ -496,13 +741,16 @@ static func report(f,advance=false)->Dictionary:
 			issue="机架冲突"
 		if not active and not issue:issue="已断开" if m.run else "暂停"
 		var sides=ports(t) if active else []
+		if t.id in Atlas.CAMS and t.step>=Atlas.CAMS[t.id][1]:sides.erase(int(t.d))
 		if t.id=="drum" and not (int(t.opt)&(1<<int(t.step))):sides.erase(int(t.d))
 		if not sides and t.get("mask",15)==0 and active:issue="全部断开"
 		meters[k]={"rpm":0.,"load":0,"power":0,"sides":sides,"issue":issue,"body":bodies.get(k,{}),"p":p,"hub":""}
 	var seen={}
 	var ordered=cells.keys()
 	ordered.sort()
-	var coal=int(f.s.inv.get("coal",0))
+	var available={}
+	for entry in Atlas.FUEL.values():available[entry[0]]=int(f.s.inv.get(entry[0],0))
+	available.coal=int(f.s.inv.get("coal",0))
 	for root in ordered:
 		if seen.has(root) or not meters[root].sides:continue
 		var todo=[root]
@@ -514,7 +762,7 @@ static func report(f,advance=false)->Dictionary:
 		var steam=[]
 		var springs=[]
 		var reserve=0
-		var fuel=coal
+		var fuel=available.duplicate()
 		while i<todo.size():
 			var k=todo[i]
 			i+=1
@@ -528,7 +776,7 @@ static func report(f,advance=false)->Dictionary:
 					problem="传动比超限"
 					ratio=signf(ratio)*clampf(absf(ratio),1./32768,32768.)
 				if seen.has(q):
-					if seen[q]!=ratio:problem="回路卡齿"
+					if not is_equal_approx(seen[q],ratio):problem="回路卡齿"
 				else:
 					seen[q]=ratio
 					todo.append(q)
@@ -537,12 +785,27 @@ static func report(f,advance=false)->Dictionary:
 			match t.id:
 				"wind":watts=wind
 				"water":watts=180 if not a.issue else 0
-				"steam":
-					if t.stock>0 or fuel>0:
-						if t.stock==0:fuel-=1
+				"solar":
+					if f.s.hour>=6 and f.s.hour<18:watts=240 if sky=="sun" else 160
+					else:a.issue="等待白昼"
+				"lunar":
+					if f.s.hour>=18 or f.s.hour<6:watts=180
+					else:a.issue="等待夜幕"
+				"rainwheel":
+					if sky=="rain":watts=340
+					else:a.issue="等待雨天"
+				"cloudwheel":watts=290 if sky=="cloud" else 60
+				"frostwheel":
+					speed=-30.
+					if sky=="snow":watts=380
+					else:a.issue="等待雪天"
+				"steam","woodfire","biofire","crystaldrive":
+					var burn=Atlas.FUEL.get(t.id,["coal",150,360])
+					if t.stock>0 or fuel[burn[0]]>0:
+						if t.stock==0:fuel[burn[0]]-=1
 						steam.append(k)
-						watts=360
-					else:a.issue="缺煤"
+						watts=burn[2]
+					else:a.issue="缺煤" if t.id=="steam" else "缺"+f.items[burn[0]].name
 				"spring":
 					springs.append(k)
 					reserve+=mini(90,int(t.stock))
@@ -552,7 +815,7 @@ static func report(f,advance=false)->Dictionary:
 					else:a.issue="牵引轮停转"
 			if watts>0:
 				var next=speed/seen[k]
-				if base!=0 and base!=next:problem="并轴冲突"
+				if base!=0 and not is_equal_approx(base,next):problem="并轴冲突"
 				base=next
 				supply+=watts
 		if base==0 and reserve>0:
@@ -566,19 +829,20 @@ static func report(f,advance=false)->Dictionary:
 			var a=meters[k]
 			var t=cells[k]
 			a.rpm=seen[k]*base
-			if absf(a.rpm)>120:problem="超速"
-			if base!=0 and absf(a.rpm)<.9375:problem="转速过低"
+			if absf(a.rpm)>120.00001:problem="超速"
+			if base!=0 and absf(a.rpm)<.937499:problem="转速过低"
 			demand+=(PART[t.id][2]+a.body.get("torque",0))*absf(a.rpm)/30.
-		var load=ceili(demand)
+		var load=ceili(demand-.000001)
 		if load>supply+reserve and not problem:problem="超载"
 		if not problem and demand>0:
-			coal=fuel
+			available=fuel
 			if advance:
 				for k in steam:
 					var t=cells[k]
 					if t.stock==0:
-						f._gain("coal",-1)
-						t.stock=150
+						var burn=Atlas.FUEL.get(t.id,["coal",150,360])
+						f._gain(burn[0],-1)
+						t.stock=burn[1]
 					t.stock-=1
 				var left=supply-load
 				for k in springs:
@@ -609,41 +873,56 @@ static func report(f,advance=false)->Dictionary:
 
 static func _room(c,item,f):
 	if not c.on:return false
+	if c.id in CONVEYORS:return not c.out
 	match c.id:
-		"split","sort","belt":return not c.out
 		"drop":return qty(c.out)<8
 		"bin":return qty(c.out)<120
 		_:
-			if JOBS.has(c.id):return qty(c.bag)<7992 and f.crafts[c.item].cost.has(item) and c.bag.get(item,0)<maxi(8,int(f.crafts[c.item].cost[item]))
+			if JOBS.has(c.id):
+				var cost=recipe(f,c.item).cost
+				return qty(c.bag)<7992 and cost.has(item) and c.bag.get(item,0)<maxi(8,int(cost[item]))
 	return false
 
 static func _accept(t,item):
 	_change(t.bag if JOBS.has(t.id) else t.out,item,1)
 
-static func _grab(f,cells,k,dest):
+static func _grab(f,cells,k,dest,only=""):
 	if qty(dest.out)>=24:return false
 	var src=cells.get(k)
 	if not src or src.id!="bin":src=f.s.machines.get(k)
 	if not src:return false
 	var stock=src.out if src.has("out") else src.output
 	if not stock:return false
-	var item=stock.keys()[0]
+	var item=only if only else stock.keys()[0]
+	if not stock.has(item):return false
 	_change(stock,item,-1)
 	_change(dest.out,item,1)
 	return true
 
-static func _operate_head(f,cells,p,t,hub):
+static func _operate_head(f,cells,p,t,hub,rotation=0.):
 	var k=key(p)
+	# A tool's working edge follows the same world-space transform as its
+	# model. Multi-row heads visit each covered bed once per sample.
+	if t.id in ["rainbar","arch","twins"]:
+		var side=Vector2i(Vector2(D[(int(t.d)+1)&3]).rotated(rotation).round())
+		var child={"id":{"rainbar":"pump","arch":"reaper","twins":"sower"}[t.id],"item":t.item}
+		var used=false
+		for lane in range(0 if t.id=="twins" else -1,2):
+			if _operate_head(f,cells,p+side*lane,child,hub):used=true
+		return used
 	match t.id:
-		"fork":return _grab(f,cells,k,hub)
-		"palm":
+		"fork","selectfork":return _grab(f,cells,k,hub,t.item)
+		"shuttle","palm","selectpalm":
+			if t.id=="shuttle" and (cells.get(k,{}).get("id")=="bin" or f.s.machines.has(k)):return _grab(f,cells,k,hub)
 			if not hub.out or not cells.has(k):return false
-			var item=hub.out.keys()[0]
+			var item=t.item if t.item else hub.out.keys()[0]
+			if not hub.out.has(item):return false
 			if not _room(cells[k],item,f):return false
 			_accept(cells[k],item)
 			_change(hub.out,item,-1)
 			return true
-		"reaper":
+		"reaper","picker":
+			if t.id=="picker" and f.s.plots.get(k,{}).get("id")!=t.item:return false
 			if qty(hub.out)>=100:return false
 			var batch=f._auto_harvest(p.x,p.y)
 			if not batch:return false
@@ -651,13 +930,14 @@ static func _operate_head(f,cells,p,t,hub):
 			f.stat("works_produce",1,0)
 		"pump":
 			if not f._water(p.x,p.y):return false
-		"sower":
+		"sower","nurse":
 			var mat="seed_"+t.item
 			var plot=f.s.plots.get(k)
 			if not plot or plot.id or f.s.inv.get(mat,0)<1:return false
 			f._gain(mat,-1)
 			f.s.plots[k]=f._plot(t.item,0.,f._wild(),plot.wet)
 			if plot.has("loam"):f.s.plots[k].loam=plot.loam
+			if t.id=="nurse":f._water(p.x,p.y)
 			f.stat("plant",1,0)
 			f.dirty.emit(k)
 		_:return false
@@ -671,7 +951,7 @@ static func _drive(f,m,k,d,spin):
 	var hub=cells[k]
 	var body=bind_bodies(cells)[k]
 	if not m.run or not hub.on:return "请先启动履带车"
-	if body.jam:return "请拆开共用机架，最长允许 16 格"
+	if body.jam:return "请拆开共用机架，最长允许 24 格"
 	if not hub.stock and f.s.inv.get("coal",0)<1:return "背包需要一块煤"
 	var origin=pos(k)
 	var own=body.units.duplicate()
@@ -703,15 +983,25 @@ static func _travel(f,cells,hub,a,old:int,delta:int):
 		var head=cells[k]
 		if head.id=="arm":continue
 		var p=Vector2(pos(k))
-		var steps=ceili(absf(delta)*TAU*maxf(1.,p.distance_to(Vector2(a.p)))/1800.)
+		var reach=1.+p.distance_to(Vector2(a.p))+float(hub.opt)*(2. if hub.id=="spiral" else 1.)
+		var path=a.body.paths.get(k,[])
+		for joint in path:
+			reach+=4. if joint[1]>=6 else (Vector2(a.p)+joint[0]).distance_to(p)*(2. if joint[1] in [3,4] else 1.)
+		var steps=ceili(absf(delta)*TAU*reach/1400.)
+		var last=Vector2i(LIMIT+100,LIMIT+100)
 		for i in range(1,steps+1):
-			var q=body_point(Vector2(a.p),p,hub,(old+float(i)*delta/steps)/2560.)
-			if _operate_head(f,cells,Vector2i(q.round()),head,hub):
+			var phase=(old+float(i)*delta/steps)/2560.
+			var q=Vector2i(body_point(Vector2(a.p),p,hub,phase,path).round())
+			if last==q:continue
+			last=q
+			if _operate_head(f,cells,q,head,hub,body_rotation(hub,phase,path)):
 				head.count+=1
 				hub.count+=1
-				break
 
 static func period(t):
+	if t.id=="runner":return 80
+	if t.id in CONVEYORS:return 160
+	if t.item in PRODUCTS and t.id in JOBS:return 320*PRODUCTS[t.item].turns
 	match t.id:
 		"drill","lathe":return 1280
 		"kiln","oven","chef","press":return 640
@@ -719,7 +1009,7 @@ static func period(t):
 	return 320
 
 static func _craft(f,t):
-	var r=f.crafts[t.item]
+	var r=recipe(f,t.item)
 	if f.s.tech<r.tech or qty(t.out)+int(r.count)>maxi(24,int(r.count)):return false
 	for item in r.cost:
 		if t.bag.get(item,0)<r.cost[item]:return false
@@ -732,12 +1022,16 @@ static func _craft(f,t):
 
 static func _cycle(f,cells,t,a):
 	var p=a.p
+	if t.id in Atlas.CAMS:
+		t.step=posmod(int(t.step)+int(signf(a.rpm)),Atlas.CAMS[t.id][2])
+		return true
 	match t.id:
 		"bell":return true
 		"drum":
 			t.step=posmod(int(t.step)+int(signf(a.rpm)),8)
 			return true
 		"feed":
+			if t.opt>0 and t.count>=t.opt:return false
 			if not t.out and f.s.inv.get(t.item,0)>0:
 				f._gain(t.item,-1)
 				_change(t.out,t.item,1)
@@ -763,6 +1057,46 @@ static func _cycle(f,cells,t,a):
 			if JOBS.has(t.id):return _craft(f,t)
 	return false
 
+static func _straight(f,t,item):
+	match t.id:
+		"sort":return item==t.item
+		"reject":return item!=t.item
+		"produce":return f.crops.has(item)
+		"premium":return item.begins_with("rare_")
+		"rock":return item in ["stone","ore","coal","sand","crystal","copper"]
+		"goods":return PRODUCTS.has(item)
+		"seafood":return item in ["fish","trout","koi"]
+		"flock":return item in ["milk","egg","wool"]
+		"value":return f.items[item].price>=t.level
+	return true
+
+static func side_exit(t):
+	var reflected=t.opt==1 if t.id in ADJUST else t.level==1
+	return (int(t.d)+(-1 if reflected else 1))&3
+
+static func routes(f,t,item,rpm):
+	var d=int(t.d)
+	if t.id in ["belt","runner"] and rpm<0:d=(d+2)&3
+	var branch=side_exit(t)
+	var other=(branch+2)&3
+	match t.id:
+		"split":return [branch,d] if int(t.step)&1 else [d,branch]
+		"fanout":
+			var exits=[d,branch,other]
+			var n=int(t.step)%3
+			return [exits[n],exits[(n+1)%3],exits[(n+2)%3]]
+		"crosswise":return [other,branch] if int(t.step)&1 else [branch,other]
+		"bypass":return [d,branch]
+		"quota":return [d if int(t.count)%(2*int(t.level))<t.level else branch]
+	return [d if _straight(f,t,item) else branch]
+
+static func _sent(t,side):
+	if t.id=="split":t.step=int(side==int(t.d))
+	if t.id=="fanout" or t.id=="crosswise":
+		var branch=side_exit(t)
+		t.step=(1 if side==int(t.d) else 2 if side==branch else 0) if t.id=="fanout" else int(side==branch)
+	if t.id in CONVEYORS:t.count+=1
+
 # Select all outgoing parcels before any transfer. Each device may receive
 # one item this tick. Rotate the inlet after a successful merge.
 static func _transport(f,cells,meters,ready):
@@ -771,28 +1105,21 @@ static func _transport(f,cells,meters,ready):
 		var t=cells[k]
 		if not t.out or t.id in ["bin","drop"]:continue
 		var item=t.out.keys()[0]
-		var d=int(t.d)
-		if t.id=="belt" and meters[k].rpm<0:d=(d+2)&3
-		var branch=(d+(-1 if t.level==1 else 1))&3
-		if t.id=="sort" and item!=t.item:d=branch
-		var routes=[d]
-		if t.id=="split":
-			routes.append(branch)
-			if int(t.step)&1:routes.reverse()
-		for side in routes:
-			var q=key(meters[k].p+D[side])
+		var span=2 if t.id=="bridge" else 3 if t.id=="chute" else 1
+		for side in routes(f,t,item,meters[k].rpm):
+			var q=key(meters[k].p+D[side]*span)
 			var target=cells.get(q)
 			if not target and item in Factory.ITEMS and f.s.machines.has(q):
 				var machine=f.s.machines[q]
 				if f.factory._room(machine,item)>0:
 					f.factory._receive(machine,item,1)
 					_change(t.out,item,-1)
-					if t.id=="split":t.step=int(side==d)
+					_sent(t,side)
 					f.stat("works_move",1,0)
 					break
 			if not target or not _room(target,item,f):continue
 			if not arrivals.has(q):arrivals[q]=["","","",""]
-			arrivals[q][side]=k
+			if not arrivals[q][side]:arrivals[q][side]=k
 			break
 	for q in arrivals:
 		var target=cells[q]
@@ -805,8 +1132,7 @@ static func _transport(f,cells,meters,ready):
 			_change(t.out,item,-1)
 			_accept(target,item)
 			target.inlet=(d+1)&3
-			if t.id=="split":t.step=int(d==int(t.d))
-			if t.id in ["belt","sort","split"]:t.count+=1
+			_sent(t,d)
 			f.stat("works_move",1,0)
 			break
 
@@ -832,5 +1158,9 @@ static func tick(f):
 		if t.progress>=span:
 			t.progress=int(t.progress)%span
 			if _cycle(f,cells,t,a):t.count+=1
+			ready.append(k)
+		# Feed individual parcels out of a multi-item batch independently
+		# of the slow press cycle, on the half-turn of the drive shaft.
+		elif t.out and t.id in JOBS and int(t.progress)%160<absi(delta):
 			ready.append(k)
 	_transport(f,cells,meters,ready)

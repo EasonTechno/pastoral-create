@@ -11,6 +11,7 @@ var farm=Farm.new()
 var neighbors=Farm.Neighbors.new()
 var cosmos=Farm.Cosmos.new()
 var agronomy=Farm.Seasons.new()
+var decor=Farm.Decor.new()
 var works=preload("res://src/works.gd").new()
 var renovate=preload("res://src/renovate.gd").new()
 var airship=preload("res://src/airship.gd").new()
@@ -124,8 +125,10 @@ func summary(d):
 
 func start_play():
  works.reset()
+ decor.reset()
  journey.begin(farm.s)
  playing=true
+ if "section" in self:set("section",0)
  timer=0.
  hotbar[7]="chest"
  tool="hoe"
@@ -202,7 +205,7 @@ func title_lens():
  world.survey_size=21.8
 
 func remember_view():
- if page=="works":return
+ if page in ["works","decor"]:return
  if world.survey and not guest:
   farm.s["view"]=[int(farm.s.planet),world.survey_center.x,world.survey_center.y,world.survey_size,world.survey_yaw,world.survey_pitch]
 
@@ -358,7 +361,7 @@ func replica(data):
    for k in data[collection]:
     if not old[collection].has(k) or visual_key(collection,old[collection][k])!=visual_key(collection,data[collection][k]):world.dirty(k)
  var changed=false
- if page in ["neighbors","cosmos","seasons","chronicle","program"]:
+ if page in ["fauna","garden","social","galley","routes","neighbors","cosmos","seasons","chronicle","program"]:
   changed=old.get(page,{}).get("rev",0)!=data.get(page,{}).get("rev",0) or old.day!=data.day
   if page=="program" and panels_for_edit():changed=false
  elif page=="rail":
@@ -382,7 +385,7 @@ func replica(data):
    guest_nonce=int(serial)
    feedback=str(reply.get("text","")).left(180)
    toast(feedback)
-   if not removed and page in ["neighbors","cosmos","seasons","chronicle","program","airship","inventions","rail","district","guild","kitchen","expedition","apiary","theatre","voyage","journey","friends","book","craft","bag","market","tech","machine","breed","seeds","animal","renovate","almanac"]:refresh()
+   if not removed and page in ["fauna","garden","social","galley","routes","neighbors","cosmos","seasons","chronicle","program","airship","inventions","rail","district","guild","kitchen","expedition","apiary","theatre","voyage","journey","friends","book","craft","bag","market","tech","machine","breed","seeds","animal","renovate","almanac"]:refresh()
 
 func visual_key(kind,obj):
  if kind=="plots":return [obj.id,int(obj.growth*3),obj.wet>0]
@@ -398,7 +401,7 @@ func from_peer(who,command):
  var host_seed=farm.s.seed
  var answer=execute(op,args,who)
  farm.s.seed=host_seed
- if not has_prompt() and (page in ["neighbors","cosmos","seasons","chronicle","airship","district","guild","kitchen","expedition"] or (page=="rail" and op=="tram") or (page=="inventions" and op in ["clock","exhibit","automata","tram"])):refresh()
+ if not has_prompt() and (page in ["fauna","garden","social","galley","routes","neighbors","cosmos","seasons","chronicle","airship","district","guild","kitchen","expedition"] or (page=="rail" and op=="tram") or (page=="inventions" and op in ["clock","exhibit","automata","tram"])):refresh()
  if page=="machine" and not farm.s.machines.has(machine_key):close()
  guest_nonce+=1
  net.publish(farm.s,{who:{"text":answer,"n":guest_nonce}})
@@ -412,7 +415,7 @@ func do(op,args=[]):
  if feedback:toast(feedback)
  if net.is_host:net.publish(farm.s)
  if page=="machine" and not farm.s.machines.has(machine_key):close()
- elif page and page not in ["fish","bench","works"]:refresh()
+ elif page and page not in ["fish","bench","works","decor"]:refresh()
  hud_update()
 
 func panels_for_edit():return false
@@ -437,7 +440,7 @@ func tile_signature(k):
 
 func execute(op,args,who):
  var s=farm.s
- var pattern={"works":"ssiiiiii","cosmos":"siii","neighbors":"sssii","seasons":"sssiii","chronicle":"siii","program":"sssi","automata":"iii","airship":"ssii","exhibit":"i","clock":"ssiiii","district":"ssii","tram":"ssiii","apiary":"ssii","theatre":"ssii","voyage":"ssii","parcel":"i","kitchen":"ssii","guild":"ssii","expedition":"siii","field":"iiiisssi","place":"iissis","cast":"iii","act":"iissis","trade":"sii","craft":"s","eat":"s","research":"","breed":"sii","claim":"s","track":"s","talk":"s","gift":"ss","feed":"ssi","take":"si","recipe":"ss","turn":"s","dismantle":"s","sleep":"","travel":"i","pet":"s","fish":"iii","upgrade":"s"}
+ var pattern={"routes":"siiii","galley":"siiii","social":"siiii","fauna":"siiiii","garden":"ssiiiiii","decor":"siiiiiii","works":"ssiiiiii","cosmos":"siii","neighbors":"sssii","seasons":"sssiii","chronicle":"siii","program":"sssi","automata":"iii","airship":"ssii","exhibit":"i","clock":"ssiiii","district":"ssii","tram":"ssiii","apiary":"ssii","theatre":"ssii","voyage":"ssii","parcel":"i","kitchen":"ssii","guild":"ssii","expedition":"siii","field":"iiiisssi","place":"iissis","cast":"iii","act":"iissis","trade":"sii","craft":"s","eat":"s","research":"","breed":"sii","claim":"s","track":"s","talk":"s","gift":"ss","feed":"ssi","take":"si","recipe":"ss","turn":"s","dismantle":"s","sleep":"","travel":"i","pet":"s","fish":"iii","upgrade":"s"}
  var importing=op=="clock" and args.size()>0 and args[0]=="import"
  if op=="program" and who:return "请房主运行脚本"
  if importing and who:return "请让房主导入图纸"
@@ -509,6 +512,12 @@ func execute(op,args,who):
  match op:
   "airship":return airship.perform(self,args)
   "automata":return preload("res://src/automata.gd").claim(farm,int(a),int(b),int(c))
+  "decor":return Farm.Decor.execute(farm,args)
+  "garden":return Farm.Garden.execute(farm,args)
+  "fauna":return Farm.Fauna.execute(farm,args)
+  "social":return Farm.Social.execute(farm,args)
+  "galley":return Farm.Galley.execute(farm,args)
+  "routes":return Farm.Routes.execute(farm,args)
   "works":return Farm.Works.execute(farm,args)
   "neighbors":return Farm.Neighbors.execute(farm,args)
   "seasons":return Farm.Seasons.execute(farm,args)
@@ -622,7 +631,7 @@ func work_zone(args):
  var count=0
  for cell in work:
   if s.energy<1:break
-  if job=="播种" and s.inv.get("seed_"+seed,0)<1 and s.strains[seed].is_empty():break
+  if job=="播种" and s.inv.get("seed_"+seed,0)<1 and s.strains[seed].is_empty() and Farm.Garden.chosen(s,seed)<0:break
   var before=s.energy
   var item=s.plots.get(W.key(cell.x,cell.y),{}).get("id",held) if job=="收获" else seed
   farm.act(cell.x,cell.y,held,seed)

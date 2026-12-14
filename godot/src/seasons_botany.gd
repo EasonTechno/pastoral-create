@@ -1,4 +1,5 @@
 extends "res://src/harvest_art.gd"
+const Catalog=preload("res://src/garden_catalog.gd")
 const EXTRA=["pea","flax","sunflower","pepper","buckwheat","soy","kale","radish"]
 
 static func art(id):
@@ -98,6 +99,9 @@ static func _kale():
 	return out
 
 func shape(id,stage,material):
+	if id in Catalog.ART:
+		_garden(id,stage)
+		return _mesh(material)
 	# Folded leaves and clusters use one indexed-by-species mesh in the valley.
 	var h=[.14,.27,.44,.60][stage]
 	var base=Vector3.UP*.05
@@ -141,6 +145,9 @@ func shape(id,stage,material):
 				"kale":
 					for j in 7:
 						_blade(tip-UP*.08,_rad(j*.897),.169,.2-.04*sin(j),.112,.034,"1d7a54","76c777")
+	return _mesh(material)
+
+func _mesh(material):
 	var arrays=[]
 	arrays.resize(Mesh.ARRAY_MAX)
 	arrays[Mesh.ARRAY_VERTEX]=points
@@ -162,3 +169,91 @@ func _oval(p,r,h,c1,c2):
 	_band(a,b,c1)
 	_band(b,c,c1)
 	_cap(c,p+UP*h,c2)
+
+func crest(line,material):
+	# A lacquered marker at the edge of each registered bed, readable before
+	# fruit sets. The number of gold petals identifies the tier without color.
+	var tip=UP*.53
+	_band(_ring(UP*.04,.018,5),_ring(tip,.014,5),"98602c")
+	_oval(tip,.081,.081,["28688c","c3511f","704399"][line],["6ad9db","ff992b","d498e9"][line])
+	for i in 3+line:
+		var d=_rad(TAU*i/(3+line))
+		_blade(tip,d,.118,.064,.05,.01,"c57630","ffe185")
+	return _mesh(material)
+
+func _garden(id,stage):
+	var kind=Catalog.ART[id][0]
+	var tint=Catalog.ART[id][1]
+	var hi=Color(tint).lerp(Color("ffe783"),.41).to_html(false)
+	var seed=Catalog.IDS.find(id)
+	var angle=seed*.5533
+	var size=[.15,.25,.34,.42][stage]
+	var h=size*(1.04+sin(seed)*.12)
+	var base=UP*.052
+	var cereal=kind in ["awn","panicle","foxtail","herb","reed","spear","stalk","cluster"]
+	var leaf=kind in ["leaf","rosette","salad","floret","globe","thorn"]
+	var mushroom=kind in ["enoki","cap","fan"]
+	var root=kind in ["bulb","garlic","root","tuber","lotus","ginger"]
+	var berry=kind in ["berry","cherry","strawberry","bean","lash","pod","nut"]
+	var hanging=kind in ["long","gourd","chili","banana","cacao"]
+	if not mushroom:
+		for i in (5+stage*2):
+			var d=_rad(angle+i*2.39996)
+			var rise=h*(.48+.28*absf(sin(i*3.702)))
+			if cereal:rise*=1.45
+			if leaf:rise*=1.27
+			_blade(base,d,size,rise,size*(.17 if cereal else .36),rise*.21,"195f3b",tint if kind in ["salad","leaf"] else "91c347")
+	var n=3+(seed%3)
+	if cereal:n+=2
+	if kind in ["pineapple","stripe","rosette"]:n=1
+	if stage==0:n=2 if mushroom else 0
+	for i in n:
+		var d=_rad(angle+i*2.39996)
+		var stem=base+d*(size*(.46+.13*sin(i*1.61)) if n>1 else 0.)
+		var rise=h*(1.01+.16*sin(i*3.+angle))
+		if cereal:rise*=1.5
+		if hanging or berry:rise*=1.4
+		if root:rise*=.43
+		if mushroom:rise*=.71
+		var tip=stem+UP*rise+d*.037
+		var stalk_tint="ffe2b1" if mushroom else ("768637" if not root else "939d4a")
+		_band(_ring(stem,.042 if mushroom else .022,5),_ring(tip,.03 if mushroom else .016,5),stalk_tint)
+		if mushroom:
+			var r=size*(.2 if kind=="enoki" else .33)
+			_cap(_ring(tip,r,9),tip-UP*r*.35,"efe1b7")
+			_band(_ring(tip,r,9),_ring(tip+UP*r*.5,r*.71,9),tint)
+			_cap(_ring(tip+UP*r*.5,r*.71,9),tip+UP*r*.71,hi)
+			continue
+		if not root:_blade(stem.lerp(tip,.54),d,size*.51,h*.52,size*.2,.02,"347439","c1dd58")
+		if stage==1:continue
+		if stage==2:
+			_oval(tip,.044,.066,"9ab439","e2db69")
+			continue
+		if cereal:
+			for j in 5:
+				var pin=_rad(float(j)*2.4)
+				var bud=tip+pin*.04+UP*.043*j
+				_oval(bud,.039,.052,tint,hi)
+				if kind=="awn":_blade(bud,pin,.036,.14,.009,0.,tint,hi)
+			if kind in ["spear","reed","stalk"]:_band(_ring(stem,.055,6),_ring(tip,.043,6),tint)
+		elif root:
+			_oval(tip,.136,.171,tint,hi)
+			for j in 4:_blade(tip+UP*.12,_rad(j*1.57+angle),.13,.19,.068,.03,"5a963e","c2d94c")
+		elif leaf:
+			var r=.23 if n==1 else .13
+			for j in 9:
+				var face=_rad(TAU*j/9.+angle)
+				if kind=="floret":_oval(tip+face*.065,.072,.08,tint,hi)
+				else:_blade(tip-UP*.1,face,r*1.27,r+.047*cos(j),r*.58,-.06,tint,hi)
+			_oval(tip+UP*.04,r*.69,r*.64,tint,hi)
+		elif berry:
+			for j in 5:
+				var offset=_rad(angle+j*2.4)*(.012 if kind in ["pod","lash","bean"] else .061)
+				_oval(tip+offset-UP*.049*j,.062,.063,tint,hi)
+		else:
+			var r=.233 if n==1 else (.086 if hanging else .13)
+			var fruit=tip-UP*(.119 if hanging else .03)
+			_oval(fruit,r,r*(1.94 if hanging else 1.03),tint,hi)
+			_blade(fruit+UP*r*.74,d,.11,.086,.067,.019,"34813a","a9d83e")
+			if kind in ["pineapple","pome","lantern"]:
+				for j in 5:_blade(fruit+UP*r*.84,_rad(j*1.256),.08,.18,.05,.03,"689a3f","a5cc31")

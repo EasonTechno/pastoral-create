@@ -2,6 +2,8 @@ extends RefCounted
 ## Per-plot state travels with the landscape. The exchange and the agronomy
 ## courses are farm-wide. Showing a preview never changes the farm or its RNG.
 const Lights = preload("res://src/chronicle.gd")
+const Catalog=preload("res://src/garden_catalog.gd")
+const Garden=preload("res://src/garden.gd")
 const MORE = {
 	"pea":       {"name":"青豌豆",  "price":13, "seconds":57,  "yield":3, "season":0},
 	"flax":      {"name":"蓝亚麻",  "price":23, "seconds":79,  "yield":2, "season":0},
@@ -12,14 +14,14 @@ const MORE = {
 	"kale":      {"name":"羽衣甘蓝", "price":18, "seconds":62,  "yield":2, "season":3},
 	"radish":    {"name":"雪萝卜",  "price":20, "seconds":67,  "yield":2, "season":3},
 }
-const GROUP = {
+static var GROUP = {
 	"wheat":"禾谷", "carrot":"根菜", "potato":"茄果", "beet":"根菜", "pumpkin":"瓜类", "berry":"浆果",
 	"corn":"禾谷", "tomato":"茄果", "melon":"瓜类", "grape":"浆果", "rice":"禾谷", "cotton":"纤维",
 	"pea":"豆类", "flax":"纤维", "sunflower":"花田", "pepper":"茄果", "buckwheat":"花田", "soy":"豆类",
 	"kale":"青菜", "radish":"根菜",
-}
-const FORAGE = ["flax","sunflower","buckwheat"]
-const FAVOR = {"pea":"rain","flax":"cloud","sunflower":"sun","pepper":"sun","buckwheat":"cloud","soy":"rain","kale":"snow","radish":"snow"}
+}.merged(Catalog.GROUP)
+static var FORAGE = ["flax","sunflower","buckwheat"]+Catalog.FORAGE
+static var FAVOR = {"pea":"rain","flax":"cloud","sunflower":"sun","pepper":"sun","buckwheat":"cloud","soy":"rain","kale":"snow","radish":"snow"}.merged(Catalog.FAVOR)
 const SKY = {"sun":"晴朗","cloud":"多云","rain":"阵雨","snow":"飘雪"}
 const MONTH = ["春","夏","秋","冬"]
 # Three windows in each seven-day season. The group bonus is independent
@@ -47,7 +49,7 @@ const COURSE = [
 	["蜜蜂旅舍","sunflower",120,"eco_pollinate",4,"授粉收获","放蜂降至 6 星币，雨雪天也能自然授粉。"],
 	["蓄水草帘","water",120,"eco_crop",8,"收获新作物","覆草后保持湿润，直到下一次收获。"],
 	["巡回货车","cart",200,"eco_order",3,"交付农单","当天大量出货引起的跌价减半。"],
-	["谷地育种师","flax",280,"variety",8,"收齐新品种","八种新作物全年生长再提速 20%。"],
+	["谷地育种师","flax",280,"variety",8,"采收不同新作物","所有喜好天气的作物全年提速 20%。"],
 ]
 # Every season has a staple, a workshop supply and a garden basket.
 const LETTERS = [
@@ -73,17 +75,20 @@ const BAD = "农事指令无效"
 
 static func extend(f):
 	f.crops.merge(MORE.duplicate(true))
+	f.crops.merge(Catalog.CROPS.duplicate(true))
 	f.foods.merge({"pea":7,"pepper":9,"kale":6,"radish":8})
 
 static func migrate(s):
-	# Older files have exactly the original 12 arrays in both collections.
-	# Never patch a partially corrupted journal or gift seeds on every load.
-	if not s is Dictionary or s.has("seasons"):return
-	for field in ["bank","strains"]:
-		if not s.get(field) is Dictionary or s[field].size()!=GROUP.size()-MORE.size():return
-		for id in GROUP:
-			if id not in MORE and not s[field].get(id) is Array:return
-	for id in MORE:
+	# Both pre-almanac (12) and pre-garden (20) saves are supported.
+	# Require both journals to be complete before appending empty arrays.
+	if not s is Dictionary or s.has("garden"):return
+	if not s.get("bank") is Dictionary or not s.get("strains") is Dictionary:return
+	var count=s.bank.size()
+	if count not in [12,20] or s.strains.size()!=count or (count==12 and s.has("seasons")):return
+	for i in count:
+		var id=Catalog.OLD[i]
+		if not s.bank.get(id) is Array or not s.strains.get(id) is Array:return
+	for id in Catalog.ALL.slice(count):
 		s.bank[id]=[]
 		s.strains[id]=[]
 
@@ -134,7 +139,7 @@ static func _skill(s,i:int):
 static func _stat(s,id):
 	if id!="variety":return int(s.stats.get(id,0))
 	var n=0
-	for crop in MORE:n+=int(s.stats.get("harvest_"+crop,0)>0)
+	for crop in FAVOR:n+=int(s.stats.get("harvest_"+crop,0)>0)
 	return n
 
 static func carry(p,next):
@@ -158,6 +163,7 @@ static func rate(f,p,sky):
 	if FAVOR.has(p.id):
 		if FAVOR[p.id]==sky:mult*=1.20
 		if _skill(s,5):mult*=1.20
+	if p.has("cultivar"):mult*=Garden.rate(f,p,sky)
 	if not p.has("loam"):return mult
 	var l=p.loam
 	if l.straw:mult*=1.15
@@ -173,10 +179,11 @@ static func reap(f,_key,p,automatic:=false):
 	var id=p.id
 	var l=p.get("loam",SOIL).duplicate()
 	var shift=rotating(l,id)
-	if id in MORE:f.stat("eco_crop",1,0)
+	if id in FAVOR:f.stat("eco_crop",1,0)
 	if shift:f.stat("eco_rotate",1,0)
 	if l.bee:f.stat("eco_pollinate",1,0)
 	var bonus=int(l.bee)+int(l.rich>=80)+int(shift and _skill(s,1))
+	if p.has("cultivar") and not automatic:bonus+=Garden.harvest(f,p)
 	l.run=1 if shift else mini(3,int(l.run)+1)
 	var delta=20 if GROUP[id]=="豆类" else (6 if shift else (-17 if l.run>=2 else -8))
 	l.rich=clampi(int(l.rich)+delta,0,100)
@@ -413,8 +420,12 @@ var _focus=""
 var _center=Vector2i.ZERO
 var _market=""
 var _cards={}
+var _seed_page=0
+var _price_page=0
 
 func reset():
+	_seed_page=0
+	_price_page=0
 	_tab=0
 	_crop="pea"
 	_season_page=-1
@@ -437,9 +448,16 @@ func _go(a,what,value):
 		"seed":
 			_crop=value
 			_tab=0
+		"seed_page":
+			_seed_page=value
+			_crop=_season_ids(a.farm)[5*value]
+		"price_page":
+			_price_page=value
+			_market=a.farm.crops.keys()[16*value]
 		"calendar":
+			_seed_page=0
 			_season_page=value
-			if int(a.farm.crops[_crop].season)!=value:
+			if int(a.farm.crops[_crop].season)!=value or _season_ids(a.farm).find(_crop)>=5:
 				for id in a.farm.crops:
 					if int(a.farm.crops[id].season)==value:
 						_crop=id
@@ -447,6 +465,7 @@ func _go(a,what,value):
 		"choose":
 			_crop=value
 			_season_page=int(a.farm.crops[value].season)
+			_seed_page=floori(_season_ids(a.farm).find(value)/5.)
 			_tab=1
 		"inspect":_focus=value
 		"look":
@@ -532,6 +551,7 @@ func _short(n):
 	return str(int(n))
 
 func _icon(parent,id,width):
+	if not _cards.has(id):_cards[id]=Sheaves.new().icon(id)
 	var node=TextureRect.new()
 	node.texture=_cards[id]
 	node.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
@@ -574,6 +594,10 @@ func _inspect(a,body):
 	ui.label(top,"蓝点湿土  ·  底纹肥力",16,"b6e7cc")
 	var scene=Canvas.new()
 	scene.start(f.season(),f.weather(),ui.reduced,"map")
+	for k in s.plots:
+		var species=s.plots[k].id
+		if species and not _cards.has(species) and _visible(_point(k),_center):
+			_cards[species]=Sheaves.new().icon(species)
 	scene.inspect(s,_center,_focus,_cards,func(key):_go(a,"inspect",key))
 	map.add_child(scene)
 	var bar=ui.h(map,6)
@@ -597,6 +621,8 @@ func _inspect(a,body):
 	_icon(head,id,67)
 	var note=ui.fill(ui.v(head,1))
 	var name=f.items[id].name if p.id else "空田"
+	var line_id=int(p.get("cultivar",-1)) if p.id else Garden.chosen(s,id)
+	if p.id and line_id>=0:name+=" · "+Catalog.NAMES[id][line_id]
 	var info="已成熟" if p.growth>=1. else ("生长 %d%%"%floori(p.growth*100) if p.id else "待播种")
 	_tag(ui,note,"%s  ·  %s"%[name,info],LEAF,21)
 	var prev=f.crops[l.last].name if l.last else "无"
@@ -613,8 +639,13 @@ func _inspect(a,body):
 		var boost=roundi((rate(f,p,f.weather())-1.)*100.)
 		var extra=int(l.rich>=80)+int(l.bee)+int(rotating(l,id) and _skill(s,1))
 		if l.bee and Lights.active(s,4):extra+=2
+		if line_id>=0:
+			var boost_active=Garden._in_window(f,p,f.weather())
+			if line_id==1:extra+=2+int(boost_active)
+			hint="手收留果 ×%d · %s加成%s"%[1+int(boost_active)+int(line_id==2),Garden.CONDITIONS[Garden.window(id,line_id)],"生效" if boost_active else "未生效"]
 		var count=int(f.crops[id]["yield"])+int(p.genes[0]>0)+extra
 		_tag(ui,col,"手收 %d 份  ·  田间速度 %+d%%  ·  %s"%[count,boost,"湿润" if p.wet else "干燥"],INK)
+	elif line_id>=0:_tag(ui,col,"待播 %s · %s · 余 %s 粒"%[f.items[id].name,Catalog.NAMES[id][line_id],_short(Garden.entry(s,id,line_id).seeds)])
 	else:_tag(ui,col,"待播 %s  ·  %s组  ·  余 %s 粒"%[f.items[id].name,GROUP[id],_short(s.inv.get("seed_"+id,0)+s.strains[id].size())])
 	_tag(ui,col,hint,LEAF,17)
 	var controls=ui.h(col,6)
@@ -626,7 +657,7 @@ func _inspect(a,body):
 			_button(ui,controls,"浇水" if dry else "已浇水",_command(a,"water",id,key),"can","sky").disabled=not dry or s.energy<1
 		_button(ui,controls,"查看种历",_go.bind(a,"choose",id),"seed","plain")
 	else:
-		_button(ui,controls,"播下"+f.items[id].name,_command(a,"sow",id,key),id,"green").disabled=s.energy<1 or (not s.inv.get("seed_"+id,0) and not s.strains[id])
+		_button(ui,controls,"播下"+f.items[id].name,_command(a,"sow",id,key),id,"green").disabled=s.energy<1 or (not s.inv.get("seed_"+id,0) and not s.strains[id] and line_id<0)
 		_button(ui,controls,"换种",_go.bind(a,"choose",id),"seed","gold")
 	var around=_near(s,_focus,id)
 	var line=ui.h(col)
@@ -652,8 +683,21 @@ func _inspect(a,body):
 	_tag(ui,col,bee_hint,LEAF,16)
 	var foot=_paper(ui,body,"f8e6b8",13,4)
 	_tag(ui,foot,"养地窍门  ·  豆类收完肥力 +20，换组轮作 +6。其他作物首茬消耗 8，连作消耗 17。肥力低于 30 会减速 20%，达到 80 提速 15%。",BROWN,16)
-	_tag(ui,foot,"授粉  ·  蓝亚麻、向日葵和荞麦是蜜源。九格内混种三种作物，目标作物和旁边的异种蜜源都长到三分之一后，晴天或多云可自然授粉。授粉提速 10%，手收多 1 份。升级花房的摇蜜机后只需混种两种。",BROWN,16)
+	_tag(ui,foot,"授粉  ·  蓝亚麻、向日葵、荞麦等花田作物是蜜源。九格内混种三种作物，目标作物和旁边的异种蜜源都长到三分之一后，晴天或多云可自然授粉。授粉提速 10%，手收多 1 份。升级花房的摇蜜机后只需混种两种。",BROWN,16)
 	_tag(ui,foot,"生长  ·  田间速度单列农技、天气与土壤影响。浇水、基因、当季加速另计。离开菜单让时间流动，或去农舍休息，醒来即可收获。",BROWN,16)
+
+func _season_ids(f):
+	var ids=[]
+	for id in f.crops:
+		if f.crops[id].season==_season_page:ids.append(id)
+	return ids
+
+func _turn_page(a,col,action,index,pages):
+	var ui=a.ui
+	var bar=ui.h(col,8)
+	_button(ui,bar,"上页",_go.bind(a,action,posmod(index-1,pages)),"","cream",42)
+	ui.label(bar,"%d / %d"%[index+1,pages],17,LEAF)
+	_button(ui,bar,"下页",_go.bind(a,action,posmod(index+1,pages)),"","cream",42)
 
 func _calendar(a,body):
 	var f=a.farm
@@ -667,9 +711,9 @@ func _calendar(a,body):
 		var b=ui.btn(bar,label,_go.bind(a,"calendar",i),"","green" if i==_season_page else "plain",84,46)
 		ui.fill(b)
 	_tag(ui,left,"适种季加速 25%  ·  其他季节也能播种",BROWN)
-	for id in f.crops:
+	var seeds=_season_ids(f)
+	for id in seeds.slice(_seed_page*5,_seed_page*5+5):
 		var c=f.crops[id]
-		if c.season!=_season_page:continue
 		var line=ui.h(left,6)
 		_icon(line,id,47)
 		var label=ui.fill(ui.v(line,0))
@@ -677,9 +721,11 @@ func _calendar(a,body):
 		_tag(ui,label,"%d 秒   ·   产量 %d"%[c.seconds,c["yield"]],BROWN,16)
 		var state="选中" if _crop==id else "查看"
 		ui.btn(line,state,_go.bind(a,"choose",id),"","green" if _crop==id else "cream",86,44)
+	_turn_page(a,left,"seed_page",_seed_page,ceili(seeds.size()/5.))
 	var right=_paper(ui,row,SAND,11,4)
 	var art=Canvas.new()
 	art.start(int(f.crops[_crop].season),FAVOR.get(_crop,"sun"),ui.reduced,"seed")
+	if not _cards.has(_crop):_cards[_crop]=Sheaves.new().icon(_crop)
 	art.herbs([_cards[_crop]],1)
 	right.add_child(art)
 	var head=ui.h(right,5)
@@ -701,7 +747,9 @@ func _calendar(a,body):
 		var b=_button(ui,order_row,"买 %d 粒 · %d"%[n,cost],a.do.bind("trade",[seed,n,1]),"coin","gold")
 		b.disabled=cost>s.money
 	_button(ui,right,"回到巡田，准备播种",_go.bind(a,"seed",_crop),"hoe","green",44)
-	_tag(ui,right,"收集进度  ·  新作物 %d / 8"%_stat(s,"variety"),BROWN,16)
+	var collected=0
+	for id in f.crops:collected+=int(s.stats.get("harvest_"+id,0)>0)
+	_tag(ui,right,"收集进度  ·  作物 %d / %d"%[collected,f.crops.size()],BROWN,16)
 	var days=ui.h(body,6)
 	var offset=posmod(_season_page-f.season(),4)*7
 	var first=int(s.day)-(int(s.day)-1)%7+offset
@@ -734,11 +782,12 @@ func _prices(a,body):
 			_tag(ui,head,"热卖  "+f.items[id].name,RUST)
 			break
 	var grid=ui.grid(book,4)
-	for id in f.crops:
+	for id in f.crops.keys().slice(_price_page*16,_price_page*16+16):
 		var price=f.price(id)
 		var b=_button(ui,grid,str(price),_go.bind(a,"market",id),id,"green" if _market==id else ("gold" if f.hot(id) else "cream"),54)
 		b.custom_minimum_size.x=87
 		b.set_meta("tip",f.items[id].name+"  ·  收购 %d 星币"%price)
+	_turn_page(a,book,"price_page",_price_page,ceili(f.crops.size()/16.))
 	var note="适种季加价 9%，新作物遇到偏好天气再加 6%。"
 	if Lights.active(s,3):note="点亮夜市后，夜市和晚市的报价提高 20%。"
 	_tag(ui,book,"每日四场，每六小时换价。"+note,BROWN,16)
@@ -807,6 +856,7 @@ func _orders(a,body):
 		scene.start(f.season(),["sun","cloud",f.weather()][i],ui.reduced,"letter")
 		var images=[]
 		for id in q.cost:
+			if id in f.crops and not _cards.has(id):_cards[id]=Sheaves.new().icon(id)
 			if _cards.has(id):images.append(_cards[id])
 		scene.herbs(images,i)
 		col.add_child(scene)
@@ -848,9 +898,6 @@ func render(a,_page,body):
 	var ui=a.ui
 	var f=a.farm
 	var s=f.s
-	if not _cards:
-		var ink=Sheaves.new()
-		for id in f.crops:_cards[id]=ink.icon(id)
 	if _season_page<0:
 		_season_page=f.season()
 		_crop=["pea","sunflower","soy","radish"][_season_page]
@@ -860,7 +907,9 @@ func render(a,_page,body):
 			if _focus=="-2,1":_center=Vector2i(-4,1)
 			elif _focus=="2,1":_center=Vector2i(3,1)
 		for id in f.crops:
-			if f.hot(id):_market=id
+			if f.hot(id):
+				_market=id
+				_price_page=floori(f.crops.keys().find(id)/16.)
 	if not _market:_market=_crop
 	var tabs=ui.h(body,7)
 	for i in TABS.size():

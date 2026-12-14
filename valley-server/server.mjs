@@ -14,6 +14,7 @@ const MiB = 1024 * 1024;
 const ROOM_CAPACITY = 8;
 const GAME_OPS = new Set([
   'act', 'place', 'cast', 'field', 'clock', 'automata', 'airship', 'exhibit', 'district', 'tram', 'apiary', 'theatre', 'voyage', 'parcel', 'guild', 'kitchen', 'expedition',
+  'garden', 'decor', 'fauna', 'social', 'galley', 'routes',
   'works', 'cosmos', 'seasons', 'neighbors', 'chronicle', 'program',
   'trade',
   'feed',
@@ -91,7 +92,7 @@ function validTree(value, depth = 0) {
 }
 // Only validated compressed JSON travels between players. Account data is separate.
 function stateBlob(value) {
-  const error = '农场数据无效或过大（原档 8 MiB，压缩后 2 MiB）';
+  const error = '农场数据无效或过大（原档 16 MiB，压缩后 2 MiB）';
   check(
     typeof value === 'string' &&
       value.length <= 3 * MiB &&
@@ -102,7 +103,7 @@ function stateBlob(value) {
   try {
     const packed = Buffer.from(value, 'base64');
     check(packed.length <= 2 * MiB, error);
-    const data = gunzipSync(packed, { maxOutputLength: 8 * MiB });
+    const data = gunzipSync(packed, { maxOutputLength: 16 * MiB });
     const state = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(data));
     check(object(state) && Object.keys(state).length && validTree(state), error);
     return value;

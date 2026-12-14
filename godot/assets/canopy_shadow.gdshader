@@ -40,6 +40,8 @@ void fragment(){
  float canopy=texture(block,plate).r;
  vec2 root=vec2(local.x, max(abs(local.y-.36)-.41,0.));
  float bark=1.-smoothstep(.021,.049,dot(root,root));
- ALBEDO=wash.rgb;
+ // The inner impression is cooler than the diluted second strike.
+ float edge=1.-smoothstep(.53,.926,canopy);
+ ALBEDO=wash.rgb+vec3(.096,.087,.031)*edge;
  ALPHA=wash.a*supported*max(canopy,.88*bark);
 }

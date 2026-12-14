@@ -40,7 +40,7 @@ func _initial() -> bool:
 	var f = _new()
 	var s = f.s
 	_check(f.validate(s), "Validate fresh")
-	_check(f.crops.size() == 20 and s.plots.size() == 54, "Crop and plot count")
+	_check(f.crops.size() == 108 and s.plots.size() == 54, "Crop and plot count")
 	_check(s.player.x == 0 and s.player.z == 1, "Spawn")
 	for k in s.plots:
 		var x = k.get_slice(",", 0).to_int()
@@ -269,12 +269,21 @@ func _travel() -> bool:
 func _every_crop() -> bool:
 	var f = _new()
 	var s = f.s
+	# Install a test budget to visit even the rare late-season seeds.
+	s.money = 10000
 	for id in f.crops:
 		f.act(-6, 0, "hand")
+		if not s.inv.get("seed_" + id, 0):
+			f.trade("seed_" + id, 1, true)
 		f.act(-6, 0, "seed", id)
 		f.act(-6, 0, "can")
 		_check(s.plots["-6,0"].id == id, "Plant " + id)
-		f.tick(75)
+		# Drought-sensitive crops need a second watering late in a long cycle.
+		for i in 3:
+			f.tick(48)
+			if s.plots["-6,0"].growth >= 1:
+				break
+			f.act(-6, 0, "can")
 		_check(s.plots["-6,0"].growth == 1, "Grow " + id)
 		_check(f.price("seed_" + id, true) > 0, "Seed price " + id)
 	f.act(-6, 0, "hand")

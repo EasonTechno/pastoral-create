@@ -3,9 +3,9 @@ extends RefCounted
 ## one material. Neither turning the map nor zooming regenerates the art.
 const PAPER=preload("res://assets/woodcut.gdshader")
 const PALETTE={
- "oak":["1f3940","225046","3f7053","65924e","91b65f","c3d678","f5e9a6"],
- "pine":["1e3242","204456","23595d","347666","579c74","8aba81","d8dc99"],
- "pink":["493748","843e50","ad5361","dd7676","ee9a92","ffc5a3","fff1d1"],
+ "oak":["19354b","1c5357","317459","5b994d","94b95d","bfd876","fff2a8"],
+ "pine":["1e304a","16415c","166064","31876d","5aa96c","99c976","f0ed9c"],
+ "pink":["502d50","8d3e60","b25169","e6737b","ff9b91","ffcbad","fff8ce"],
  "gold":["5e3335","8d4135","bc5d2f","dc8038","f0a14c","f6c86d","fff3ab"],
  "pear":["1f3837","175247","27724a","31914d","6cb84d","a2d55b","e8ef81"],
  "fir":["1a3340","164257","1d5f64","307c70","4a9c77","76bf7c","cedd8b"],
@@ -68,7 +68,7 @@ class ShadeBatch:
   mesh.visible_instance_count=keys.size()
 
 const SHADE=preload("res://assets/canopy_shadow.gdshader")
-const WASHES=[Color("163447"),Color("0f3446"),Color("45304a"),Color("375881")]
+const WASHES=[Color("1b2f50"),Color("132d4c"),Color("4e294c"),Color("344d89")]
 var shade_material=ShaderMaterial.new()
 var plane=PlaneMesh.new()
 
@@ -97,7 +97,7 @@ func _shade(v,g,tree,kind,x,y,z,size,t):
 # Digging at the diagonal or across a chunk seam need not recreate the
 # tree. Refresh that single support bit on nearby loaded prints only.
 func _terrain_edit(k,v):
- if k=="*" or not v.survey:return
+ if k=="*":return
  var pair=k.split(",")
  var x=int(pair[0])
  var z=int(pair[1])
@@ -125,7 +125,7 @@ func _sunlight(v):
  var season=clampi(v.old_season,0,3)
  var angle=clampf((v.s.hour-12.)/7.,-1.,1.)
  var tint=WASHES[season].lerp(Color("13203e"),.7*(1.-sun))
- tint.a=[.48,.53,.47,.43][season]*(.47+.53*sun)*(1.-.46*clouds)
+ tint.a=[.575,.602,.534,.489][season]*(.47+.53*sun)*(1.-.46*clouds)
  shade_material.set_shader_parameter("wash",tint)
  shade_material.set_shader_parameter("direction",Vector2.from_angle(.75+.235*angle))
  shade_material.set_shader_parameter("reach",[.96,.86,1.06,1.18][season]+angle*angle*.27*sun)
@@ -170,7 +170,8 @@ func plant(v,g,id,x,y,z,t):
  tree.position=Vector3(x,y,z)
  tree.extra_cull_margin=4.
  var size=.71+.365*t if not post_tree else .71+.37*fposmod(t*6.48,1.)
- if v.s.planet==0:
+ if not v.survey:size=.906+.188*t
+ elif v.s.planet==0:
   if abs(x)<10 and z>=0 and z<=5:size*=.614
   elif abs(x)<10 and abs(z)<10:size*=.79
  tree.scale=Vector3.ONE*size
@@ -248,6 +249,13 @@ func _bough(x,y,s,angle,k):
  out+=_path(p[mini(k+3,6)],"M-28 -12 Q-25 -20 -18 -18 L-19 -22 L-12 -21 Q-11 -29 -1 -25 L-7 -20 L-2 -21 Q-5 -15 -16 -14 L-18 -10Z M0 -16 Q1 -23 9 -23 Q7 -18 0 -16Z M8 -16 Q15 -23 21 -16Z")
  out+=_path(p[k],"M-22 3 L-15 6 L-18 9Z M2 5 Q9 0 12 -1 L8 6Z M19 5 L22 -3 L28 -6 L25 1Z M-6 12 L-2 8 L2 12 L-2 14Z")
  out+=_path(p[k+2],"M-37 9 Q-32 8 -29 15 Q-35 16 -37 9Z M-27 18 L-27 12 L-22 14Z M19 19 Q23 14 30 14 Q26 20 19 19Z M9 24 L12 18 L17 21Z")
+ # Scissor-cut leaves. Work back into the shadow with a second plate,
+ # breaking the round outline and the stair-step at the base of a bough.
+ out+=_path(p[mini(k+3,6)],"M-39 -7 Q-41 -20 -35 -20 L-36 -14 L-32 -17Z M-24 -24 Q-23 -31 -17 -30 L-13 -24Z M3 -26 Q7 -35 14 -31 L12 -27Z M29 -12 L39 -17 L36 -12 L33 -11 L35 -7Z")
+ out+=_path(p[k+1],"M-16 -4 Q-11 -11 -6 -10 Q-9 -4 -16 -4Z M11 -5 Q13 -15 21 -14 L18 -9Z M14 1 L23 -6 L22 -2Z M-28 6 Q-28 0 -22 -1 L-23 4Z")
+ out+=_path(p[maxi(k-1,0)],"M-34 16 L-28 15 L-25 21Z M-13 24 L-9 16 L-6 20Z M5 27 L7 19 L12 23Z M21 25 L25 19 L31 18Z M35 14 L39 6 L43 6Z")
+ if k>=2:
+  out+=_path(p[6],"M-23 -15 L-18 -20 L-16 -17 L-18 -14Z M-12 -23 L-6 -27 L-3 -24 L-6 -21Z M-4 -11 L0 -15 L2 -12Z")
  return out+"</g>"
 
 func _apple(x,y,s,angle,golden):
@@ -290,6 +298,9 @@ func _sprig(y,s,k):
  out+=_path(p[k+2],"M-59 -7 L-32 -27 L-39 -28 L-3 -61 L15 -39 L5 -35 L9 -28 L-2 -30 L-10 -15 L-15 -23 L-32 -8 L-29 -19Z M-13 -8 L0 -23 L-1 -15 L11 -19 L2 -1 L-1 -10 L-7 -1Z M24 -24 L36 -13 L26 -13Z")
  out+=_path(p[mini(6,k+3)],"M-48 -18 L-30 -28 L-35 -20Z M-29 -31 L-8 -47 L-20 -31 L-21 -37Z M-36 -6 L-26 -12 L-29 -6Z")
  out+=_path(p[k+2],"M-58 3 L-43 1 L-50 7Z M13 15 L21 7 L22 13Z M41 11 L48 6 L48 10Z M-12 5 L-6 10 L-11 11Z")
+ out+=_path(p[k+2],"M1 6 L5 -1 L10 6 L7 13Z M29 10 L39 -2 L40 3 L34 10Z M-61 10 L-54 4 L-51 7Z M-20 15 L-17 10 L-10 21Z")
+ out+=_path(p[mini(k+3,6)],"M-76 1 L-64 -9 L-67 -2Z M-57 -15 L-45 -22 L-45 -16Z M-42 -5 L-23 -18 L-34 -5Z M-17 -20 L-7 -32 L-10 -20Z M-2 -42 L2 -56 L5 -52 L3 -44Z")
+ out+=_path(p[0],"M-65 4 L-49 -6 L-53 1Z M-28 13 L-17 -2 L-19 8Z M7 24 L10 14 L16 18Z M35 11 L39 10 L48 15Z M56 7 L62 1 L78 8Z")
  return out+"</g>"
 
 func _pine(season):
@@ -301,9 +312,21 @@ func _pine(season):
    out+=_group(pos[0],pos[1],.8,18)+_path("ba6735","M-5 -5 Q0 -12 5 -5 L7 2 L1 11 L-6 4Z","562b28",2.1)+_path("f9bf6e","M-3 -4 L4 -4 L0 0Z M-2 1 L3 1 L1 5Z")+"</g>"
  return out
 
+func _pendant(x,y,scale_):
+ var out=_group(x,y,scale_,-7)
+ out+=_path("ffcf70","M-2 0 H2 L2 23 H-2Z","42264b",2.)
+ out+=_path("ad4f37","M0 23 L6 27 L14 36 L0 58 L-14 36 L-6 27Z","48273f",3.)
+ out+=_path("ffbd4a","M0 26 L10 36 L0 51 L-10 36Z")
+ out+=_path("164562","M0 30 L6 36 L0 45 L-6 36Z")
+ out+=_path("fffad0","M0 31 L1.6 35 L5 36 L1.6 37 L0 42 L-1.6 37 L-5 36 L-1.6 35Z M-8 23 H8 L6 26 H-6Z")
+ return out+"</g>"
+
 func _art(id,season,variant):
  var crown=_pine(season) if id=="pine" else _crown(id,season)
  if variant:
+  # Tinkers hang a little copper plumb bob in the high woods.
+  # It belongs to the shared stamp. The forest still uses one card.
+  crown+=_pendant(50,145,.79) if id=="pine" else _pendant(147,128,.82)
   # A slender cypress and a broader, left-leaning tree break up
   # the forest silhouette without allocating new meshes per instance.
   if id=="pine":

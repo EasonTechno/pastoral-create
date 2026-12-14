@@ -5,9 +5,9 @@ const FONT=preload("res://assets/Valley.otf")
 const ATLAS=preload("res://assets/icons.png")
 const IDS=preload("res://src/atlas.gd").IDS
 const TONES={
- "plain":["ffdf97","89482a","4d2c22"], "gold":["ffbd4f","693620","44231d"],
- "green":["347966","1c4943","fff6d3"], "red":["b64835","662524","fff0c7"],
- "dark":["393d3b","21262d","ffe3a8"], "cream":["ffefc9","85452b","553124"],
+ "plain":["ffdf97","89482a","4d2c22"], "gold":["fdb947","693620","44231d"],
+ "green":["237361","123f3b","fff6d3"], "red":["b64835","662524","fff0c7"],
+ "dark":["393d3b","21262d","ffe3a8"], "cream":["fff0c9","85452b","553124"],
  "glass":["192d33df","1f3236","fff0c9"],"sky":["356e86","184656","fff6d3"]}
 var reduced=false
 var defer_buttons=OS.has_feature("mobile")
@@ -119,6 +119,7 @@ func btn(parent,text,callback,icon_id="",kind="plain",width=0,height=54):
   if text:b.alignment=HORIZONTAL_ALIGNMENT_CENTER
  # A touch release may still be bubbling through a ScrollContainer when
  # its button swaps screens. Let the viewport finish routing it first.
+ if text and height>=41:b.draw.connect(_enamel.bind(b,kind))
  b.button_down.connect(_squish.bind(b,true))
  b.button_up.connect(_squish.bind(b,false))
  if callback:b.pressed.connect(callback,CONNECT_DEFERRED if defer_buttons else 0)
@@ -210,3 +211,49 @@ func fade(node):
 func center(node):
  node.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
  return node
+
+# Draw on the surface itself so the frame never intercepts drag or tap events.
+func engrave(panel_node,crest):
+ panel_node.draw.connect(_fillet.bind(panel_node,crest))
+
+func _fillet(p,crest):
+ var ink=Color("f7bf60" if crest else "874522")
+ var bright=Color("fff0a1" if crest else "fff4c1")
+ var bed=Color("0e2f36" if crest else "ae6d36")
+ var rect=Rect2(Vector2(5,5),p.size-Vector2(10,13))
+ var frame_=frame("00000000",ink,7 if crest else 13,1 if crest else 2,0,0)
+ p.draw_style_box(frame_,rect)
+ if not crest:
+  p.draw_style_box(frame("00000000",bright,9,1,0,0),rect.grow(-3))
+  for i in 4:
+   var dir=Vector2(1 if i%2 else -1,1 if i>1 else -1)
+   var corner=p.size*.5+(p.size*.5-Vector2(13,14))*dir
+   p.draw_circle(corner,5.1,Color("683526"),true,-1,true)
+   p.draw_circle(corner-Vector2(.3,.5),3.7,Color("e79b30"),true,-1,true)
+   p.draw_circle(corner-Vector2(1,2),1.5,bright,true,-1,true)
+   for v in [Vector2(dir.x,0),Vector2(0,dir.y)]:
+    p.draw_line(corner-v*7,corner-v*35,bed,1.,true)
+ else:
+  var center=Vector2(p.size.x*.5,6)
+  for s in [1,-1]:
+   var base=center+Vector2(0,0 if s==1 else p.size.y-15)
+   for j in 7:
+    var pt=base+Vector2((j-3)*12,2*s)
+    var h=Vector2(0,s*(8 if j==3 else 4))
+    var w=Vector2(4 if j==3 else 3,0)
+    p.draw_colored_polygon([pt,pt+w+h*.5,pt+h,pt-w+h*.5],bright if j==3 else ink)
+
+func _enamel(b,kind):
+ if b.size.x<74 or b.size.y<41 or b.disabled:return
+ var dark=kind in ["green","sky","dark","glass","red"]
+ var hi=Color("ffdc8e80" if dark else "fffce5bb")
+ var lo=Color("15292970" if dark else "c86d2966")
+ var end=b.size.x-13
+ b.draw_line(Vector2(12,4),Vector2(end,4),hi,1.7,true)
+ var at=b.size.y-(5 if b.button_pressed else 8)
+ b.draw_line(Vector2(12,at),Vector2(end,at),lo,1.,true)
+ if b.size.x>175 and b.size.y>=50:
+  for x in [8,b.size.x-8]:
+   var p=Vector2(x,b.size.y*.5-1)
+   b.draw_circle(p,2.6,Color("8e4d2e" if not dark else "eabe70"),true,-1,true)
+   b.draw_circle(p-Vector2(.5,.75),1.35,Color("fff5c8"),true,-1,true)

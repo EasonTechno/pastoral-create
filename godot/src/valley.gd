@@ -17,6 +17,7 @@ var palette=preload("res://src/pigments.gd").new()
 var shapes={}
 var shared={}
 var home=Node3D.new()
+var wildlife=preload("res://src/fauna_trail.gd").new()
 var spire=preload("res://src/lantern_spire.gd").new()
 var people={}
 var animals={}
@@ -67,6 +68,7 @@ var pond=Color("41c4c8")
 var timber=Color("80472b")
 var flash
 var rays
+var lamps=preload("res://src/art_lamps.gd").new()
 var shadows=Node3D.new()
 var shadow_nodes={}
 var clock_hands=[]
@@ -133,6 +135,7 @@ func setup(app):
    if k=="-2,5":gate=post
    lantern(Vector3(int(a[0]),2.,int(a[1])),true)
  for point in [Vector3(-7.9,1.82,-3.55),Vector3(-2.5,1.88,-8.84),Vector3(.53,1.88,-8.84),Vector3(4,3.9,-10.3),Vector3(-3,4.9,-17.44)]:lantern(point,true)
+ lamps.prepare(home,lights)
  for id in ANIMALS:animals[id]=model(home,"chick" if id=="chick2" else id,ANIMALS[id])
  for i in 4:
   var id=NPC[i]
@@ -214,7 +217,7 @@ func lantern(p,lit):
  var l=OmniLight3D.new()
  l.position=p
  l.omni_range=5.4
- l.light_color=Color("ffae55")
+ l.light_color=Color("ffd276")
  l.light_energy=0
  home.add_child(l)
  lights.append(l)
@@ -541,6 +544,7 @@ func _patch_tiles(k,indices):
  for part in cache.parts:arr.append_array(part)
  cache.terrain=batch(g,arr)
 
+const Sprouts=preload("res://src/art_sprouts.gd")
 var sheaves=preload("res://src/sheaves.gd").new()
 var minerals=preload("res://src/minerals.gd").new()
 var woodcut=preload("res://src/woodcut.gd").new()
@@ -580,10 +584,13 @@ func tile(a,g,x,z,near):
  else:col=Color({"path":"d7af73","sand":"edc783","glass":"72d4de","stone":"8a8592","brick":"b7573a","plank":"ae693d"}.get(type,"ad7547")).darkened(.12*r)
  if s.plots.has(k):col=Color("75432d" if s.plots[k].wet>0 else "a97247")
  var f=W.feature(s,x,z)
+ if type=="grass" and not s.plots.has(k):col=W.Islands.pigment(s,x,z,col)
  fields.paint(self,g,x,z,h,type,col,water,near or (survey and s.edits.has(k)),f)
  if water or W.building(s,x,z)!="" or W.bridge(s,x,z):return
  if f in W.TREES:
-  if survey:woodcut.plant(self,g,f,x,h,z,t)
+  # Keep the same illustrated orchard in low angles and on the map.
+  # Distant perspective trees remain baked into their terrain batch.
+  if survey or near:woodcut.plant(self,g,f,x,h,z,t)
   else:grove.plant(self,g,a,f,x,h,z,t,near)
   return
  if not near and (not survey or (not f and not s.plots.has(k) and not s.machines.has(k) and not s.props.has(k))):return
@@ -592,7 +599,9 @@ func tile(a,g,x,z,near):
   var bed=s.plots[k]
   if not bed.get("id","").is_empty():
    if sheaves.extra(self,g,bed,p,t):return
-   if survey and bed.growth>=1. and sheaves.plant(self,g,bed.id,p,t):return
+   if bed.growth>=1. and sheaves.plant(self,g,bed.id,p,t):return
+   if bed.growth<1. and bed.id in sheaves.PLANTS:
+    if Sprouts.plant(sheaves.sheets,g,bed.id,clampi(floori(bed.growth*3.),0,2),p,t):return
    var obj=model(g,bed.id+str(clampi(floori(bed.growth*3.),0,3)),p)
    obj.rotation.y=round(t*4.)*PI*.5
    obj.scale=Vector3.ONE*(.91+n*.155)
@@ -603,15 +612,8 @@ func tile(a,g,x,z,near):
  elif f=="sign":model(g,"sign",p)
  elif f=="post":return
  elif f!="":
-  if survey:
-   minerals.plant(self,g,f,x,h,z,t)
-   return
-  var mineral={"ore":"d78755","copper":"f9813a","coal":"34304a","crystal":"64fff3"}.get(f,"b0b7b1")
-  put(a,x,h+.27,z,.86,.56,.71,"706f7c")
-  put(a,x-.11,h+.49,z,.5,.41,.6,"8e909a")
-  put(a,x+.24,h+.53,z+.2,.23,.29,.25,mineral)
-  put(a,x-.17,h+.67,z+.07,.34,.27,.24,mineral)
-  put(a,x-.05,h+.28,z+.35,.18,.19,.15,mineral)
+  minerals.plant(self,g,f,x,h,z,t)
+ elif near and not s.edits.has(k) and W.Islands.site(s,x,z)>=0 and _regional_detail(g,x,h,z,k,r,t):return
  elif type=="grass" and old_season!=3 and (s.planet!=1 or x*x+z*z>7):
   grove.meadow(a,x,h,z,r,t,n,old_season==2,detail==0)
 
@@ -757,7 +759,10 @@ func pick(point:Vector2)->Dictionary:
 
 func verb(t,tool):
  if not t:return ""
- if t.who:return "交谈" if t.who in NPC else "喂食"
+ if t.who:return "交谈" if t.who in NPC or str(t.who).begins_with("fair_") else "喂食"
+ var site_mark=W.Islands.cell(s,t.x,t.z)
+ if site_mark=="X":return "航图"
+ if site_mark in ["a","b","c"]:return "航标"
  if t.building:return {"market":"集市","tower":"手记","mill":"机械","cottage":"农舍"}[t.building]
  var k=t.k
  if s.machines.has(k):return "回收" if tool=="pick" else "管理"
@@ -953,13 +958,17 @@ func environment(dt):
  var weather=game.farm.weather()
  var clouds={"rain":1.,"snow":.75,"cloud":.4}.get(weather,0.)
  var night=1.-light
- palette.light(light,clouds,time)
- fields.light(light,clouds,time,s)
- if survey:minerals.light(self,light,clouds,time)
- if survey:woodcut.light(self,light,clouds,time)
- if survey:sheaves.light(self,light,clouds,time)
+ var still="settings" in game and game.settings.get("reduced",false)
+ var brush_time=0. if still else time
+ palette.light(light,clouds,brush_time)
+ fields.light(light,clouds,brush_time,s)
+ minerals.light(self,light,clouds,brush_time)
+ woodcut.light(self,light,clouds,brush_time)
+ sheaves.light(self,light,clouds,brush_time)
  var p=Vector3(survey_center.x,0,survey_center.y) if survey else hero.position
- sun.light_energy=(.088+light*.434)*(1.-clouds*.59)
+ # With real shadows the directional pass is stronger than the battery
+ # preset. Retain the engraved highlights on brass and pale pavers.
+ sun.light_energy=(.088+light*(.292 if sun.shadow_enabled else .434))*(1.-clouds*.59)
  var amber=smoothstep(14.3,17.5,s.hour)*(1.-smoothstep(18.,19.4,s.hour))
  sun.light_color=Color("ffae62").lerp(Color("fff2d6"),light*(1.-amber*.66))
  env.ambient_light_color=Color("869ff7").lerp(Color("fff4ed"),light)
@@ -968,11 +977,12 @@ func environment(dt):
  env.fog_light_color=Color("2f4079").lerp(haze,light).lerp(Color("ffd597"),3.26*night*light).lerp(Color("97accc"),clouds*(.24+.48*light))
  sky.set_shader_parameter("daylight",light)
  sky.set_shader_parameter("twilight",4.*light*night)
- sky.set_shader_parameter("phase",time)
+ sky.set_shader_parameter("phase",brush_time)
  sky.set_shader_parameter("cloudy",clouds)
  for l in lights:
   l.visible=night>.045 and l.position.distance_squared_to(p)<410.
-  if l.visible:l.light_energy=2.8*night
+  if l.visible:l.light_energy=2.25*night
+ lamps.light(night,brush_time,gate.visible,p)
  flash.position=p+Vector3(0,2.48,1.1)
  flash.light_energy=0. if survey else night*2.5
  var snow=weather=="snow"
@@ -1042,19 +1052,20 @@ func advance(dt):
  details()
  if home.visible:fair.update(self,[Guild.rank(s,"cottage"),Guild.rank(s,"market"),Guild.rank(s,"mill"),Guild.rank(s,"tower")],dt)
  spire.update(self,dt)
+ wildlife.update(self,dt)
  environment(dt)
 
 func ground_shadows():
  add_child(shadows)
  var plane=PlaneMesh.new()
- plane.size=Vector2(1.18,.74)
+ plane.size=Vector2(1.28,.836)
  var mat=StandardMaterial3D.new()
  mat.shading_mode=BaseMaterial3D.SHADING_MODE_UNSHADED
  mat.transparency=BaseMaterial3D.TRANSPARENCY_ALPHA
  var tex=GradientTexture2D.new()
  tex.gradient=Gradient.new()
- tex.gradient.offsets=PackedFloat32Array([0.,.54,1.])
- tex.gradient.colors=PackedColorArray([Color("28201f9b"),Color("25141b54"),Color("29202000")])
+ tex.gradient.offsets=PackedFloat32Array([0.,.44,.53,.76,.89,1.])
+ tex.gradient.colors=PackedColorArray([Color("2b1426ab"),Color("27172b88"),Color("2818335d"),Color("222b4547"),Color("222b4516"),Color("24203f00")])
  tex.fill=GradientTexture2D.FILL_RADIAL
  tex.fill_from=Vector2(.5,.5)
  tex.fill_to=Vector2(.5,0)
@@ -1162,3 +1173,30 @@ func details():
    arrow.visible=allowed and held!="fence"
    arrow.rotation.y=projection.rotation.y
    arrow.position=projection.position+Vector3.UP*.2
+
+# Local flora and sleepers are illustrations, not harvestable player plots.
+func _regional_detail(g,x,h,z,k,r,t):
+ if s.get("decor",{}).get("maps",{}).get(str(int(s.planet)),{}).has(k):return false
+ var i=W.Islands.site(s,x,z)
+ var place=W.Islands.PLACES[i]
+ var u=x-place[2]
+ var w=z-place[3]
+ var tile_id=W.Islands.cell(s,x,z)
+ if tile_id in ["X","a","b","c"]:return false
+ if tile_id=="=":
+  if i==9 and abs(w)==5:
+   var parts=[]
+   for side in [-1,1]:put(parts,x,h+.067,z+.236*side,1.01,.065,.067,"e2a351")
+   for side in [-.3,0.,.3]:put(parts,x+side,h+.034,z,.131,.06,.775,"743821")
+   batch(g,parts)
+   return true
+  return false
+ var p=Vector3(x,h,z)
+ if i==0 and tile_id=="." and ((u<=-4 and u>=-9 and w>=-3 and w<=0) or (u>=1 and u<=4 and w<=-3 and w>=-6)):
+  return Sprouts.plant(sheaves.sheets,g,"wheat",2,p,t)
+ if tile_id=="v":return Sprouts.plant(sheaves.sheets,g,"berry",2,p,t)
+ if i==4 and r>.83:return Sprouts.plant(sheaves.sheets,g,"pumpkin",1,p,t)
+ if i==5 and r>.85:
+  return sheaves.extra(self,g,{"id":"mushroom","growth":1.0},p,t)
+ if i==6 and r>.91:return Sprouts.plant(sheaves.sheets,g,"corn",2,p,t)
+ return false

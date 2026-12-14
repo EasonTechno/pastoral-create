@@ -123,7 +123,34 @@ vec3 halo_world(vec3 sky_color, vec3 d) {
  ring *= 1.-smoothstep(1.45-aa,1.45+aa,r)*(1.-smoothstep(1.59-aa,1.59+aa,r));
  ring += .54*(1.-smoothstep(.014,.048+aa,abs(r-2.034)));
  vec3 gold = mix(vec3(.996,.724,.485),vec3(1.,.997,.856),smoothstep(1.27,1.87,r));
+ // A revolving astrolabe inside the outer ring. Tick spacing is
+ // angular, so the brass teeth follow the tilt and occlude the planet.
+ if(r>1.47 && r<2.31){
+  float bearing=atan(3.87*q.y,q.x)/TAU+phase*.003;
+  float tooth=abs(fract(bearing*36.+.5)-.5);
+  float tick=1.-smoothstep(.076,.167+aa,tooth);
+  float edge=1.-smoothstep(.128,.206+aa,abs(r-1.855));
+  gold=mix(gold,vec3(.734,.318,.247),.68*edge*tick);
+  ring=max(ring,edge*tick);
+  float key=abs(fract(bearing*6.+.5)-.5);
+  float jewel=abs(r-1.824)+12.*key;
+  gold=mix(gold,vec3(.268,.166,.363),1.-smoothstep(.18,.227+aa,jewel));
+  gold=mix(gold,vec3(.199,.852,.84),1.-smoothstep(.091,.113+aa,jewel));
+  ring=max(ring,1.-smoothstep(.22,.259+aa,jewel));
+ }
  vec3 base = sky_color + vec3(.176,.144,.121) * exp(-max(a-1.,0.)*2.55);
+ // Two ivory orbital marks and the small travelling moon above the
+ // planet echo the little moving jewel on the village plate.
+ vec2 v=vec2(.955*p.x-.296*p.y,.296*p.x+.955*p.y);
+ float orbit=length(v*vec2(1.,1.26));
+ float filament=1.-smoothstep(.004,.016+aa*.17,abs(orbit-1.458));
+ base=mix(base,vec3(1.,.988,.786),filament*.76);
+ float t=phase*.062+.911;
+ vec2 bead=v-vec2(1.458*cos(t),1.157*sin(t));
+ float rad=length(bead);
+ base=mix(base,vec3(.485,.31,.542),1.-smoothstep(.078,.101,rad));
+ base=mix(base,vec3(1.,.791,.381),1.-smoothstep(.061,.084,rad));
+ base=mix(base,vec3(1.,1.,.868),1.-smoothstep(.036,.054,length(bead+vec2(.017,-.021))));
  if(q.y>0.){ base = mix(base,gold,ring*.9); }
  base = mix(base,sphere,1.-smoothstep(.985,1.008,a));
  if(q.y<=0.){ base = mix(base,gold,ring); }
