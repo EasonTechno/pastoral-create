@@ -2,18 +2,27 @@
 
 一架沉默了七年的钟，一片等你收割的麦田，还有四位记得那声晚饭钟的邻居。
 
-![农场实景](docs/valley/play.png)
+![晨风里的星穗谷](docs/valley/opening.png)
 
-## Godot 版 v3.2
+## Godot 版 v3.3
+
+[看开场动画](docs/valley/opening.mp4) · [逛逛新农庄](docs/valley/farm.mp4) · [黄昏](docs/valley/dusk.png) · [夜景](docs/valley/eve.png)
+
+清晨，热气球越过风车，河边的小船刚刚靠岸。新农庄有 86 格耕地，其中西边是 16 格[浆果与葡萄园](docs/valley/orchard.png)，南边留了 16 格开垦好的空田。老农庄保留原布局。
+
+点下三株麦子，[第一站](docs/valley/unlocked.png)就到了。按左侧的[田园旅程](docs/valley/journey.png)查看八个站点，领一袋胡萝卜种子。每站都有农事目标，也可以随游戏日自然开放。第六天能看到[全部入口](docs/valley/overview.png)。
 
 手指轻轻一推，隔着河也能照料另一块田。新农庄默认采用正交镜头，开垦、种植、采集、建造和钓鱼都可以直接点地图。松手后镜头留在原地。想亲自下地走走，点「总览 → 切换模式」即可。
 
 ![触屏操作](docs/valley/mobile.png)
 
-[看 15 秒操作](docs/valley/orthographic.mp4) · [安卓续玩](docs/valley/android-resume-32.png) · [拖图实测](docs/valley/android-pan-32.png) · [新建农庄](docs/valley/new.png) · [夜景](docs/valley/eve.png) · [上版角色漫游](docs/valley/mobile-3.1.png)
+[3.2 正交手势示范](docs/valley/orthographic.mp4) · [新建农庄](docs/valley/new.png) · [角色漫游](docs/valley/mobile-3.1.png)
 
 在手机上拖动地图，双指缩放。按住第一株约 0.3 秒再划过一行，也可以按右下角「框选」，拖出最多 8 × 8 格。确认前可看到符合条件的地块数、体力与种子需求。误框时点「取消」就好。
 
+- [花房与蜂场](docs/valley/apiary.png)里有 24 个花种。从两盆花起步，观察花色和性状，培育新品种，安置蜂箱，收集四季花蜜。
+- [山谷剧场](docs/valley/theatre.png)有四出戏、16 幕分支故事。白天和邻居排练，周末定票价、选餐食、布置舞台。剧团会留下 32 封信和 12 种结局海报。
+- [星海航运](docs/valley/voyage.png)连接四片海域的 24 座岛。决定每段航程的去向，整修船只，收集 16 件四季遗迹。
 - [星穗商会](docs/valley/guild.png)有 41 种委托。运来木料，修好码头，再把作物交给渡船。四个地标各有三期修缮和两条发展路线。
 - [风车餐厅](docs/valley/kitchen.png)收录 30 道菜。跟着四位熟客的口味安排食材，做好工作餐，逐步扩建餐厅。
 - [野外考察](docs/valley/expedition.png)从桥头的罗盘出发。在三颗星球的 21 个地点选择调查路线，找出补给箱，集齐 12 枚季节印章。
@@ -28,7 +37,7 @@
 
 [安装、操作与构建说明](godot/README.md) · [开服指南](valley-server/README.zh.md) · [模组示例](docs/valley/mods/) · [文件校验值](releases/SHA256SUMS) · [验证记录](docs/valley/verification.md)
 
-单人离线即可游玩。联机请使用自己或朋友搭建的服务器。Windows 未签名，macOS 使用未公证的临时签名，Android 可侧载调试包。安卓用户可直接覆盖安装仓库内的 3.0 或 3.1 版，请勿先卸载。联机时请使用 3.2 客户端与同版服务端。原生版使用独立于 v2 的存档和服务。
+单人离线即可游玩。联机请使用自己或朋友搭建的服务器。Windows 未签名，macOS 使用未公证的临时签名，Android 可侧载调试包。安卓用户可直接覆盖安装仓库内的 3.0、3.1 或 3.2 版，请勿先卸载。联机时请使用 3.3 客户端与同版服务端。原生版使用独立于 v2 的存档和服务。
 
 - **谷中生活**。四季轮转、热卖行情和节庆使每一季都有不同的打算。种下 12 种作物，选育亲本，照顾五只动物，在河湾钓鱼。
 - **伙伴与手记**。沿八章钟楼主线找回谷里的钟声。四位居民有十二段个人故事，还有支线、节庆印章、成就、日单与远航订单。

@@ -6,6 +6,7 @@ func go():
  app=preload("res://main.tscn").instantiate()
  DirAccess.make_dir_recursive_absolute(temp)
  app.storage._root=temp
+ app.audio.render_without_device=true
  root.add_child(app)
  app.settings.touch=true
  app.settings.detail=0
@@ -41,6 +42,8 @@ func go():
   if frame>=250:
    app.farm.s.hour=lerpf(8.18,17.28,smoothstep(250.,310.,frame))+3.47*smoothstep(320.,378.,frame)
    app.hud_update()
+  if frame>=365 and frame<=386:
+   app.audio.configure(app.settings.volume*(1.-smoothstep(365.,386.,frame)),true)
   await process_frame
  var good=app.farm.s.stats.get("harvest",0)==4 and app.journey.stage(app.farm.s)==1
  print("New farm film: ",app.farm.s.stats," ",good)
