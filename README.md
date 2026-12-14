@@ -10,7 +10,7 @@
 
 ![触屏操作](docs/valley/mobile.png)
 
-[看 15 秒操作](docs/valley/orthographic.mp4) · [新建农庄](docs/valley/new.png) · [夜景](docs/valley/eve.png) · [上版角色漫游](docs/valley/mobile-3.1.png)
+[看 15 秒操作](docs/valley/orthographic.mp4) · [安卓续玩](docs/valley/android-resume-32.png) · [拖图实测](docs/valley/android-pan-32.png) · [新建农庄](docs/valley/new.png) · [夜景](docs/valley/eve.png) · [上版角色漫游](docs/valley/mobile-3.1.png)
 
 在手机上拖动地图，双指缩放。按住第一株约 0.3 秒再划过一行，也可以按右下角「框选」，拖出最多 8 × 8 格。确认前可看到符合条件的地块数、体力与种子需求。误框时点「取消」就好。
 
