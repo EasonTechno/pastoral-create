@@ -59,7 +59,7 @@ void fragment() {
  }
  float paper=smoothstep(.61,.98,rim);
  float spec=paper*(.18+.82*sky);
- vec3 fill=mix(vec3(.32,.38,.61),vec3(.65,.688,.786),day);
+ vec3 fill=mix(vec3(.32,.38,.61),vec3(.648,.696,.805),day);
  fill+=vec3(.057,.042,.063)*sky;
  fill+=vec3(.062,-.021,.016)*dusk;
  if (porcelain) { fill+=vec3(.078,.055,.036); }
@@ -70,12 +70,12 @@ void fragment() {
 }
 void light() {
  float nl=dot(NORMAL,LIGHT);
- float cut=smoothstep(.12,.18,nl);
+ float cut=step(.21,nl);
  if(LIGHT_IS_DIRECTIONAL) {
-  float lit=.035+.68*cut+.285*smoothstep(.56,.61,nl);
+  float lit=.02+.75*cut+.23*step(.67,nl);
   float mask=smoothstep(.24,.58,ATTENUATION);
   if(porcelain) { mask=mix(.74,1.,mask); lit=.55*smoothstep(-.26,-.18,nl)+.22*smoothstep(.66,.72,nl); }
-  vec3 warm=vec3(.362,.319,.24)+dusk*vec3(.19,.032,-.087);
+  vec3 warm=vec3(.41,.32,.22)+dusk*vec3(.19,.032,-.087);
   DIFFUSE_LIGHT+=((ALBEDO*warm+.017)*lit*mask*LIGHT_COLOR)
        *(.68+.32*daylight);
  } else {

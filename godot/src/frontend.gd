@@ -1,6 +1,7 @@
 extends "res://src/session.gd"
 ## Screen stack. Main menus never own simulation state.
 const PAGES={
+ "guild":["coin","星穗商会"],"kitchen":["stew","风车餐厅"],"expedition":["map","野外考察"],"more":["home","农庄总览"],
  "renovate":["hammer","农庄升级"],"almanac":["leaf","农事年鉴"],
  "new":["home","新的农庄"],"saves":["chest","存档管理"],"online":["map","联机大厅"],
  "cloud":["cloud","云存档"],"room":["leaf","共建房间"],"mods":["flask","模组工坊"],
@@ -53,6 +54,9 @@ func interface():
   var module=names[0]
   for id in names.slice(1):panels[id]=module
  panels.renovate=renovate
+ panels.guild=guild
+ panels.kitchen=kitchen
+ panels.expedition=expedition
  hint_box=ui.panel(notices,ui.frame("162f37f2","ffde97",9,2,2,12))
  hint_box.mouse_filter=Control.MOUSE_FILTER_IGNORE
  hint_label=ui.label(hint_box,"",17,"fff0ca")
@@ -145,6 +149,7 @@ func open(id):
  feedback=""
  if id=="new":
   new_look=look
+  new_survey=settings.survey
   draft=""
  if panels.has(id):
   if panels[id] is String:
@@ -188,6 +193,7 @@ func refresh(keep=true):
   wallet.text=str(int(farm.s.money))
  match page:
   "new":creation()
+  "more":manage()
   "settings":options()
   _:panels[page].render(self,page,body)
  scroll.set_deferred("scroll_vertical",at)
@@ -282,8 +288,8 @@ func welcome():
    var hover=front.duplicate()
    hover.bg_color=front.bg_color.lightened(.09) if state=="hover" else front.bg_color.darkened(.09)
    button.add_theme_stylebox_override(state,hover)
- var ver=outline(ui.label(base,"星穗谷   ·   v3.1.0",16,"fff1ca"),5,"293637")
- ui.anchor(ver,1,1,1,1,-165,-44,-20,-14)
+ var ver=outline(ui.label(base,"星穗谷   ·   v3.2.0",16,"fff1ca"),5,"293637")
+ ui.anchor(ver,1,1,1,1,-175,-44,-20,-14)
  ver.horizontal_alignment=HORIZONTAL_ALIGNMENT_RIGHT
 
 func quick_start():
@@ -305,32 +311,50 @@ func creation():
  field.max_length=16
  field.text_changed.connect(func(value):draft=value)
  var styles=ui.card(body)
- ui.label(styles,"选择农夫装束",21)
- var row=ui.h(styles)
- for i in 5:
-  var option=ui.fill(ui.btn(row,"",change_look.bind(i),"","green" if i==new_look else "cream",0,106))
-  var atlas=AtlasTexture.new()
-  atlas.atlas=preload("res://assets/portraits.png")
-  atlas.region=Rect2(256*i,0,256,256)
-  var portrait=TextureRect.new()
-  portrait.texture=atlas
-  portrait.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
-  portrait.texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
-  option.add_child(portrait)
-  portrait.mouse_filter=Control.MOUSE_FILTER_IGNORE
-  ui.anchor(portrait,.5,0,.5,0,-29,1,29,59)
-  if i==new_look:ui.anchor(ui.sprite(option,"check",29),1,0,1,0,-39,9,-10,38)
-  var label=ui.center(ui.label(option,LOOK_NAMES[i],18,"fff5c9" if i==new_look else "5a3522"))
-  ui.anchor(label,0,0,1,0,0,57,0,85)
-  var band=ui.h(option,0)
-  band.mouse_filter=Control.MOUSE_FILTER_IGNORE
-  ui.anchor(band,0,1,1,1,12,-17,-12,-9)
-  for color in Valley.STYLES[i]:
-   var swatch=ColorRect.new()
-   swatch.color=Color(color)
-   swatch.mouse_filter=Control.MOUSE_FILTER_IGNORE
-   band.add_child(swatch)
-   ui.fill(swatch)
+ var bar=ui.h(styles)
+ ui.sprite(bar,"map" if new_survey else "leaf",35)
+ ui.label(bar,"正交经营" if new_survey else "角色漫游 · 选择装束",22,"225948")
+ ui.space(bar)
+ ui.btn(bar,"切换为角色漫游" if new_survey else "切换为正交经营",choose_start_mode,"","plain",206,46)
+ if new_survey:
+  var guide=ui.h(styles,12)
+  var captions=["单指拖动地图","双指缩放","按住划过一垄"] if touch else ["拖动地图","滚轮缩放","按住划过一垄"]
+  for i in 3:
+   var card=ui.fill(ui.h(guide,10))
+   ui.space(card)
+   var icon=ui.sprite(card,"wheat",40)
+   if i<2:
+    icon.texture=_badges.get_badge(["pan","zoom"][i],ui)
+    icon.texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+   ui.label(card,captions[i],21,"614326")
+   ui.space(card)
+  ui.center(ui.label(styles,"轻点目标直接操作，点右下角「框选」可一次处理整片农田。",19,"805434",true))
+ else:
+  var row=ui.h(styles)
+  for i in 5:
+   var option=ui.fill(ui.btn(row,"",change_look.bind(i),"","green" if i==new_look else "cream",0,106))
+   var atlas=AtlasTexture.new()
+   atlas.atlas=preload("res://assets/portraits.png")
+   atlas.region=Rect2(256*i,0,256,256)
+   var portrait=TextureRect.new()
+   portrait.texture=atlas
+   portrait.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
+   portrait.texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+   option.add_child(portrait)
+   portrait.mouse_filter=Control.MOUSE_FILTER_IGNORE
+   ui.anchor(portrait,.5,0,.5,0,-29,1,29,59)
+   if i==new_look:ui.anchor(ui.sprite(option,"check",29),1,0,1,0,-39,9,-10,38)
+   var label=ui.center(ui.label(option,LOOK_NAMES[i],18,"fff5c9" if i==new_look else "5a3522"))
+   ui.anchor(label,0,0,1,0,0,57,0,85)
+   var band=ui.h(option,0)
+   band.mouse_filter=Control.MOUSE_FILTER_IGNORE
+   ui.anchor(band,0,1,1,1,12,-17,-12,-9)
+   for color in Valley.STYLES[i]:
+    var swatch=ColorRect.new()
+    swatch.color=Color(color)
+    swatch.mouse_filter=Control.MOUSE_FILTER_IGNORE
+    band.add_child(swatch)
+    ui.fill(swatch)
  var info=ui.card(body)
  var mods=[]
  for item in packs.active():mods.append(item.name)
@@ -342,6 +366,10 @@ func confirm_start(field):
  if storage.modified(new_slot)>0:
   ask("要在 %d 号档创建新农庄吗？现有进度会转入备份。"%new_slot,new_farm.bind(field))
  else:new_farm(field)
+
+func choose_start_mode():
+ new_survey=not new_survey
+ refresh()
 
 func change_look(i):
  new_look=i
@@ -363,12 +391,18 @@ func options():
  ui.fill(ui.btn(row,"音乐  "+("开" if settings.music else "关"),setting.bind("music",not settings.music),"leaf","green" if settings.music else "plain"))
  ui.fill(ui.btn(row,"触控布局  "+("开" if touch else "关"),setting.bind("touch",not settings.touch),"hand","green" if touch else "plain")).disabled=OS.has_feature("mobile") or DisplayServer.is_touchscreen_available()
  row=ui.h(group)
+ ui.btn(row,"正交经营" if settings.survey else "角色漫游",setting.bind("survey",not settings.survey),"map","green" if settings.survey else "plain",176,52)
+ ui.label(row,"点击切换视角模式",18)
+ ui.space(row)
+ ui.btn(row,"操作指南",open.bind("help"),"book","cream",164,52)
+ row=ui.h(group)
  ui.label(row,"镜头灵敏度",21)
  for value in [.6,1.,1.5,2.]:
   ui.fill(ui.btn(row,"%d%%"%int(value*100),setting.bind("sensitivity",value),"","green" if is_equal_approx(value,settings.sensitivity) else "cream",0,50))
  if touch:
   row=ui.h(group)
   for pair in [["floating","浮动摇杆"],["brush","连续农活"],["haptic","触感反馈"]]:
+   if pair[0]=="floating" and settings.survey:continue
    if pair[0]=="haptic" and not OS.has_feature("android"):continue
    var ok=settings[pair[0]]
    ui.fill(ui.btn(row,pair[1]+("   开" if ok else "   关"),setting.bind(pair[0],not ok),"","green" if ok else "plain",0,54))
@@ -386,10 +420,16 @@ func options():
 
 func setting(id,value):
  settings[id]=value
+ if id=="survey" and playing:
+  remember_view()
+  reset_camera()
+  if not world.survey and W.solid(farm.s,roundi(farm.s.player.x),roundi(farm.s.player.z)):
+   farm.s.player=farm._spawn()
+  world.reset()
+  build_screen()
  if id=="detail":
   world.detail=int(value)
-  world.apply_detail()
-  world.center=Vector2i(9000000,9000000)
+  world.reset()
  touch=OS.has_feature("mobile") or DisplayServer.is_touchscreen_available() or settings.touch
  audio.configure(settings.volume,settings.music)
  audio.sound("click")
@@ -421,3 +461,26 @@ func hover_hint(dt):
  var y=bounds.end.y+7
  if y+size.y>base.size.y-8:y=bounds.position.y-size.y-7
  hint_box.position=Vector2(clampf(bounds.get_center().x-size.x/2.,8.,base.size.x-size.x-8.),y)
+
+func manage():
+ var info=ui.h(ui.card(body))
+ ui.sprite(info,"leaf",36)
+ ui.label(info,farm.s.farm_name+"  ·  "+farm.regions[int(farm.s.planet)],23,"214f47")
+ ui.space(info)
+ ui.label(info,"正交经营" if world.survey else "角色漫游",18,"895f38")
+ ui.btn(info,"切换模式",change_mode,"map","green",146,48)
+ for group in [["guild","kitchen","expedition","renovate"],["market","tech","breed","almanac"],["home","friends","map","book"],["room" if net.room else "online","saves","help","settings"]]:
+  var line=ui.h(body,12)
+  for id in group:
+   var accent="gold" if id in ["guild","expedition","kitchen","renovate"] else "cream"
+   var b=ui.fill(ui.btn(line,PAGES[id][1],open.bind(id),PAGES[id][0],accent,0,71))
+   b.add_theme_font_size_override("font_size",21)
+ var bar=ui.h(body,12)
+ ui.fill(ui.btn(bar,"返回农庄",close,"leaf","green",0,59))
+ ui.fill(ui.btn(bar,"离开房间" if guest else "保存并回主页",title_screen,"home","plain",0,59))
+
+func change_mode():
+ setting("survey",not settings.survey)
+ close()
+ toast("正交经营  ·  拖动地图，轻点作业" if world.survey else "角色漫游  ·  在设置中切回正交经营")
+func has_prompt():return confirm.get_child_count()>0

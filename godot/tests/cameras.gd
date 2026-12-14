@@ -14,6 +14,7 @@ func go():
  app.storage._root="user://preview/"
  DirAccess.make_dir_recursive_absolute("user://preview/")
  root.add_child(app)
+ app.settings.survey=false
  await shot("home")
  app.start_play()
  app.timer=-9999.

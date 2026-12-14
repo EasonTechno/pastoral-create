@@ -14,11 +14,12 @@ run() {
 }
 run --import
 export PACKS_UI=1
-for suite in farm story packs storage industry streaming touch network_lobby controls preview; do
+for suite in farm story packs storage industry guild kitchen expedition streaming touch survey network_lobby controls preview; do
     run --script "res://tests/$suite.gd"
 done
 TEST_TOUCH=1 run --script res://tests/controls.gd
 run --fixed-fps 30 --script res://tests/gestures.gd
+run --fixed-fps 30 --script res://tests/orthographic.gd
 node --test valley-server/server.test.mjs
 node valley-server/test-godot.mjs "$GODOT_BIN"
 node valley-server/test-godot.mjs "$GODOT_BIN" --session

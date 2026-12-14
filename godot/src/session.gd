@@ -9,6 +9,9 @@ const ITEM_COST={"chick":"wheat","chick2":"wheat","cow":"corn","sheep":"wheat","
 const PRODUCT={"chick":"egg","chick2":"egg","cow":"milk","sheep":"wool","cat":"berry"}
 var farm=Farm.new()
 var renovate=preload("res://src/renovate.gd").new()
+var guild=preload("res://src/guild.gd").new()
+var kitchen=preload("res://src/kitchen.gd").new()
+var expedition=preload("res://src/expedition.gd").new()
 var story=Story.new()
 var packs=preload("res://src/packs.gd").new()
 var storage=preload("res://src/storage.gd").new()
@@ -21,7 +24,7 @@ var guest=false
 var slot=1
 var new_slot=1
 var look=0
-var settings={"volume":.54,"music":true,"detail":1,"look":0,"touch":false,"floating":true,"brush":true,"haptic":false,"sensitivity":1.,"last":1}
+var settings={"survey":true,"volume":.54,"music":true,"detail":1,"look":0,"touch":false,"floating":true,"brush":true,"haptic":false,"sensitivity":1.,"last":1}
 var messages=[]
 var feedback=""
 var npc=""
@@ -43,6 +46,7 @@ var guest_nonce=0
 var last_replica={}
 var initialized=false
 var new_look=0
+var new_survey=true
 
 func begin():
  var preferences=storage.settings()
@@ -67,6 +71,7 @@ func begin():
  farm.notice.connect(toast)
  seed_farm("星穗谷")
  add_child(world)
+ title_lens()
  world.setup(self)
  initialized=true
  get_tree().auto_accept_quit=false
@@ -86,6 +91,7 @@ func valid(data):
  if not farm.validate(data) or not story.valid(data):return false
  if not data.get("farm_name") is String or data.farm_name.length()>24:return false
  if not data.get("mods") is Array or not data.get("animals") is Dictionary or not data.get("catches") is Dictionary:return false
+ if not guild.validate(data) or not kitchen.validate(data) or not expedition.validate(data):return false
  if not renovate.valid(data) or not packs.valid(data.mods):return false
  for k in data.animals:
   if not ANIMAL_NAMES.has(k) or not farm._integer(data.animals[k],0,int(data.day)):return false
@@ -118,6 +124,22 @@ func start_play():
 
 func reset_camera():
  world.view_fov=72.
+ world.survey=bool(settings.survey)
+ world.survey_planet=int(farm.s.planet)
+ world.survey_yaw=.64
+ world.survey_pitch=.77
+ world.survey_size=20.
+ world.survey_center=Vector2(0,-1) if farm.s.planet==0 else Vector2.ZERO
+ var lens=farm.s.get("view",[])
+ if not guest and lens is Array and lens.size()==6:
+  var good=true
+  for value in lens:
+   if not (value is int or value is float) or not is_finite(value):good=false
+  if good and lens[0]==farm.s.planet:
+   world.survey_center=Vector2(lens[1],lens[2]).clamp(Vector2.ONE*-999940.,Vector2.ONE*999940.)
+   world.survey_size=clampf(lens[3],5.5,23.)
+   world.survey_yaw=wrapf(lens[4],-PI,PI)
+   world.survey_pitch=clampf(lens[5],.67,1.5)
  world.bird_pitch=1.04
  world.yaw=.215
  world.pitch=.166
@@ -131,6 +153,7 @@ func new_farm(name_field):
  if playing and not save_now():return
  slot=new_slot
  look=new_look
+ settings.survey=new_survey
  seed_farm(farm_name)
  start_play()
  if save_now():toast("欢迎来到 "+farm_name+"。点成熟的作物，开始第一次收获。")
@@ -147,12 +170,43 @@ func title_screen():
  world.title=true
  reset_camera()
  seed_farm("星穗谷")
+ title_lens()
  world.reset()
  close()
  build_screen()
 
+func title_lens():
+ world.survey=true
+ world.survey_planet=0
+ world.survey_yaw=.59
+ world.survey_pitch=.73
+ world.survey_center=Vector2(-6.2,-1.7)
+ world.survey_size=21.8
+
+func remember_view():
+ if world.survey and not guest:
+  farm.s["view"]=[int(farm.s.planet),world.survey_center.x,world.survey_center.y,world.survey_size,world.survey_yaw,world.survey_pitch]
+
+func survey_to(x,z):
+ if not playing:return
+ var from_walk=not world.survey
+ if from_walk:
+  settings.survey=true
+  world.survey=true
+  world.mode=0
+  world.apply_detail()
+  world.survey_planet=int(farm.s.planet)
+  save_preferences()
+ close()
+ clear_pointers()
+ world.pan_to(Vector2(x,z))
+ if from_walk:world.reset()
+ else:world.stream(false,true)
+ build_screen()
+
 func save_now()->bool:
  if not playing or guest:return false
+ remember_view()
  if not storage.write(slot,farm.s):
   toast(storage.last_error)
   return false
@@ -160,6 +214,7 @@ func save_now()->bool:
 
 func save_local(index):
  if not playing or guest or (net.room and index!=slot):return
+ remember_view()
  if not storage.write(index,farm.s):
   toast(storage.last_error)
   return
@@ -273,6 +328,7 @@ func replica(data):
  farm.s=data
  world.s=data
  if planet_changed:
+  reset_camera()
   close()
   world.reset()
  else:
@@ -281,6 +337,8 @@ func replica(data):
     if not data[collection].has(k):world.dirty(k)
    for k in data[collection]:
     if not old[collection].has(k) or visual_key(collection,old[collection][k])!=visual_key(collection,data[collection][k]):world.dirty(k)
+ if page in ["guild","expedition","kitchen"] and not has_prompt() and (old.get(page,{})!=data.get(page,{}) or old.day!=data.day):
+  refresh()
  var removed=page=="machine" and not data.machines.has(machine_key)
  if removed:close()
  if replies is Dictionary:
@@ -290,7 +348,7 @@ func replica(data):
    guest_nonce=int(serial)
    feedback=str(reply.get("text","")).left(180)
    toast(feedback)
-   if not removed and page in ["friends","book","craft","bag","market","tech","machine","breed","seeds","animal","renovate","almanac"]:refresh()
+   if not removed and page in ["guild","kitchen","expedition","friends","book","craft","bag","market","tech","machine","breed","seeds","animal","renovate","almanac"]:refresh()
 
 func visual_key(kind,obj):
  if kind=="plots":return [obj.id,int(obj.growth*3),obj.wet>0]
@@ -306,11 +364,13 @@ func from_peer(who,command):
  var host_seed=farm.s.seed
  var answer=execute(op,args,who)
  farm.s.seed=host_seed
+ if page in ["guild","kitchen","expedition"] and not has_prompt():refresh()
  if page=="machine" and not farm.s.machines.has(machine_key):close()
  guest_nonce+=1
  net.publish(farm.s,{who:{"text":answer,"n":guest_nonce}})
 
 func do(op,args=[]):
+ if world.survey and op=="fish":op="cast"
  if guest:
   net.send_action({"op":op,"args":args})
   return
@@ -341,19 +401,21 @@ func tile_signature(k):
 
 func execute(op,args,who):
  var s=farm.s
- var pattern={"act":"iissis","trade":"sii","craft":"s","eat":"s","research":"","breed":"sii","claim":"s","track":"s","talk":"s","gift":"ss","feed":"ssi","take":"si","recipe":"ss","turn":"s","dismantle":"s","sleep":"","travel":"i","pet":"s","fish":"iii","upgrade":"s"}
+ var pattern={"kitchen":"ssii","guild":"ssii","expedition":"siii","field":"iiiisssi","place":"iissis","cast":"iii","act":"iissis","trade":"sii","craft":"s","eat":"s","research":"","breed":"sii","claim":"s","track":"s","talk":"s","gift":"ss","feed":"ssi","take":"si","recipe":"ss","turn":"s","dismantle":"s","sleep":"","travel":"i","pet":"s","fish":"iii","upgrade":"s"}
  if not pattern.has(op) or not command_ok(args,pattern[op]):return "操作无效"
  var source=net.peers.get(who,{}) if who else s.player
  if who and (source.is_empty() or int(source.get("planet",0))!=s.planet):return "请等队伍到达"
  var a=args[0] if args else ""
  var b=args[1] if args.size()>1 else ""
  var c=args[2] if args.size()>2 else ""
- if op in ["act","fish"]:
+ var remote=op in ["place","cast"]
+ if op in ["act","fish","place","cast"]:
   var x=int(a)
   var z=int(b)
-  if Vector2(source.x-x,source.z-z).length()>16.2:return "请走近一些"
+  if absi(x)>Farm.LIMIT or absi(z)>Farm.LIMIT:return "超出地图范围"
+  if not remote and Vector2(source.x-x,source.z-z).length()>16.2:return "请走近一些"
   var k=W.key(x,z)
-  if op=="fish":
+  if op in ["fish","cast"]:
    if not W.water(s,x,z) or c<0 or c>2:return "请在水面垂钓"
    var now=Time.get_ticks_msec()
    if now-fish_time.get(who,-4500)<1350:return "鱼群还没游回来"
@@ -369,11 +431,11 @@ func execute(op,args,who):
    return "钓到"+farm.items[id].name+" ×%d！已收入背包"%qty
   if args[5]!=tile_signature(k):return "地块已变化，已同步最新状态"
   if not farm.crops.has(args[3]) or (not farm.items.has(c) and c!="seed") or args[4]<0 or args[4]>3:return "工具无效"
-  if c in farm.factory.machines or c=="fence":
+  if not remote and (c in farm.factory.machines or c=="fence"):
    for peer in net.peers.values()+[s.player]:
     if roundi(peer.x)==x and roundi(peer.z)==z:return "这里有人，请换一块地"
   var effect="harvest" if s.plots.get(k,{}).get("growth",0)>=1 else "plant" if s.plots.has(k) and not s.plots[k].id else "water" if s.plots.has(k) else "build" if c in farm.factory.machines else "mine" if c=="pick" else "chop" if W.feature(s,x,z) in W.TREES else "hoe"
-  var answer=farm.act(x,z,c,args[3],int(args[4]))
+  var answer=farm.act(x,z,c,args[3],int(args[4]),remote)
   world.burst(x,z)
   audio.sound(effect)
   return answer
@@ -397,6 +459,10 @@ func execute(op,args,who):
   return "没有该配方"
  if op in ["sleep","travel"] and who:return "请让房主安排全队的行程"
  match op:
+  "guild":return guild.perform(self,args)
+  "kitchen":return kitchen.perform(self,args)
+  "expedition":return expedition.perform(self,args)
+  "field":return work_zone(args)
   "upgrade":return renovate.upgrade(farm,a)
   "pet":
    if not ITEM_COST.has(a) or s.planet!=0:return "动物不在这里"
@@ -429,7 +495,9 @@ func execute(op,args,who):
    return farm.sleep()
   "travel":
    var answer=farm.travel(int(a))
-   reset_camera()
+   if int(a)==int(s.planet):
+    s.erase("view")
+    reset_camera()
    return answer
  return ""
 
@@ -454,3 +522,46 @@ func refresh(_keep=true):pass
 func close():pass
 func build_screen():pass
 func hud_update():pass
+
+# Re-evaluate each bed at commit time. A missed harvest cannot turn into
+# sowing on a shared field when a second farmer confirms the same area.
+func zone_tiles(start:Vector2i,end:Vector2i,job,held):
+ var list=[]
+ var s=farm.s
+ if job not in ["开垦","播种","浇水","收获"] or held not in ["hoe","seed","can","pick","axe"] and job!="收获":return list
+ if (absi(end.x-start.x)>7 or absi(end.y-start.y)>7):return list
+ for z in range(mini(start.y,end.y),maxi(start.y,end.y)+1):
+  for x in range(mini(start.x,end.x),maxi(start.x,end.x)+1):
+   if absi(x)>Farm.LIMIT or absi(z)>Farm.LIMIT:continue
+   var k=W.key(x,z)
+   if s.props.has(k) or s.machines.has(k) or W.protected_tile(s,x,z):continue
+   var p=s.plots.get(k,{})
+   if not p and job!="开垦":continue
+   if job=="开垦" and (p or held!="hoe" or W.feature(s,x,z) or W.water(s,x,z) or W.terrain(s,x,z) not in ["grass","sand","path"]):continue
+   if job=="收获" and (p.growth<1. or not p.id):continue
+   if job=="播种" and (p.id or held in ["pick","can"]):continue
+   if job=="浇水" and (not farm._needs_water(p) or p.growth>=1. or held=="pick" or (not p.id and held!="can")):continue
+   list.append(Vector2i(x,z))
+ return list
+
+func work_zone(args):
+ var s=farm.s
+ var job=args[4]
+ var held=args[5]
+ var seed=args[6]
+ if int(args[7])!=s.planet or not farm.crops.has(seed) or not (farm.items.has(held) or held=="seed"):return "工具或地图已变化"
+ var work=zone_tiles(Vector2i(args[0],args[1]),Vector2i(args[2],args[3]),job,held)
+ if not work:return "没有符合条件的地块"
+ var count=0
+ for cell in work:
+  if s.energy<1:break
+  if job=="播种" and s.inv.get("seed_"+seed,0)<1 and s.strains[seed].is_empty():break
+  var before=s.energy
+  farm.act(cell.x,cell.y,held,seed)
+  if before>s.energy:
+   count+=1
+   if count<=12:world.burst(cell.x,cell.y)
+ if count==0:return "体力不足，请先休息" if s.energy<1 else "请先补充种子"
+ audio.sound({"开垦":"hoe","收获":"harvest","播种":"plant","浇水":"water"}[job])
+ return "%s完成  ·  %d 格"%[job,count]+("  ·  余下 %d 格"%(work.size()-count) if work.size()>count else "")
+func has_prompt():return false

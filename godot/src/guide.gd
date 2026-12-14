@@ -119,6 +119,13 @@ func _controls(a, body) -> void:
 	for i in 2:
 		var label = ["键盘与鼠标", "触屏操作"][i]
 		ui.fill(ui.btn(bar, label, _platform.bind(a, i), "", "dark" if touch_mode == i else "cream", 0, 44))
+	if a.settings.survey:
+		var guide = ui.grid(body, 2)
+		_note(ui, _tile(ui,guide), "map", "自由看地图", "一指拖动，双指拉近或拉远。点归位回到农田，星图上选中任意地点即可前往。" if touch_mode==1 else "鼠标拖动或 WASD 平移，滚轮缩放，Q / E 转动。空格回到农田，V 切换俯视。")
+		_note(ui, _tile(ui,guide), "hoe", "点选、划过、框选", "直接点作物。长按约 0.3 秒后滑过一行，或点右下角框选，拖出最多 8 × 8 格的矩形。")
+		_note(ui, _tile(ui,guide), "seed", "换种与自动化", "再点种子格换种。背包装备机器后，点转向调整出口，再点空地放置。总览里可切换角色漫游。")
+		_note(ui, _tile(ui,guide), "stew", "小镇新生活", "商会交货修缮地标，餐厅给客人上菜。点击桥头的罗盘开始考察，寻找季节印章。")
+		return
 	if touch_mode == 1:
 		_steps(ui, ui.card(body), [
 			["grass", "摇杆", "左下拖动，推远跑步"],

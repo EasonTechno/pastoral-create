@@ -14,7 +14,7 @@ func _init(owner_):
 
 func refresh():
  sight=app.world.mode==1
- visible=app.playing and (app.touch or sight) and app.base.visible and not app.page and not app.confirm.get_child_count()
+ visible=not app.world.survey and app.playing and (app.touch or sight) and app.base.visible and not app.page and not app.confirm.get_child_count()
  if not visible:return
  var world=app.world
  var t=world.focus

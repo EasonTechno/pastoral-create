@@ -30,6 +30,15 @@ var water_mesh=BoxMesh.new()
 var old_season=-1
 var chunks={}
 var changed={}
+var fields=preload("res://src/ground_art.gd").new()
+var fair=preload("res://src/fair.gd").new()
+const Guild=preload("res://src/guild.gd")
+var survey=false
+var survey_center=Vector2(0,-2)
+var survey_size=16.
+var survey_pitch=.78
+var survey_yaw=-.52
+var survey_planet=-1
 var center=Vector2i(10000000,10000000)
 var build_queue=[]
 var yaw=.215
@@ -145,7 +154,7 @@ func setup(app):
  rays.multimesh.instance_count=360
  rays.multimesh.visible_instance_count=0
  rays.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
- rays.extra_cull_margin=90
+ rays.extra_cull_margin=9000000
  reset()
 
 func put(arr,x,y,z,w,h,d,col):
@@ -220,6 +229,9 @@ func lantern(p,lit):
 
 func reset():
  s=game.farm.s
+ if survey and survey_planet!=int(s.planet):
+  survey_planet=int(s.planet)
+  survey_center=Vector2(0,-2) if s.planet==0 else Vector2.ZERO
  for node in chunks.values():node.queue_free()
  for node in peers.values():node.queue_free()
  peers.clear()
@@ -252,6 +264,7 @@ func reset():
 
 func apply_detail():
  sun.shadow_enabled=detail>0
+ env.fog_enabled=not survey
  env.fog_density=1.0
  env.fog_depth_end=[46.,52.,57.][detail]
  get_viewport().msaa_3d=Viewport.MSAA_2X if detail>=1 else Viewport.MSAA_DISABLED
@@ -307,35 +320,41 @@ func _stream_axis(position_:float,previous:int)->int:
  if offset>=-2. and offset<C+2.:return previous
  return floori((position_+.5)/C)
 
-func stream(initial=false):
+func stream(initial=false,arrival=false):
  if initial:
   _trees.clear()
   _tile_batches.clear()
- var c=Vector2i(_stream_axis(s.player.x,center.x),_stream_axis(s.player.z,center.y))
+ var origin=survey_center if survey else Vector2(s.player.x,s.player.z)
+ var c=Vector2i(_stream_axis(origin.x,center.x),_stream_axis(origin.y,center.y))
  if c!=center:
   center=c
   _camera_heights.clear()
   build_queue.clear()
-  var r=3+detail
+  var r=4+mini(detail,1) if survey else 3+detail
   var radius_sq=(r+.45)*(r+.45)
   for k in chunks.keys():
    if (k-c).length_squared()>radius_sq:_retire_chunk(k)
   # Keep the previous level of detail visible until the replacement is
   # ready. Promote nearby terrain before the horizon and downgrade last.
   var priority={}
-  var forward=Vector2(-sin(yaw),-cos(yaw))
+  var forward=Vector2.ZERO if survey else Vector2(-sin(yaw),-cos(yaw))
   for a in range(-r,r+1):
    for b in range(-r,r+1):
     var delta=Vector2i(a,b)
     var k=c+delta
     var d=delta.length_squared()
     if d>radius_sq:continue
-    var near=d<=5
+    var near=d<=(8 if survey else 5)
     if chunks.has(k) and chunks[k].get_meta("near")==near:continue
     priority[k]=d-.4*Vector2(delta).dot(forward)+(50 if chunks.has(k) and not near else 0)
+    if survey:
+     var offset=(Vector2(k*C)+Vector2(3.5,3.5)-survey_center).rotated(survey_yaw)
+     priority[k]=(offset*Vector2(.74,1.)).length_squared()+(2400 if chunks.has(k) and not near else 0)
     build_queue.append(k)
   build_queue.sort_custom(func(a,b):return priority[a]<priority[b])
  var amount=(21 if detail==0 else build_queue.size()) if initial else (1 if detail==0 else 2)
+ if survey:
+  amount=25 if initial or arrival or chunks.is_empty() else (2 if detail>0 else 1)
  for i in mini(amount,build_queue.size()):
   var k=build_queue.pop_front()
   chunk(k)
@@ -377,6 +396,9 @@ func _patch_tiles(k,indices):
  for part in cache.parts:arr.append_array(part)
  cache.terrain=batch(g,arr)
 
+var sheaves=preload("res://src/sheaves.gd").new()
+var minerals=preload("res://src/minerals.gd").new()
+var woodcut=preload("res://src/woodcut.gd").new()
 var grove=preload("res://src/grove.gd").new()
 
 func chunk(k):
@@ -384,8 +406,9 @@ func chunk(k):
  var g=Node3D.new()
  add_child(g)
  chunks[k]=g
- var near=(k-center).length_squared()<=5
+ var near=(k-center).length_squared()<=(8 if survey else 5)
  g.set_meta("near",near)
+ fields.prepare(g,C,near)
  if near:
   _tile_batches[k]=TileBatch.new()
   _patch_tiles(k,range(C*C))
@@ -398,8 +421,8 @@ func chunk(k):
 
 func tile(a,g,x,z,near):
  var k=W.key(x,z)
- var h=W.elev(s,x,z)
- var type=W.terrain(s,x,z)
+ var h=fields.elevation(s,x,z)
+ var type=W.terrain(s,x,z,h)
  var r=W.rand_at(x,z,18)
  var t=W.rand_at(x,z,38)
  var n=W.rand_at(x,z,58)
@@ -411,31 +434,19 @@ func tile(a,g,x,z,near):
   col=col.lightened(t*.055)
  else:col=Color({"path":"e3b971","sand":"edc783","glass":"72d4de","stone":"8a8592","brick":"b7573a","plank":"ae693d"}.get(type,"ad7547")).darkened(.12*r)
  if s.plots.has(k):col=Color("75432d" if s.plots[k].wet>0 else "a97247")
- if water:
-  put(a,x,-.72,z,1.002,.85,1.002,Color(pond.lerp(Color("188fa9"),r*.26),.47))
-  if near and n<.25:put(a,x,-.28,z,.39+r*.4,.02,.047,"bbf9d9")
-  if near and t<.098 and not W.bridge(s,x,z):
-   put(a,x,-.258,z,.59,.075,.44,"579359")
-   if n>.3:put(a,x,-.16,z,.19,.16,.19,"ff879c")
-  return
- var side=3.1
- if near:
-  side=maxf(.5,h-mini(mini(W.elev(s,x-1,z),W.elev(s,x+1,z)),mini(W.elev(s,x,z-1),W.elev(s,x,z+1))))
- if type=="grass" and side>.5:
-  put(a,x,h-side*.5-.18,z,1,side-.36,1,"a57045")
-  side=.36
- put(a,x,h-side*.5,z,1,side,1,Color(col,.74) if type=="grass" and not s.plots.has(k) else col)
- if W.building(s,x,z)!="" or W.bridge(s,x,z):return
  var f=W.feature(s,x,z)
+ fields.paint(self,g,x,z,h,type,col,water,near,f)
+ if water or W.building(s,x,z)!="" or W.bridge(s,x,z):return
  if f in W.TREES:
-  grove.plant(self,g,a,f,x,h,z,t,near)
+  if survey:woodcut.plant(self,g,f,x,h,z,t)
+  else:grove.plant(self,g,a,f,x,h,z,t,near)
   return
- if not near:return
+ if not near and (not survey or (not f and not s.plots.has(k) and not s.machines.has(k) and not s.props.has(k))):return
  var p=Vector3(x,h,z)
  if s.plots.has(k):
   var bed=s.plots[k]
-  for j in [-1,0,1]:put(a,x+j*.3,h+.033,z,.25,.07,.925,"653722" if bed.wet>0 else "8f5236")
   if not bed.get("id","").is_empty():
+   if survey and bed.growth>=1. and sheaves.plant(self,g,bed.id,p,t):return
    var obj=model(g,bed.id+str(clampi(floori(bed.growth*3.),0,3)),p)
    obj.rotation.y=round(t*4.)*PI*.5
    obj.scale=Vector3.ONE*(.91+n*.155)
@@ -446,17 +457,48 @@ func tile(a,g,x,z,near):
  elif f=="sign":model(g,"sign",p)
  elif f=="post":return
  elif f!="":
+  if survey:
+   minerals.plant(self,g,f,x,h,z,t)
+   return
   var mineral={"ore":"d78755","copper":"f9813a","coal":"34304a","crystal":"64fff3"}.get(f,"b0b7b1")
   put(a,x,h+.27,z,.86,.56,.71,"706f7c")
   put(a,x-.11,h+.49,z,.5,.41,.6,"8e909a")
   put(a,x+.24,h+.53,z+.2,.23,.29,.25,mineral)
   put(a,x-.17,h+.67,z+.07,.34,.27,.24,mineral)
   put(a,x-.05,h+.28,z+.35,.18,.19,.15,mineral)
- elif type=="path":put(a,x+.4-t*.65,h+.01,z+r*.6-.32,.18+r*.13,.025,.11,"f7d485" if t<.5 else "cc984e")
  elif type=="grass" and old_season!=3:
   grove.meadow(a,x,h,z,r,t,n,old_season==2,detail==0)
 
+func screen_delta(delta:Vector2)->Vector2:
+ var scale=survey_size/maxf(1.,get_viewport().get_visible_rect().size.y)
+ return (Vector2(delta.x,delta.y/sin(survey_pitch))*scale).rotated(-survey_yaw)
+
+func pan_to(destination:Vector2):
+ survey_center=destination.clamp(Vector2.ONE*-999940.,Vector2.ONE*999940.)
+ focus={}
+ camera_move()
+
+func survey_lens():
+ var heading=survey_yaw
+ var pitch_=survey_pitch
+ var target=Vector3(survey_center.x,0,survey_center.y)
+ if title:
+  heading+=sin(time*.11)*.041
+  target.x+=.48*sin(time*.21)
+ camera.projection=Camera3D.PROJECTION_ORTHOGONAL
+ camera.size=survey_size
+ camera.rotation=Vector3(-pitch_,heading,0.)
+ camera.position=target+camera.basis.z*34.
+ gate.visible=true
+ hero.visible=false
+ for house in houses.values():house.visible=true
+ rotor.visible=true
+
 func camera_move():
+ if survey:
+  survey_lens()
+  return
+ camera.projection=Camera3D.PROJECTION_PERSPECTIVE
  var p=s.player
  var angle=pitch if mode!=2 else bird_pitch
  var heading=yaw
@@ -513,7 +555,15 @@ func pick(point:Vector2)->Dictionary:
  var tz=(.5+(z-origin.z)*dz)*sz
  var travel=.0
  var near_edge={}
- while travel<45.:
+ if survey:
+  # Start just above the local roofline instead of scanning empty sky.
+  var start=maxf(0.,(origin.y-14.)/maxf(.01,-ray.y))
+  origin+=ray*start
+  x=roundi(origin.x)
+  z=roundi(origin.z)
+  tx=(.5+(x-origin.x)*dx)*sx
+  tz=(.5+(z-origin.z)*dz)*sz
+ while travel<65.:
   var end=minf(tx,tz)
   var k=W.key(x,z)
   var y=W.height(s,x,z)
@@ -542,7 +592,7 @@ func pick(point:Vector2)->Dictionary:
       who=id
   var bottom=origin.y+minf(ray.y*travel,ray.y*end)
   if bottom<=height+.32:
-   if Vector2(s.player.x-x,s.player.z-z).length()>16.:
+   if not survey and Vector2(s.player.x-x,s.player.z-z).length()>16.:
     if bottom<=height:return near_edge
    else:
     var target={"x":x,"z":z,"k":k,"y":y,"who":who,"building":building}
@@ -729,7 +779,8 @@ func players(dt):
    tag.text=id
    node.add_child(tag)
   var actor=peers[id]
-  actor.visible=int(p.get("planet",0))==s.planet
+  actor.visible=not survey and int(p.get("planet",0))==s.planet
+  if not actor.visible:continue
   var dest=Vector3(p.x,W.height(s,roundi(p.x),roundi(p.z)),p.z)
   var walk=actor.position.distance_to(dest)>.058
   var now=actor.position.lerp(dest,1.-exp(-dt*14.))
@@ -755,7 +806,11 @@ func environment(dt):
  var clouds={"rain":1.,"snow":.75,"cloud":.4}.get(weather,0.)
  var night=1.-light
  palette.light(light,clouds,time)
- var p=hero.position
+ fields.light(light,clouds,time)
+ if survey:minerals.light(self,light,clouds,time)
+ if survey:woodcut.light(self,light,clouds,time)
+ if survey:sheaves.light(self,light,clouds,time)
+ var p=Vector3(survey_center.x,0,survey_center.y) if survey else hero.position
  sun.light_energy=(.088+light*.434)*(1.-clouds*.59)
  sun.light_color=Color("ffae62").lerp(Color("fff2d6"),light)
  env.ambient_light_color=Color("869ff7").lerp(Color("fff4ed"),light)
@@ -770,10 +825,10 @@ func environment(dt):
   l.visible=night>.045 and l.position.distance_squared_to(p)<410.
   if l.visible:l.light_energy=2.8*night
  flash.position=p+Vector3(0,2.48,1.1)
- flash.light_energy=night*2.5
+ flash.light_energy=0. if survey else night*2.5
  var snow=weather=="snow"
  bit_count=0
- if title and home.visible:
+ if title and home.visible and not survey:
   for j in 24:
    var u=fposmod(time*.16+W.rand_at(j,17),1.)
    var x=-5.+W.rand_at(j,4)*10.+sin(time*.87+j)*.72
@@ -781,10 +836,6 @@ func environment(dt):
    var y=4.8-u*4.67
    var size=.052+.031*cos(time*1.1+j)
    bit(Vector3(x,y,z),Vector3(size,.029,size*.77),Color("fff6dc" if j%3==0 else "ff9baf"))
- if home.visible:
-  for j in 6:
-   var f=fposmod(time*.21+j/6.,1.)
-   bit(Vector3(-8.86+f*1.2,5.24+f*2.1,-6.7),Vector3.ONE*(.42-f*.31),Color("fff9e6"))
  for j in (202 if clouds>=.7 else 53):
   var x=roundi(p.x)+W.rand_at(j,2)*23-11
   var z=roundi(p.z)+W.rand_at(j,4)*21-10
@@ -816,15 +867,15 @@ func advance(dt):
  dress()
  camera_move()
  var p=s.player
- pose(hero,p,ground,p.face,sin(step)*.57 if moving else 0.,sin(swing*8.49)*1.2)
- if title:
+ if not survey:pose(hero,p,ground,p.face,sin(step)*.57 if moving else 0.,sin(swing*8.49)*1.2)
+ if title and not survey:
   hero.rotation.y=.09+sin(time*.73)*.12
   hero.get_child(0).rotation.z=.035*sin(time*1.73)
   hero.get_child(1).rotation.z=.15+.07*sin(time*2.1)
  swing=maxf(0.,swing-dt)
  rotor.rotation.z=-time*.265-.55
  for id in people:
-  people[id].visible=not title
+  people[id].visible=not title or survey
   people[id].rotation.y=sin(time*.44+LOC[id].x)*.49
   people[id].position.y=sin(time*1.9+LOC[id].z)*.025
  for id in animals:
@@ -832,7 +883,7 @@ func advance(dt):
   var f=time*.54+ANIMALS[id].x
   a.position=ANIMALS[id]+Vector3(sin(f)*.38,.034+abs(sin(f*4))*.041,cos(f)*.31)
   a.rotation.y=1.18+cos(f)*2.
-  if title and id in ["chick","cat"]:
+  if title and not survey and id in ["chick","cat"]:
    a.position=Vector3(.96,.02,1.43) if id=="chick" else Vector3(-1.21,.02,1.54)
    a.rotation.y=-.3 if id=="chick" else .63
    a.position.y+=maxf(0.,sin(time*3.8+f))*.09
@@ -843,6 +894,7 @@ func advance(dt):
   cursor.position=Vector3(focus.x,focus.y+(.063 if s.plots.has(focus.k) else .01),focus.z)
  players(dt)
  details()
+ if home.visible:fair.update(self,[Guild.rank(s,"cottage"),Guild.rank(s,"market"),Guild.rank(s,"mill"),Guild.rank(s,"tower")],dt)
  environment(dt)
 
 func ground_shadows():
@@ -945,7 +997,7 @@ func details():
  if fixed and home.visible and last_bell!=int(s.hour):
   if last_bell!=-1:game.audio.sound("day")
   last_bell=int(s.hour)
- palm.visible=mode==1 and not title
+ palm.visible=mode==1 and not title and not survey
  if palm.visible:
   var impact=sin(swing*8.49)
   var walk=sin(step) if moving else 0.
@@ -956,7 +1008,7 @@ func details():
  if projection:
   projection.visible=cursor.visible and not focus.who and not focus.building and not s.plots.has(focus.k) and not s.machines.has(focus.k)
   if projection.visible:
-   var allowed=not W.protected_tile(s,focus.x,focus.z) and not W.water(s,focus.x,focus.z) and not W.feature(s,focus.x,focus.z) and not s.props.has(focus.k) and s.inv.get(held,0)>0 and (roundi(s.player.x)!=focus.x or roundi(s.player.z)!=focus.z)
+   var allowed=not W.protected_tile(s,focus.x,focus.z) and not W.water(s,focus.x,focus.z) and not W.feature(s,focus.x,focus.z) and not s.props.has(focus.k) and s.inv.get(held,0)>0 and (survey or roundi(s.player.x)!=focus.x or roundi(s.player.z)!=focus.z)
    forecast.albedo_color=Color("5ceeca79" if allowed else "fa584784")
    projection.position=cursor.position+Vector3.UP*(.053+.036*sin(time*4.6))
    projection.rotation.y=int(s.dir)*PI*.5

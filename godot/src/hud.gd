@@ -5,7 +5,7 @@ const Ornament=preload("res://src/hud_art.gd")
 const KEYS=["1","2","3","4","5","6","7","8"]
 const DIRECTION=["南","东","北","西"]
 const SHORTCUT={"bag":"I","market":"M","craft":"T","map":"G","help":"H","book":"J","settings":"Esc","breed":"B"}
-const NAV_TITLE={"bag":"背包","craft":"制作","market":"集市","friends":"伙伴","book":"手记","map":"地图","online":"联机","settings":"设置","room":"房间"}
+const NAV_TITLE={"more":"总览","guild":"商会","kitchen":"餐厅","expedition":"考察","bag":"背包","craft":"制作","market":"集市","friends":"伙伴","book":"手记","map":"地图","online":"联机","settings":"设置","room":"房间"}
 const INK="203f43"
 const PAPER="fff5d9"
 const PALE="fffbe9"
@@ -19,6 +19,7 @@ const ACTION_ICON={
  "回收":"pick","钓鱼":"fish","放置":"craft","交谈":"friends","喂食":"friends","集市":"market",
  "手记":"book","制作":"craft","农舍":"home","管理":"settings","查看":"hand","指南":"book"}
 
+var board=preload("res://src/survey.gd").new()
 var focus_delay=0.
 var _icons={}
 var _springs={}
@@ -121,6 +122,7 @@ func _quest():
 
 func _navigation():
  var order=["bag","craft","market","book","friends","map","room" if net.room else "online","settings"]
+ if world.survey:order=["bag","craft","market","book","map","more"]
  for i in order.size():
   var id=order[i]
   var left=-102-(order.size()-1-i)*82
@@ -215,7 +217,8 @@ func build_hud():
  _quest()
  _navigation()
  _slot_lane()
- if touch:_touch_controls()
+ if world.survey:_survey_controls()
+ elif touch:_touch_controls()
  else:_desk_controls()
  hud_update()
 
@@ -295,7 +298,11 @@ func hud_update():
  hud.progress.text=task.get("progress","今日的风吹向何处？")
  hud.badge.texture=_badges.get_badge("trophy" if task.get("ready",false) else "book",ui)
  var turn=tool in farm.factory.machines
- if hud.has("action"):
+ if world.survey:
+  hud.area_label.text="退出" if board.boxing else "框选"
+  hud.tilt_label.text="斜视" if world.survey_pitch>1. else "俯视"
+  hud.rotate_label.text="转向" if turn else "旋转"
+ elif hud.has("action"):
   _label_side.text="转向" if turn else "指南"
   _icon_side.texture=_badges.get_badge("settings" if turn else "book",ui)
  else:
@@ -318,6 +325,8 @@ func hud_update():
   key_buttons[i][1].texture=ui.texture(id)
   key_buttons[i][2].text=str(int(s.inv.get(id,0))) if i in [2,5,6,7] else ""
   b.set_meta("tip", farm.items[id].name if not touch else "")
+ if world.survey:
+  hud.tool.text=("划出矩形  ·  最多 8 × 8" if board.boxing else (caption if tool=="seed" or turn else farm.items[held].name+"  ·  "+["耕作","浇水","","挖掘","伐木","铺地","运输","建造"][selected]))
  if hud.has("hint"):
   hud.hint.text="WASD 移动   ·   拖动转视角"
   hud.sub.text="点击地块  /  F 行动  ·  空格跳跃"
@@ -360,6 +369,11 @@ func rotate_machine():
  toast("放置朝向   ·   "+DIRECTION[farm.s.dir])
 
 func cycle_view():
+ if world.survey:
+  world.survey_pitch=.77 if world.survey_pitch>1. else 1.38
+  world.camera_move()
+  hud_update()
+  return
  world.mode=(world.mode+1)%3
  world.pitch=.32 if world.mode==1 else .166
  world.focus={}
@@ -367,3 +381,61 @@ func cycle_view():
 
 func jump():jump_request=true
 func interact():pass
+
+func _survey_controls():
+ for i in 3:
+  var id=["guild","kitchen","expedition"][i]
+  var b=_button(base,id,open.bind(id))
+  var y=(i-1)*89
+  ui.anchor(b,1,.5,1,.5,-146,y-35,-15,y+35)
+  var tint=["ffdb83","fff3d4","b8ecd1"][i]
+  _framed(b,ui.frame(tint,INK,28,3,4,0),ui.frame("ffc061",INK,28,3,1,0))
+  _icons[id]=_badge(b,id,45,-34,-1)
+  var label=_center(b,NAV_TITLE[id],22,INK,-1,34)
+  ui.anchor(label,0,0,1,1,42,0,0,0)
+ for i in 3:
+  var id=["locate","rotate","tilt"][i]
+  var b=_button(base,id,[home_view,rotate_view,cycle_view][i])
+  var left=15+i*82
+  ui.anchor(b,0,1,0,1,left,-118,left+82,-16)
+  _plates[id]=_art(b,"nav")
+  ui.anchor(_plates[id],.5,0,.5,0,-33,0,33,66)
+  _icons[id]=_badge(b,id,39,0,-18)
+  var l=outline(_center(b,["归位","旋转","俯视"][i],18,PALE,31,34),6,INK)
+  if i==1:hud.rotate_label=l
+  if i==2:hud.tilt_label=l
+ var area=_button(base,"area",switch_area)
+ ui.anchor(area,1,1,1,1,-137,-142,-18,-23)
+ _plates.area=_art(area,"action")
+ _icons.area=_badge(area,"area",53,0,-16)
+ hud.area_label=_center(area,"框选",21,"603713",22,33)
+ var opt=_button(base,"settings",open.bind("settings"))
+ ui.anchor(opt,1,1,1,1,-242,-111,-155,-24)
+ _plates.settings=_art(opt,"nav")
+ _icons.settings=_badge(opt,"settings",43,0,0)
+
+func home_view():
+ clear_pointers()
+ world.survey_yaw=.64
+ world.survey_pitch=.77
+ world.survey_size=20.
+ world.pan_to(Vector2(0,-1) if farm.s.planet==0 else Vector2.ZERO)
+ world.stream(false,true)
+ hud_update()
+ audio.sound("click")
+
+func rotate_view():
+ if tool in farm.factory.machines:
+  rotate_machine()
+  return
+ world.survey_yaw=wrapf(world.survey_yaw+PI*.5,-PI,PI)
+ world.camera_move()
+ audio.sound("click")
+
+func switch_area():
+ board.boxing=not board.boxing
+ board.selection={}
+ board.cells.clear()
+ if board.boxing and tool not in ["hoe","seed","can"]:equip("hoe")
+ hud_update()
+ audio.sound("click")

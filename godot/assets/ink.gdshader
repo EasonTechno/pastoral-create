@@ -10,7 +10,7 @@ void vertex(){
                          normalize(MODELVIEW_MATRIX[1].xyz),
                          normalize(MODELVIEW_MATRIX[2].xyz))*sign(VERTEX));
  if(curved){ dir=normalize(mat3(MODELVIEW_MATRIX)*NORMAL); }
- float world_per_px=2.*abs(view.z)/(720.*PROJECTION_MATRIX[1][1]);
+ float world_per_px=2.*(PROJECTION_MATRIX[3][3]>.5?1.:abs(view.z))/(720.*PROJECTION_MATRIX[1][1]);
  float width=min(curved?.009:.025,world_per_px*nib);
  view.xy+=dir.xy*width*1.51;
  view.z-=width*(curved?1.75:1.24);

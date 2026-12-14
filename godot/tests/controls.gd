@@ -63,6 +63,7 @@ func go():
  a.storage._root=temp
  a.ui.defer_buttons=OS.get_environment("TEST_TOUCH")=="1"
  root.add_child(a)
+ a.settings.survey=false
  await frames(5)
  await click("开启新农庄")
  check(a.page=="new","start")

@@ -57,6 +57,7 @@ func go():
  DirAccess.make_dir_recursive_absolute(temp)
  app.storage._root=temp
  root.add_child(app)
+ app.settings.survey=false
  app.settings.touch=true
  app.start_play()
  app.timer=-9999.

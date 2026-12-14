@@ -5,6 +5,49 @@ extends RefCounted
 const HEAD='<svg xmlns="http://www.w3.org/2000/svg" width="48" height="48" viewBox="0 0 48 48"><g stroke="#39383b" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">'
 const FOOT='</g></svg>'
 const ART={
+ "zoom":"""
+ <path fill="#ce753e" d="M25 30L31 24L44 37Q48 41 41 45L36 43Z"/>
+ <circle cx="19" cy="19" r="16" fill="#ffcc53"/><circle cx="19" cy="19" r="12" fill="#96e1d6"/>
+ <path d="M19 12V26M12 19H26" fill="none" stroke-width="3.5"/>""",
+ "pan":"""
+ <path fill="#ffd46c" d="M24 2L34 12H28V20H36V14L46 24L36 34V28H28V36H34L24 46L14 36H20V28H12V34L2 24L12 14V20H20V12H14Z"/>
+ <circle cx="24" cy="24" r="6" fill="#62c0ae"/>""",
+ "more":"""
+ <rect x="5" y="6" width="16" height="16" rx="5" fill="#55b8a5"/>
+ <rect x="27" y="6" width="16" height="16" rx="5" fill="#ffc553"/>
+ <rect x="5" y="27" width="16" height="16" rx="5" fill="#f37c55"/>
+ <path fill="#ffe78a" d="M35 25Q36 33 45 35Q36 36 35 45Q34 36 25 35Q34 33 35 25Z"/>""",
+ "guild":"""
+ <path fill="#e28a51" d="M6 19H42V42H6Z"/><path fill="#ffefad" d="M10 41V20H38V41Z"/>
+ <path fill="#5fae9c" d="M3 18L7 10L24 4L41 10L45 18Z"/>
+ <path fill="#653b36" d="M18 42V32A6 6 0 0 1 30 32V42Z"/>
+ <path fill="#f9c549" d="M24 5L33 13L24 22L15 13Z"/><path stroke="#ffffdc" d="M22 12L25 10"/>
+ <path d="M3 42H45M8 23H13M35 23H41"/>""",
+ "kitchen":"""
+ <path fill="#f48a49" d="M5 35H43L39 42H9Z"/>
+ <path fill="#fff7df" d="M6 34C-2 29 4 15 13 17C14 1 34 1 35 17C47 14 49 29 40 34Z"/>
+ <path d="M13 28L16 34M25 25V34M35 28L32 34" stroke="#c38350"/>
+ <path d="M29 12L30 8Q33 2 41 6Q39 15 29 12Z" fill="#74c05c"/>""",
+ "expedition":"""
+ <circle cx="24" cy="7" r="5" fill="#ffd460"/><circle cx="24" cy="26" r="19" fill="#ed9e3c"/>
+ <circle cx="24" cy="26" r="15" fill="#30767a"/><path d="M12 26H36M24 14V38" stroke="#85cfba" stroke-width="2"/>
+ <path fill="#fff1ba" d="M34 15L28 30L14 37L20 22Z"/><path fill="#ed553a" d="M34 15L28 30L20 22Z"/>""",
+ "area":"""
+ <path fill="#f4a548" d="M7 17L24 8L41 17V31L24 40L7 31Z"/>
+ <path fill="#8ebb46" d="M7 17L24 8L41 17L24 26Z"/>
+ <path stroke="#fff4bc" fill="none" stroke-width="2" d="M15 13L32 21M15 21L32 13"/>
+ <path fill="none" d="M24 26V39M3 11V4H11M37 4H45V11M45 37V44H37M11 44H3V37"/>""",
+ "rotate":"""
+ <path stroke="#26393c" stroke-width="10" d="M40 25A16 16 0 1 1 31 10" fill="none"/>
+ <path stroke="#62b99c" stroke-width="5" d="M40 25A16 16 0 1 1 31 10" fill="none"/>
+ <path fill="#ffc34c" d="M32 2L26 18L43 15Z"/>""",
+ "locate":"""
+ <path fill="#fff0bb" d="M7 21H41V41H7Z"/><path fill="#ec6745" d="M2 21L24 4L46 21L41 26L24 13L7 26Z"/>
+ <path fill="#54a08a" d="M18 41V30A6 6 0 0 1 30 30V41Z"/><circle cx="24" cy="21" r="3" fill="#ffda63"/>""",
+ "tilt":"""
+ <path fill="#469582" d="M3 32L24 22L45 32L24 43Z"/>
+ <path fill="#f4a44c" d="M3 23L24 13L45 23L24 34Z"/>
+ <path fill="#fff7d6" d="M3 14L24 4L45 14L24 25Z"/>""",
  "mods":"""
  <path d="M15 4H33V10H30V18L42 36Q46 44 36 44H12Q2 44 6 36L18 18V10H15Z" fill="#fff1cf"/>
  <path d="M7 35L15 23Q24 30 33 23L41 36Q44 43 36 43H12Q4 43 7 35Z" fill="#59d2c4"/>

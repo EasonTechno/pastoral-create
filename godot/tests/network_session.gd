@@ -169,8 +169,8 @@ func _visit(code: String) -> void:
 	# A second use on the just-harvested tile would plant a seed. The stale
 	# signature must instead reject the duplicate without consuming energy.
 	var action := [-3,0,"seed","wheat",0,app.tile_signature(PLOT)]
-	app.do("act",action)
-	app.do("act",action)
+	app.do("place",action)
+	app.do("place",action)
 	if not await _until(func(): return "地块已变化" in app.feedback, "duplicate rejection"):
 		return
 	if not _harvest_ok(app.farm.s):
@@ -185,7 +185,7 @@ func _visit(code: String) -> void:
 	app.do("act",[450,450,"hoe","wheat",0,app.tile_signature("450,450")])
 	if not await _until(func(): return "走近" in app.feedback, "out-of-range operation"):
 		return
-	app.do("act", [-3,0,"seed","carrot",2,app.tile_signature(PLOT)])
+	app.do("field", [-3,0,-3,0,"播种","seed","carrot",0])
 	if not await _until(func(): return app.farm.s.plots[PLOT].id == "carrot", "guest planting"):
 		return
 	app.page = "machine"

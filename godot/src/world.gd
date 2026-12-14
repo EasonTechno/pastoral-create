@@ -58,10 +58,10 @@ static func height(s:Dictionary,x:int,z:int)->float:
 static func path(s:Dictionary,x:int,z:int)->bool:
  return s.planet==0 and ((abs(x)<=1 and z>=-9 and z<=9) or (z<=-2 and z>=-3 and x>=-9 and x<=6) or (z==-4 and x>=5 and x<=14) or (z<=-4 and z>=-10 and x==5) or (z==-4 and x>=-8 and x<=-6) or (z==5 and x>=-10 and x<=4) or (z==-11 and x>=-10 and x<=-2))
 
-static func terrain(s:Dictionary,x:int,z:int)->String:
+static func terrain(s:Dictionary,x:int,z:int,known:int=-2147483648)->String:
  var edit=s.edits.get(key(x,z),{})
  if edit.get("type","")!="":return edit.type
- var h=elev(s,x,z)
+ var h=known if known!=-2147483648 else elev(s,x,z)
  if h<0:return "stone" if edit else "sand"
  if path(s,x,z):return "path"
  if s.planet==2:return "stone" if h>4 else "sand"

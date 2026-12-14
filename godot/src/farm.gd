@@ -535,10 +535,10 @@ func _place_block(k: String, h: int, tool: String) -> String:
 	dirty.emit(k)
 	return "放置" + items[tool].name
 
-func _deploy(x: int, z: int, k: String, tool: String, dir: int) -> String:
+func _deploy(x: int, z: int, k: String, tool: String, dir: int, remote: bool = false) -> String:
 	if s.inv.get(tool, 0) <= 0:
 		return "库存不足，请前往工坊制作"
-	if roundi(s.player.x) == x and roundi(s.player.z) == z:
+	if not remote and roundi(s.player.x) == x and roundi(s.player.z) == z:
 		return "脚下不能放置设备"
 	if tool == "fence":
 		s.props[k] = tool
@@ -549,7 +549,7 @@ func _deploy(x: int, z: int, k: String, tool: String, dir: int) -> String:
 	dirty.emit(k)
 	return "已放置 " + items[tool].name
 
-func act(x: int, z: int, tool: String, crop_id: String = "", dir: int = -1) -> String:
+func act(x: int, z: int, tool: String, crop_id: String = "", dir: int = -1, remote: bool = false) -> String:
 	if abs(x) > LIMIT or abs(z) > LIMIT:
 		return "超出地图范围"
 	var k = _key(x, z)
@@ -586,7 +586,7 @@ func act(x: int, z: int, tool: String, crop_id: String = "", dir: int = -1) -> S
 	if World.water(s, x, z):
 		return "水面上需要先铺方块"
 	if factory.machines.has(tool) or tool == "fence":
-		return _deploy(x, z, k, tool, int(s.dir) if dir < 0 else dir)
+		return _deploy(x, z, k, tool, int(s.dir) if dir < 0 else dir, remote)
 	if tool == "can":
 		return "先用铜锄开垦农田"
 	if tool == "axe":

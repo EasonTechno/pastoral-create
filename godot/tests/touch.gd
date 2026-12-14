@@ -277,6 +277,7 @@ func go():
  app.storage._root=temp
  app.ui.defer_buttons=true
  root.add_child(app)
+ app.settings.survey=false
  app.set_process(false)
  app.settings.touch=true
  app.start_play()

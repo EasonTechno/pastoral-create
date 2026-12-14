@@ -282,7 +282,7 @@ func _fishing_guide(a, parent) -> void:
 	var ui = a.ui
 	var box = ui.card(parent)
 	ui.label(box, "东边的河　·　过桥前后都能钓", 20, GREEN)
-	ui.label(box, "靠近水面，点击河水抛竿。等白色指针移动，点水面、点收线或按空格。指针会往返游动，可以等下一趟。每次收线消耗 2 点体力。", 18, QUIET, true)
+	ui.label(box, "点击河水抛竿。等白色指针移动，点水面、点收线或按空格。指针会往返游动，可以等下一趟。每次收线消耗 2 点体力。", 18, QUIET, true)
 	_fish_legend(a, box)
 
 func _fish_legend(a, parent) -> void:
@@ -456,7 +456,7 @@ func _map(a, body) -> void:
 	var s: Dictionary = f.s
 	var planet := int(s.planet)
 	if not centered:
-		chart_center = Vector2i(roundi(s.player.x), roundi(s.player.z))
+		chart_center = Vector2i(a.world.survey_center.round()) if a.world.survey else Vector2i(roundi(s.player.x), roundi(s.player.z))
 		cursor_tile = chart_center
 		centered = true
 	var columns = ui.h(body, 13)
@@ -467,7 +467,7 @@ func _map(a, body) -> void:
 	ui.btn(heading, "定位", _locate.bind(a), "", "plain", 77, 42)
 	ui.btn(heading, "全景" if closeup else "放大", _zoom.bind(a), "", "plain", 77, 42)
 	chart = _canvas(left, 414, 342, true)
-	chart.draw.connect(_draw_chart.bind(chart, ui, s))
+	chart.draw.connect(_draw_chart.bind(chart, ui, s, a.world))
 	chart.gui_input.connect(_inspect.bind(a))
 	coordinate = ui.label(left, "", 18, GREEN, true)
 	_redraw_map(a)
@@ -493,7 +493,7 @@ func _map(a, body) -> void:
 	else:
 		ui.label(departures, "同一艘飞船可以往返。离开的星球会暂停生产。", 17, QUIET, true)
 	var key = ui.card(side)
-	ui.label(key, "点选地块，放大看周边。", 17, QUIET, true)
+	ui.btn(key, "移到选中位置", _goto.bind(a), "map", "green", 0, 49)
 	if planet == 0:
 		var legend = ui.grid(key, 2)
 		for id in LANDMARKS:
@@ -510,9 +510,12 @@ func _travel(a, i: int) -> void:
 	if i == int(a.farm.s.planet):
 		a.close()
 
+func _goto(a) -> void:
+	a.survey_to(cursor_tile.x,cursor_tile.y)
+
 func _locate(a) -> void:
 	var player: Dictionary = a.farm.s.player
-	chart_center = Vector2i(roundi(player.x), roundi(player.z))
+	chart_center = Vector2i(a.world.survey_center.round()) if a.world.survey else Vector2i(roundi(player.x), roundi(player.z))
 	cursor_tile = chart_center
 	_redraw_map(a)
 
@@ -623,7 +626,7 @@ func _redraw_map(a) -> void:
 	_describe(a)
 	chart.queue_redraw()
 
-func _draw_chart(c: Control, ui, s: Dictionary) -> void:
+func _draw_chart(c: Control, ui, s: Dictionary, world) -> void:
 	if not sheet or span == Vector2i.ZERO:
 		return
 	c.draw_texture_rect(sheet, Rect2(Vector2.ZERO, c.size), false)
@@ -648,8 +651,9 @@ func _draw_chart(c: Control, ui, s: Dictionary) -> void:
 	var selected := (Vector2(cursor_tile - origin) + Vector2(0.5, 0.5)) * scale
 	c.draw_circle(selected, 12, Color("633820"), false, 4.5, true)
 	c.draw_circle(selected, 12, Color("ffdc63"), false, 2.5, true)
-	var here := (Vector2(s.player.x, s.player.z) - Vector2(origin) + Vector2(0.5, 0.5)) * scale
-	var front := Vector2(sin(s.player.face), cos(s.player.face))
+	var at: Vector2 = world.survey_center if world.survey else Vector2(s.player.x, s.player.z)
+	var here := (at - Vector2(origin) + Vector2(0.5, 0.5)) * scale
+	var front := Vector2(-sin(world.survey_yaw),-cos(world.survey_yaw)) if world.survey else Vector2(sin(s.player.face), cos(s.player.face))
 	var right := front.orthogonal()
 	c.draw_circle(here, 9, Color("bb4433"))
 	c.draw_colored_polygon(PackedVector2Array([here + front * 14, here - front * 6 - right * 6, here - front * 3, here - front * 6 + right * 6]), Color("fffde5"))
