@@ -16,6 +16,7 @@ func down(key):
 func _process(delta):
  if not initialized:return
  var dt=minf(delta,.125)
+ if not touch:hover_hint(dt)
  if toast_t>0.:
   toast_t-=delta
   toast_box.modulate.a=clampf(toast_t*4.,0.,1.)

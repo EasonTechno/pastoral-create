@@ -278,7 +278,8 @@ func stream(initial=false):
     var k=c+Vector2i(a,b)
     if not chunks.has(k) and (k-c).length()<=r+.45:build_queue.append(k)
   build_queue.sort_custom(func(a,b):return (a-c).length_squared()<(b-c).length_squared())
- var amount=build_queue.size() if initial else 2
+ # Generate the village first. Fill distant scenery gradually on small devices.
+ var amount=(21 if detail==0 else build_queue.size()) if initial else (1 if detail==0 else 2)
  for i in mini(amount,build_queue.size()):chunk(build_queue.pop_front())
  for k in changed:
   if chunks.has(k):chunk(k)

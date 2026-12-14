@@ -41,7 +41,7 @@ func _short(ui, parent, text: String, size: int = 19, color: String = MUTED) -> 
 	var label: Label = ui.label(parent, text, size, color)
 	label.clip_text = true
 	label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-	label.tooltip_text = text
+	label.set_meta("tip", text)
 	ui.fill(label)
 	return label
 

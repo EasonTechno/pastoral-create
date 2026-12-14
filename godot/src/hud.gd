@@ -43,7 +43,7 @@ func build_hud():
   ui.anchor(icon,.5,0,.5,0,-21,6,21,48)
   var l=ui.center(ui.label(b,name_hint,17,"59351f" if id not in ["online","room","settings"] else "fff9d2"))
   ui.anchor(l,0,0,1,0,0,46,0,73)
-  if not touch:b.tooltip_text=PAGES[id][1]+"   "+SHORTCUT.get(id,"")
+  if not touch:b.set_meta("tip", PAGES[id][1]+"   "+SHORTCUT.get(id,""))
  var quest=ui.btn(base,"",open.bind("book"),"","glass",299,80)
  ui.anchor(quest,0,0,0,0,22,133,321,213)
  hud.badge=ui.sprite(quest,"book",32)
@@ -137,7 +137,7 @@ func hud_update():
   b.add_theme_stylebox_override("normal",ui.frame("ffbe43" if is_on else "ffecbd","fff8cf" if is_on else "aa6639",9,4 if is_on else 2,4,6))
   key_buttons[i][1].texture=ui.texture(id)
   key_buttons[i][2].text=str(int(s.inv.get(id,0))) if i in [2,5,6,7] else ""
-  b.tooltip_text=farm.items[id].name if not touch else ""
+  b.set_meta("tip", farm.items[id].name if not touch else "")
  if hud.has("hint"):
   hud.hint.text="WASD 移动   ·   拖动转视角"
   hud.sub.text="点击地块  /  F 行动  ·  空格跳跃"

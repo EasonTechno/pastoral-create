@@ -244,7 +244,7 @@ func _market(a, body) -> void:
 		var style = "plain" if blocked else ("gold" if buy else "green")
 		var action = ui.btn(row, text, a.do.bind("trade", [id, n, int(buy)]), "", style, 208, 50)
 		action.disabled = blocked
-		action.tooltip_text = "%s%s ×%d · %d 星币" % [verb, f.items[id].name, n, total]
+		action.set_meta("tip", "%s%s ×%d · %d 星币" % [verb, f.items[id].name, n, total])
 
 func _craft(a, body) -> void:
 	var f = a.farm
@@ -414,7 +414,7 @@ func _breed(a, body) -> void:
 		var label = "%s %d" % [title, f.s.bank[id].size()]
 		var button = ui.fill(ui.btn(species, label, _change_crop.bind(a, id), id, "green" if id == variety else "plain", 112, 46))
 		button.clip_text = true
-		button.tooltip_text = f.crops[id].name
+		button.set_meta("tip", f.crops[id].name)
 	var tile = ui.card(body)
 	var bar = ui.h(tile)
 	ui.sprite(bar, variety, 42)
@@ -508,7 +508,7 @@ func _machine(a, body) -> void:
 			ui.sprite(entry, "coal" if m.has("fuel") else "factory", 30)
 			live.incoming = ui.label(entry, "", 19, INK, true)
 			live.take_all = ui.btn(entry, "全部取回", a.do.bind("take", [key, 1]), "bag", "plain", 144, 46)
-			live.take_all.tooltip_text = "取回原料和成品，取消未完成的加工"
+			live.take_all.set_meta("tip", "取回原料和成品，取消未完成的加工")
 	if m.has("recipe"):
 		_recipes(a, body, key, m)
 	if not inputs.is_empty():

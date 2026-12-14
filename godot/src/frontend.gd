@@ -21,6 +21,10 @@ var body
 var wallet
 var result
 var toast_t=0.
+var hint_box
+var hint_label
+var tip_target=0
+var tip_wait=0.
 var toast_box
 var toast_label
 var toast_icon
@@ -49,6 +53,10 @@ func interface():
   var module=names[0]
   for id in names.slice(1):panels[id]=module
  panels.renovate=renovate
+ hint_box=ui.panel(notices,ui.frame("162f37f2","ffde97",9,2,2,12))
+ hint_box.mouse_filter=Control.MOUSE_FILTER_IGNORE
+ hint_label=ui.label(hint_box,"",17,"fff0ca")
+ hint_box.hide()
  toast_box=ui.panel(notices,ui.frame("193337f5","ffdd86",13,2,2,17))
  var row=ui.h(toast_box)
  toast_icon=ui.sprite(row,"star",30)
@@ -373,3 +381,25 @@ func draw_farmer(c,style):
   for x in rows[y].length():
    var key=rows[y][x]
    if palette.has(key):c.draw_rect(Rect2(x*4,y*4,4,4),Color(palette[key]))
+
+# Show hints in the game's canvas so hovering never opens a secondary window.
+func hover_hint(dt):
+ var hovered=get_viewport().gui_get_hovered_control()
+ if touch or not hovered or not hovered.has_meta("tip") or Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT):
+  tip_target=0
+  hint_box.hide()
+  return
+ if hovered.get_instance_id()!=tip_target:
+  tip_target=hovered.get_instance_id()
+  tip_wait=.44
+  hint_box.hide()
+ tip_wait-=dt
+ if tip_wait>0.:return
+ hint_label.text=str(hovered.get_meta("tip")).left(54)
+ hint_box.show()
+ var bounds=hovered.get_global_rect()
+ var size=hint_box.get_combined_minimum_size()
+ hint_box.size=size
+ var y=bounds.end.y+7
+ if y+size.y>base.size.y-8:y=bounds.position.y-size.y-7
+ hint_box.position=Vector2(clampf(bounds.get_center().x-size.x/2.,8.,base.size.x-size.x-8.),y)

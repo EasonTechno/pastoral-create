@@ -145,9 +145,9 @@ func _calendar(a, body) -> void:
 					bg = bg.lightened(0.1)
 				button.add_theme_stylebox_override(state, ui.frame(bg.to_html(false), edge, 8, 2, 1 if state == "pressed" else 3, 1))
 			button.name = "Date%d" % day
-			button.tooltip_text = "%s · %s" % [_date_text(f, day), f.WEATHER_NAMES[sky]]
+			button.set_meta("tip", "%s · %s" % [_date_text(f, day), f.WEATHER_NAMES[sky]])
 			if fest:
-				button.tooltip_text += " · " + Story.FESTS[season].title
+				button.set_meta("tip", button.get_meta("tip") + " · " + Story.FESTS[season].title)
 			button.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 			button.draw.connect(_draw_day.bind(button, ui, i + 1, sky, day == today, selected))
 	var legend = ui.h(table, 6)
@@ -305,7 +305,7 @@ func _crops(a, body) -> void:
 		var c = f.crops[id]
 		var button = ui.fill(ui.btn(grid, "", _select_crop.bind(a, id), "", "green" if selected else "cream", 130, 72))
 		button.name = "Crop_" + id
-		button.tooltip_text = c.name + ("　累计收获 %d 株" % total if total > 0 else "　尚未收获")
+		button.set_meta("tip", c.name + ("　累计收获 %d 株" % total if total > 0 else "　尚未收获"))
 		var entry = ui.anchor(ui.h(button, 5), 0, 0, 1, 1, 8, 1, -7, -4)
 		entry.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		var art = ui.sprite(entry, id, 38)

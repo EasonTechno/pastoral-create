@@ -1,10 +1,38 @@
 # 发条农庄 · 星穗谷
 
+一架沉默了七年的钟，一片等你收割的麦田，还有四位记得那声晚饭钟的邻居。
+
+![农场实景](docs/valley/play.png)
+
+## Godot 版 v3.0
+
+| 平台 | 下载 |
+| --- | --- |
+| Android 横屏测试版 | [APK · ARMv7、ARM64、x86-64](releases/Pastoral-Create-v3-Android.apk) |
+| Windows | [x86-64 便携版](releases/Pastoral-Create-v3-Windows-x86_64.zip) |
+| Linux | [x86-64 便携版](releases/Pastoral-Create-v3-Linux-x86_64.zip) |
+| macOS | [Apple Silicon 与 Intel 通用版](releases/Pastoral-Create-v3-macOS-universal.zip) |
+| 多人和云存档服务 | [Node.js 22+ 服务包](releases/Pastoral-Valley-Server.zip) |
+
+[安装、操作与构建说明](godot/README.md) · [开服指南](valley-server/README.zh.md) · [模组示例](docs/valley/mods/) · [文件校验值](releases/SHA256SUMS)
+
+单人离线即可游玩。联机请使用自己或朋友搭建的服务器。Windows 未签名，macOS 使用未公证的临时签名，Android 可侧载调试包。原生版使用独立于 v2 的存档和服务。
+
+- **谷中生活**。四季轮转、热卖行情和节庆使每一季都有不同的打算。种下 12 种作物，选育亲本，照顾五只动物，在河湾钓鱼。
+- **伙伴与手记**。沿八章钟楼主线找回谷里的钟声。四位居民有十二段个人故事，还有支线、节庆印章、成就、日单与远航订单。
+- **建造与探索**。组合 21 种设备，规划电力、传送带和库存。九项永久升级覆盖行走、钓鱼与畜牧。造出飞船后，前往绯樱星与赤砂星。
+- **一起经营**。最多四人进入同一农场，房主负责结算。每个账号有三个独立云档，上传时校验版本以防旧进度覆盖新进度。
+- **自定义世界**。通过游戏内编辑器启用数据模组，改变作物属性、配方、配色与委托。存档保留当时的模组定义。
+
+![触控布局与夜景](docs/valley/eve.png)
+
+## 网页版 v2
+
 在有行星环的天空下经营异星农场。收割第一片小麦，选育既高产又耐旱的亲本，把收获送到集市。接上太阳能板和矿机，让熔炉在你打理田地时生产铁锭，最后造一艘飞船前往绯樱星和赤砂星。
 
 这是从空白目录编写的 v2 独立版本。界面、体素模型、天空、音效、音乐和像素图标均为本版制作。前端只需要 WebGL 2 浏览器。Three.js r175 随仓库提供，日常运行无需安装依赖或构建。
 
-## 即刻试玩
+### 即刻试玩
 
 下载 [Pastoral-Create-v2.html](play/Pastoral-Create-v2.html) 后，用支持 WebGL 2 的浏览器打开。GitHub 文件页右上角的下载按钮会保存原文件。单文件版无需联网，支持本地保存、导入和导出。浏览器和文件路径可能影响本机存档的可见性，换设备前请导出。云存档和手机安装请使用下方的服务器版。
 

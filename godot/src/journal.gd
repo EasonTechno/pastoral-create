@@ -282,4 +282,4 @@ func _gifts(a, body, p: Dictionary) -> void:
 		var b = ui.fill(ui.btn(tiles, caption, _pick.bind(a, key), key, style, 0, 48))
 		b.disabled = stock <= 0
 		b.clip_text = true
-		b.tooltip_text = caption
+		b.set_meta("tip", caption)

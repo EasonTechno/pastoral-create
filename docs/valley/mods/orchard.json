@@ -1,0 +1,14 @@
+{
+  "id": "evening_orchard",
+  "name": "黄昏果园",
+  "version": "1.0",
+  "author": "星穗谷",
+  "desc": "把秋天装进果汁瓶，给远航的朋友留一份。",
+  "colors": {"grass": "#9aba5b"},
+  "crops": {"grape": {"name": "琥珀葡萄", "season": 2, "seconds": 78, "yield": 4, "price": 30}},
+  "crafts": {"juice": {"cost": {"grape": 2, "berry": 1}, "count": 3, "tech": 0}},
+  "quests": [
+    {"id": "first_crate", "title": "启程之前", "desc": "阿屿的邮船还有一点空位。帮他带上一筐琥珀葡萄。", "item": "grape", "count": 6, "coins": 220},
+    {"id": "sunset", "title": "把晚霞寄出去", "desc": "山谷尽头有位老朋友，已经很久没看过这里的晚霞了。给她寄去一箱果汁。", "item": "juice", "count": 5, "coins": 370}
+  ]
+}

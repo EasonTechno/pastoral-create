@@ -25,6 +25,7 @@ func click_at(p):
 func find_control(parent,text):
  for child in parent.get_children():
   if child is Button and child.text==text:return child
+  if child is Label and child.text==text and parent is Button:return parent
   var nested=find_control(child,text)
   if nested:return nested
  return null
@@ -99,6 +100,10 @@ func go():
  await tap(other,true,1)
  await tap(other,false,1)
  check(a.farm.s.stats.get("harvest",0)==2,"dual touch joystick & harvest")
+ var jump_point=a.hud.jump.get_global_rect().get_center()
+ await tap(jump_point,true,1)
+ await tap(jump_point,false,1)
+ check(a.world.speed_y>0.,"moving jump")
  await tap(j,false)
  check(a.stick_axis==Vector2.ZERO,"joystick release")
  await click("行动")
@@ -108,6 +113,27 @@ func go():
  await frames()
  await click("继续游戏")
  check(a.playing and a.farm.s.day==2 and a.look==3 and a.valid(a.farm.s),"saved progress")
+ await key(KEY_L)
+ check(a.page=="almanac","calendar hotkey")
+ a.close()
+ var s=a.farm.s
+ var savings=s.money
+ a.do("upgrade",["boots"])
+ check(s.money==savings and a.renovate.level(s,"boots")==0,"no materials, no charge")
+ a.do("pet",["sheep"])
+ a.do("upgrade",["boots"])
+ check(s.money==savings-145 and is_equal_approx(a.renovate.speed(s),1.1),"permanent boots")
+ check(a.save_now() and a.valid(a.storage.read(1)) and a.renovate.level(a.storage.read(1),"boots")==1,"persisted upgrades")
+ var prior=JSON.stringify(s)
+ for page in ["renovate","almanac"]:
+  a.open(page)
+  for i in (3 if page=="renovate" else 4):
+   if page=="almanac":a.panels.almanac._turn(a,i)
+   else:a.renovate._select(a,["boots","creel","barn"][i])
+   await frames()
+   check(a.body.get_combined_minimum_size().x<=a.scroll.size.x,page+" width")
+  a.close()
+ check(prior==JSON.stringify(s),"read-only browsing")
  a.playing=false
  for file in DirAccess.get_files_at(temp):DirAccess.remove_absolute(temp+file)
  DirAccess.remove_absolute(temp)
