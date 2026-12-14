@@ -136,6 +136,33 @@ func go():
   check(app.save_now(),"save camera")
   app.reset_camera()
   check(v.survey_center.distance_to(Vector2(loc))<.01 and is_equal_approx(angle,v.survey_yaw),"restore saved position and heading")
+ # Commands in free mode belong to the map. Keep validating distance on
+ # the walking path, with identical inventories and coordinates.
+ if far.size()>1:
+  var target=far[1]
+  var key=app.W.key(target.x,target.y)
+  var job=[target.x,target.y,"chest","wheat",1,app.tile_signature(key)]
+  var stock=v.s.inv.chest
+  check("走近" in app.execute("act",job,""),"walking retains its action radius")
+  app.execute("place",job,"")
+  check(v.s.machines.has(key) and v.s.inv.chest==stock-1,"distant building spends one machine")
+  app.execute("place",job,"")
+  check(v.s.inv.chest==stock-1,"replayed placement cannot spend twice")
+ var river=[]
+ for z in range(22,48):
+  if river:break
+  for x in range(-18,30):
+   if app.W.water(v.s,x,z):
+    river=[x,z,0]
+    break
+ check(not river.is_empty(),"fixture has distant fishing water")
+ if river:
+  var saved_player=v.s.player.duplicate()
+  var energy=v.s.energy
+  check("走近" in app.execute("fish",river,""),"roaming fishing requires proximity")
+  app.do("fish",river)
+  check(v.s.stats.get("fish",0)==1 and v.s.energy==energy-2,"survey fishing resolves without walking")
+  check(saved_player==v.s.player,"farming never moves a hidden character")
  app.open("more")
  app.change_mode()
  await process_frame
