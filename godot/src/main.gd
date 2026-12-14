@@ -2,13 +2,19 @@ extends "res://src/hud.gd"
 ## The scene owns input and frame pacing, while Session is the single authority for commands.
 const SHORTCUTS={KEY_L:"almanac",KEY_TAB:"bag",KEY_I:"bag",KEY_T:"craft",KEY_B:"breed",KEY_U:"tech",KEY_M:"market",KEY_J:"book",KEY_G:"map",KEY_H:"help"}
 
-var action_touches={}
+var thumbs=preload("res://src/touch.gd").new()
+var reticle
 var last_pointer=Vector2(-1,-1)
 
 func _ready():
  if OS.has_feature("mobile"):settings.detail=0
  begin()
  interface()
+ reticle=preload("res://src/reticle.gd").new(self)
+ layer.add_child(reticle)
+ layer.move_child(reticle,0)
+ get_viewport().size_changed.connect(_fit_touch)
+ _fit_touch()
 
 func down(key):
  return int(Input.is_physical_key_pressed(key))
@@ -25,8 +31,9 @@ func _process(delta):
   if not page and not confirm.get_child_count():
    var axis=Vector2(down(KEY_D)-down(KEY_A)+down(KEY_RIGHT)-down(KEY_LEFT),down(KEY_S)-down(KEY_W)+down(KEY_DOWN)-down(KEY_UP))+stick_axis
    world.yaw+=(down(KEY_Q)-down(KEY_E))*dt*1.79
-   world.move_player(axis,jump_request,down(KEY_SHIFT) or stick_axis.length()>.88,dt,renovate.speed(farm.s))
+   world.move_player(axis,jump_request,down(KEY_SHIFT),dt,renovate.speed(farm.s),stick_id!=-1)
    jump_request=false
+   if touch:thumbs.tick(self,dt)
    if world.moving:audio.sound("step")
    focus_delay-=dt
    if focus_delay<=0 and not drag and not touch and last_pointer.x>=0:
@@ -54,6 +61,7 @@ func _process(delta):
    ui_timer=0.
  audio.set_night(1.-farm.daylight())
  world.advance(dt)
+ reticle.refresh()
 
 func interact():
  act_on(world.nearest(tool))
@@ -108,26 +116,18 @@ func _unhandled_key_input(e):
  else:return
  get_viewport().set_input_as_handled()
 
-func joystick(e):
- if e is InputEventMouse and e.device==InputEvent.DEVICE_ID_EMULATION:return
- var idx=e.index if e is InputEventScreenTouch or e is InputEventScreenDrag else -2
- if e is InputEventScreenTouch or e is InputEventMouseButton:
-  if e.pressed:stick_id=idx
-  elif idx==stick_id:
-   stick_id=-1
-   stick_axis=Vector2.ZERO
-   stick_tip.position=Vector2(46,46)
- if idx==stick_id and (e is InputEventMouse or e is InputEventScreenTouch or e is InputEventScreenDrag):
-  var v=(e.position-Vector2(90,90)).limit_length(61.)
-  stick_tip.position=Vector2(46,46)+v
-  stick_axis=v/61. if v.length()>6. else Vector2.ZERO
-
 func orbit(vec):
  world.yaw-=vec.x*.0045*settings.sensitivity
+ if world.mode==2:
+  world.bird_pitch=clampf(world.bird_pitch+vec.y*.0025*settings.sensitivity,.69,1.42)
+  return
  world.pitch=clampf(world.pitch+vec.y*.0035*settings.sensitivity,-1.12 if world.mode==1 else .035,1.35 if world.mode==1 else 1.18)
  world.focus={}
 
 func zoom_by(amount):
+ if world.mode==1:
+  world.view_fov=clampf(world.view_fov+amount*3.,42.,86.)
+  return
  world.zoom=clampf(world.zoom+amount,4.2,20.)
 
 func _unhandled_input(e):
@@ -150,46 +150,38 @@ func _unhandled_input(e):
     var act=drag and not moved and e.button_index==MOUSE_BUTTON_LEFT
     drag=false
     if act:act_on(world.pick(e.position))
- elif e is InputEventScreenTouch:
-  if e.pressed:
-   fingers[e.index]=e.position
-   hit_point=e.position
-   moved=fingers.size()>1
-  elif fingers.has(e.index):
-   fingers.erase(e.index)
-   if not moved and fingers.is_empty():act_on(world.pick(e.position))
- elif e is InputEventScreenDrag and fingers.has(e.index):
-  if fingers.size()==2:
-   var other=fingers.values()[1 if fingers.keys()[0]==e.index else 0]
-   zoom_by((other.distance_to(fingers[e.index])-other.distance_to(e.position))*.018)
-  else:
-   if e.position.distance_to(hit_point)>10:moved=true
-   if moved:orbit(e.relative)
-  fingers[e.index]=e.position
 
-# Clear drags that were released over a UI element.
 func _input(e):
+ if touch and playing and not page and not confirm.get_child_count():
+  if thumbs.route(self,e):
+   get_viewport().set_input_as_handled()
+   return
  if e is InputEventMouseButton and not e.pressed and e.button_index in [MOUSE_BUTTON_LEFT,MOUSE_BUTTON_RIGHT] and e.device!=InputEvent.DEVICE_ID_EMULATION:
   end_drag.call_deferred()
- if e is InputEventScreenTouch:
-  if not e.pressed:
-   release_touch.call_deferred(e.index)
-   if action_touches.has(e.index):
-    action_touches.erase(e.index)
-    get_viewport().set_input_as_handled()
-  elif stick_id>=0 and e.index!=stick_id and playing and not page and not confirm.get_child_count():
-   # Godot maps only the primary touch to a mouse press. A second thumb
-   # must still be able to jump or work while the first holds the stick.
-   for id in ["jump","action"]:
-    if hud[id].get_global_rect().has_point(e.position):
-     action_touches[e.index]=true
-     get_viewport().set_input_as_handled()
-     if id=="jump":jump()
-     else:interact()
-     return
 
 func end_drag():
  drag=false
 
-func release_touch(idx):
- fingers.erase(idx)
+func clear_pointers():
+ thumbs.reset(self)
+ super.clear_pointers()
+ world.buffer=0.
+
+func _fit_touch():
+ clear_pointers()
+ if not OS.has_feature("mobile"):return
+ var safe=DisplayServer.get_display_safe_area()
+ if safe.size.x<=0 or safe.size.y<=0:return
+ var screen=get_viewport().get_screen_transform().affine_inverse()
+ var a=screen*Vector2(safe.position)
+ var b=screen*Vector2(safe.end)
+ var size=get_viewport().get_visible_rect().size
+ var inset=Vector2(maxf(0.,a.x),maxf(0.,a.y))
+ var edge=Vector2(maxf(0.,size.x-b.x),maxf(0.,size.y-b.y))
+ var scale=min(1.,(size.x-inset.x-edge.x)/1280.,(size.y-inset.y-edge.y)/650.)
+ if scale<.65:return
+ base.scale=Vector2.ONE*scale
+ base.offset_left=inset.x
+ base.offset_top=inset.y
+ base.offset_right=(size.x-edge.x-inset.x)/scale+inset.x-size.x
+ base.offset_bottom=(size.y-edge.y-inset.y)/scale+inset.y-size.y

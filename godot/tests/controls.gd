@@ -107,7 +107,7 @@ func go():
  check(a.world.speed_y>0.,"moving jump")
  await tap(j,false)
  check(a.stick_axis==Vector2.ZERO,"joystick release")
- await click("行动")
+ await click_at(a.hud.action.get_global_rect().get_center())
  check(a.farm.s.stats.has("plant") or a.farm.s.stats.has("hoe") or a.farm.s.stats.harvest>2,"action button")
  a.do("sleep")
  a.title_screen()

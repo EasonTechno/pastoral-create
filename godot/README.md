@@ -1,4 +1,4 @@
-# 发条农庄 · 星穗谷 3.0
+# 发条农庄 · 星穗谷 3.1
 
 ![星穗谷主页](../docs/valley/title.png)
 
@@ -15,7 +15,7 @@
 
 Godot 版独立保存，不读写网页版 v2 的存档。游戏在本机提供三个位置，约每 12 秒、切到后台及正常退出时自动保存。打开「存档管理」即可复制、恢复备份或删除。每个位置只有一份轮换备份，长期归档请另存副本。
 
-本机数据目录是 Godot 的 `user://`，使用自定义目录名 `PastoralValley`。桌面版依平台位于用户的 AppData/Roaming、Library/Application Support 或 XDG 数据目录。请先关闭游戏再复制文件。卸载手机应用可能同时移除本机数据，换机前先上传云档。云端覆盖与下载均需主动操作。
+本机数据目录是 Godot 的 `user://`，使用自定义目录名 `PastoralValley`。桌面版依平台位于用户的 AppData/Roaming、Library/Application Support 或 XDG 数据目录。请先关闭游戏再复制文件。安卓 3.1 与本仓库的 3.0 使用同一包名和签名，可直接覆盖安装。卸载手机应用可能同时移除本机数据，换机前先上传云档。云端覆盖与下载均需主动操作。
 
 ## 在谷里过第一天
 
@@ -37,6 +37,17 @@ Godot 版独立保存，不读写网页版 v2 的存档。游戏在本机提供�
 | 工具与放置 | 1 至 8 选工具，R 旋转 | 快捷栏、转向按钮 |
 | 经营 | I 或 Tab 背包，M 集市，T 制作，U 研究，B 育种 | 顶栏及设置中的快捷入口 |
 | 导航 | J 手记，G 星图，L 年鉴，H 指南，Esc 返回 | 页面右上角关闭，顶部时钟可回农舍 |
+
+### 手机上的两种连续操作
+
+![触屏布局](../docs/valley/mobile.png)
+
+1. **只收指定的一垄**。按住第一株成熟作物约 0.3 秒，等它被收走，再沿麦垄滑动。动作锁定为收获，来回划也只处理每格一次。播种、浇水同理。要转镜头，落指后直接拖动。
+2. **边跑边收**。左手推摇杆，右手按住显示「收获」的金色行动键，经过作物时自动收获附近同类目标。按住「播种」或「浇水」也能连续工作。拆除设备、交谈等操作只能单次触发。
+
+移动、镜头、跳跃和工具栏可以分指操作。两指在空白处捏合可调整镜头，在第一人称下改变视野。第一人称下，屏幕中心的准星指定行动键或 F 键的目标，仍可直接点选其他地块。松手、切到后台或打开菜单后会释放相应的触控状态。
+
+在「设置」里关闭「浮动摇杆」可固定操作区。关闭「连续农活」可只用单次点选。安卓的「触感反馈」默认关闭。手机初次启动默认选择「省电」，保留角色描边，减少远景和建筑绘制。需要投影和更细的建筑轮廓时，可以选择「均衡」或「精细」。
 
 ## 联机与模组
 
@@ -61,4 +72,6 @@ godot --path godot
 GODOT=/path/to/godot sh tools/test-valley.sh
 ```
 
-在有图形显示的环境下，运行 `SCREEN=/absolute/path/shot- godot --path godot --script res://tests/preview.gd` 可逐屏导出界面截图。替换为 `res://tests/cameras.gd` 可检查三种视角和季节。要重制体素模型和图标，在能加载 sharp 的 Node.js 环境中运行 `node tools/valley-art.mjs`。该步骤只影响美术资源，游戏本身由 GDScript 驱动。
+在有图形显示的环境下，运行 `SCREEN=/absolute/path/shot- godot --path godot --script res://tests/preview.gd` 可逐屏导出界面截图。替换为 `res://tests/cameras.gd` 可检查三种视角和季节。运行 `godot --path godot --fixed-fps 30 --script res://tests/sunrise.gd` 可根据实时场景重制启动图，设置 `SUNRISE` 环境变量可将图片写入其他指定路径。
+
+三渲二材质与轮廓位于 `assets/gouache.gdshader` 和 `assets/ink.gdshader`。农夫、动物、植被与作物网格由 `src/atelier.gd`、`src/pets.gd`、`src/grove.gd` 和 `src/harvest_art.gd` 生成。触控手势由 `src/touch.gd` 处理。要重制基础体素资产和图标，在能加载 sharp 的 Node.js 环境中运行 `node tools/valley-art.mjs`。

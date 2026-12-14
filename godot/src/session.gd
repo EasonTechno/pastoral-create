@@ -21,7 +21,7 @@ var guest=false
 var slot=1
 var new_slot=1
 var look=0
-var settings={"volume":.54,"music":true,"detail":1,"look":0,"touch":false,"sensitivity":1.,"last":1}
+var settings={"volume":.54,"music":true,"detail":1,"look":0,"touch":false,"floating":true,"brush":true,"haptic":false,"sensitivity":1.,"last":1}
 var messages=[]
 var feedback=""
 var npc=""
@@ -117,6 +117,8 @@ func start_play():
  if not guest:save_preferences()
 
 func reset_camera():
+ world.view_fov=72.
+ world.bird_pitch=1.04
  world.yaw=.215
  world.pitch=.166
  world.zoom=12.15
@@ -433,6 +435,8 @@ func execute(op,args,who):
 
 func _notification(what):
  if not initialized:return
+ if what in [NOTIFICATION_APPLICATION_PAUSED,NOTIFICATION_APPLICATION_FOCUS_OUT,NOTIFICATION_WM_WINDOW_FOCUS_OUT]:
+  clear_pointers()
  if what==NOTIFICATION_APPLICATION_PAUSED or what==NOTIFICATION_APPLICATION_FOCUS_OUT:
   if playing and not guest:save_now()
  elif what==NOTIFICATION_WM_CLOSE_REQUEST:
@@ -443,6 +447,7 @@ func _notification(what):
 # The scene implements these hooks, allowing the session to run in headless tests too.
 func toast(_message):pass
 func back():pass
+func clear_pointers():pass
 func ask(_message,_action):pass
 func open(_page):pass
 func refresh(_keep=true):pass

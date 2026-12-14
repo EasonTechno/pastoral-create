@@ -1,0 +1,21 @@
+shader_type spatial;
+render_mode unshaded, cull_front, shadows_disabled, depth_draw_opaque;
+// A welded extrusion direction at the eight box corners avoids open seams
+// on hard edges. Grow in view space so the nib stays thin when zooming.
+uniform bool curved=false;
+uniform float nib = 1.;
+void vertex(){
+ vec3 view=(MODELVIEW_MATRIX*vec4(VERTEX,1.)).xyz;
+ vec3 dir=normalize(mat3(normalize(MODELVIEW_MATRIX[0].xyz),
+                         normalize(MODELVIEW_MATRIX[1].xyz),
+                         normalize(MODELVIEW_MATRIX[2].xyz))*sign(VERTEX));
+ if(curved){ dir=normalize(mat3(MODELVIEW_MATRIX)*NORMAL); }
+ float world_per_px=2.*abs(view.z)/(720.*PROJECTION_MATRIX[1][1]);
+ float width=min(curved?.009:.025,world_per_px*nib);
+ view.xy+=dir.xy*width*1.51;
+ view.z-=width*(curved?1.75:1.24);
+ POSITION=PROJECTION_MATRIX*vec4(view,1.);
+}
+void fragment(){
+ ALBEDO=vec3(.084,.068,.123)+COLOR.rgb*vec3(.19,.16,.2);
+}

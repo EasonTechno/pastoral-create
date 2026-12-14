@@ -32,13 +32,13 @@ var choice=Callable()
 var draft=""
 var hud={}
 var key_buttons=[]
+var _badges=preload("res://src/hud_icons.gd").new()
 var touch=false
 var stick_axis=Vector2.ZERO
 var stick_id=-1
 var stick_base
 var stick_tip
 var jump_request=false
-var fingers={}
 var drag=false
 var moved=false
 var hit_point=Vector2.ZERO
@@ -77,9 +77,10 @@ func toast(message):
 
 func place_toast():
  var size=toast_box.get_combined_minimum_size()
- var y=base.size.y-62 if page else (base.size.y-226. if playing else 32.)
+ var area=get_viewport().get_visible_rect().size
+ var y=area.y-62 if page else (area.y-226. if playing else 32.)
  toast_box.size=size
- toast_box.position=Vector2((base.size.x-size.x)*.5,y)
+ toast_box.position=Vector2((area.x-size.x)*.5,y)
  toast_box.modulate.a=1.
 
 func shade(node):
@@ -93,6 +94,7 @@ func shade(node):
  return c
 
 func ask(message,action):
+ clear_pointers()
  cancel_ask()
  choice=action
  var box=ui.panel(shade(confirm),ui.frame("ffdf98","5e382c",18,4,6,26))
@@ -125,13 +127,11 @@ func back():
 func clear_pointers():
  drag=false
  moved=false
- fingers.clear()
  stick_id=-1
  stick_axis=Vector2.ZERO
  jump_request=false
  world.focus={}
  world.moving=false
- if is_instance_valid(stick_tip):stick_tip.position=Vector2(46,46)
 
 func open(id):
  if not PAGES.has(id):return
@@ -172,7 +172,7 @@ func open(id):
  col.add_child(scroll)
  scroll.horizontal_scroll_mode=ScrollContainer.SCROLL_MODE_DISABLED
  scroll.size_flags_vertical=Control.SIZE_EXPAND_FILL
- scroll.scroll_deadzone=12
+ scroll.scroll_deadzone=7 if touch else 12
  scroll.follow_focus=true
  body=ui.fill(ui.v(scroll,10))
  refresh(false)
@@ -206,11 +206,13 @@ func close():
  if is_instance_valid(toast_box) and toast_box.visible:place_toast.call_deferred()
 
 func build_screen():
+ clear_pointers()
  ui.clear(base)
  hud.clear()
  key_buttons.clear()
  stick_tip=null
  touch=OS.has_feature("mobile") or DisplayServer.is_touchscreen_available() or settings.touch
+ Input.use_accumulated_input=not (touch and playing)
  if playing:build_hud()
  else:welcome()
  base.visible=page==""
@@ -233,23 +235,23 @@ func welcome():
  var strip=GradientTexture1D.new()
  strip.gradient=Gradient.new()
  strip.gradient.offsets=PackedFloat32Array([0.,.24,.46,1.])
- strip.gradient.colors=PackedColorArray([Color("0c2732e8"),Color("133a42aa"),Color("12394a00"),Color("142e3b00")])
+ strip.gradient.colors=PackedColorArray([Color("0e2a3ad0"),Color("13334e90"),Color("12394a00"),Color("142e3b00")])
  dark.texture=strip
  dark.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
  base.add_child(dark)
  ui.anchor(dark,0,0,1,1)
- var column=ui.v(base,12)
- ui.anchor(column,.065,.5,.065,.5,0,-289,338,294)
- var crest=ui.h(column,11)
- crest.alignment=BoxContainer.ALIGNMENT_CENTER
- ui.sprite(crest,"wheat",43)
- outline(ui.label(crest,"星  穗  谷",25,"ffe797"),5,"223533",2)
- ui.sprite(crest,"wheat",43).flip_h=true
- var title=ui.center(outline(ui.label(column,"发条农庄",78,"fff3be"),13,"69361e",7))
- title.add_theme_color_override("font_shadow_color",Color("3b2019"))
- title.add_theme_constant_override("shadow_outline_size",16)
- ui.center(outline(ui.label(column,"P A S T O R A L    C R E A T E",17,"ffdc86"),4,"263335",1))
- ui.space(column).custom_minimum_size.y=9
+ var column=ui.v(base,11)
+ ui.anchor(column,.066,.5,.066,.5,0,-310,352,310)
+ var logo=TextureRect.new()
+ logo.texture=preload("res://assets/valley_mark.png")
+ logo.texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+ logo.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
+ logo.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+ logo.custom_minimum_size.y=196
+ column.add_child(logo)
+ logo.mouse_filter=Control.MOUSE_FILTER_IGNORE
+ var spacer=ui.space(column)
+ spacer.custom_minimum_size.y=5
  var active=slot
  var resume=storage.read(active)
  if not valid(resume):
@@ -266,7 +268,21 @@ func welcome():
  var extra=ui.h(column,10)
  ui.fill(ui.btn(extra,"玩法指南",open.bind("help"),"book","glass",0,52))
  ui.fill(ui.btn(extra,"离开",back,"","glass",0,52))
- var ver=outline(ui.label(base,"星穗谷   ·   v3.0.0",16,"fff1ca"),5,"293637")
+ var badge_ids=["wheat","bag","map","mods","settings","book","exit"]
+ for button in [first,column.get_child(3),column.get_child(4),small.get_child(0),small.get_child(1),extra.get_child(0),extra.get_child(1)]:
+  var symbol=badge_ids.pop_front()
+  button.icon=_badges.get_badge(symbol,ui)
+  button.texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+  button.add_theme_constant_override("icon_max_width",40 if button==first else 30)
+  var front=button.get_theme_stylebox("normal").duplicate()
+  front.set_corner_radius_all(23 if button==first else 17)
+  front.border_color=Color("3e2c2b" if button==first else "25353c")
+  button.add_theme_stylebox_override("normal",front)
+  for state in ["hover","pressed"]:
+   var hover=front.duplicate()
+   hover.bg_color=front.bg_color.lightened(.09) if state=="hover" else front.bg_color.darkened(.09)
+   button.add_theme_stylebox_override(state,hover)
+ var ver=outline(ui.label(base,"星穗谷   ·   v3.1.0",16,"fff1ca"),5,"293637")
  ui.anchor(ver,1,1,1,1,-165,-44,-20,-14)
  ver.horizontal_alignment=HORIZONTAL_ALIGNMENT_RIGHT
 
@@ -293,11 +309,16 @@ func creation():
  var row=ui.h(styles)
  for i in 5:
   var option=ui.fill(ui.btn(row,"",change_look.bind(i),"","green" if i==new_look else "cream",0,106))
-  var portrait=Control.new()
+  var atlas=AtlasTexture.new()
+  atlas.atlas=preload("res://assets/portraits.png")
+  atlas.region=Rect2(256*i,0,256,256)
+  var portrait=TextureRect.new()
+  portrait.texture=atlas
+  portrait.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
+  portrait.texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
   option.add_child(portrait)
   portrait.mouse_filter=Control.MOUSE_FILTER_IGNORE
-  ui.anchor(portrait,.5,0,.5,0,-30,6,30,60)
-  portrait.draw.connect(draw_farmer.bind(portrait,i))
+  ui.anchor(portrait,.5,0,.5,0,-29,1,29,59)
   if i==new_look:ui.anchor(ui.sprite(option,"check",29),1,0,1,0,-39,9,-10,38)
   var label=ui.center(ui.label(option,LOOK_NAMES[i],18,"fff5c9" if i==new_look else "5a3522"))
   ui.anchor(label,0,0,1,0,0,57,0,85)
@@ -345,6 +366,12 @@ func options():
  ui.label(row,"镜头灵敏度",21)
  for value in [.6,1.,1.5,2.]:
   ui.fill(ui.btn(row,"%d%%"%int(value*100),setting.bind("sensitivity",value),"","green" if is_equal_approx(value,settings.sensitivity) else "cream",0,50))
+ if touch:
+  row=ui.h(group)
+  for pair in [["floating","浮动摇杆"],["brush","连续农活"],["haptic","触感反馈"]]:
+   if pair[0]=="haptic" and not OS.has_feature("android"):continue
+   var ok=settings[pair[0]]
+   ui.fill(ui.btn(row,pair[1]+("   开" if ok else "   关"),setting.bind(pair[0],not ok),"","green" if ok else "plain",0,54))
  if playing:
   var links=ui.grid(body,4)
   for id in ["saves","room" if net.room else "online","home","map","help","tech","breed","friends","almanac","renovate","book","bag"]:
@@ -372,15 +399,6 @@ func setting(id,value):
 func fullscreen():
  var active=DisplayServer.window_get_mode()==DisplayServer.WINDOW_MODE_FULLSCREEN
  DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_WINDOWED if active else DisplayServer.WINDOW_MODE_FULLSCREEN)
-
-func draw_farmer(c,style):
- var tones=Valley.STYLES[style]
- var palette={"h":tones[2],"r":tones[0],"b":tones[1],"i":"482931","o":"965239","f":"ffc381","p":"f28b63","s":"fff1be"}
- var rows=["    iiiiiii    ","   ihhhhhshi   ","   irrrrrrri   "," iiiiiiiiiiiii ","ihhhhhhhhhhhhhi"," iiiiiiiiiiiii ","  ioofofffooi  ","  iofffffffoi  ","  iffiffiffpi  ","  ipfffffffpi  ","   iffpppffi   ","    iifffii    ","  irrbrrrbrri  "]
- for y in rows.size():
-  for x in rows[y].length():
-   var key=rows[y][x]
-   if palette.has(key):c.draw_rect(Rect2(x*4,y*4,4,4),Color(palette[key]))
 
 # Show hints in the game's canvas so hovering never opens a secondary window.
 func hover_hint(dt):

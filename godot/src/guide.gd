@@ -121,14 +121,14 @@ func _controls(a, body) -> void:
 		ui.fill(ui.btn(bar, label, _platform.bind(a, i), "", "dark" if touch_mode == i else "cream", 0, 44))
 	if touch_mode == 1:
 		_steps(ui, ui.card(body), [
-			["grass", "摇杆", "推向要走的方向"],
+			["grass", "摇杆", "左下拖动，推远跑步"],
 			["hand", "轻点", "选中地块或伙伴"],
 			["home", "拖动画面", "转动镜头"],
 			["map", "双指捏合", "缩放画面"],
 		])
 		var touch = ui.grid(body, 2)
-		_note(ui, _tile(ui, touch), "hand", "靠近后按行动", "走到作物或设备旁，按行动键与附近目标互动。挤在一起时，直接点想选的那一格。")
-		_note(ui, _tile(ui, touch), "leaf", "跳跃和切换视角", "跳跃键能帮你越过高低差。按视角键切换镜头，俯看更方便对齐田垄和传送带。")
+		_note(ui, _tile(ui, touch), "hand", "按住连续作业", "右侧按键会提示附近可做的事。按住可连续收获、播种或浇水，也可以按住一格田再沿田垄滑动，每格只处理一次。")
+		_note(ui, _tile(ui, touch), "leaf", "跳跃和切换视角", "移动时可同时跳跃、转动镜头和选工具。双指缩放后松手不会误点。设置中可以切换固定摇杆或关闭连续农活。")
 		_line(ui, ui.card(body), "bag", "再点一次选中的种子格可以换种。背包装备机器后，先按「转向」决定出口，再轻点空地放置。")
 		return
 	var columns = ui.grid(body, 2)

@@ -13,6 +13,7 @@ var sky=ShaderMaterial.new()
 var sun=DirectionalLight3D.new()
 var env=Environment.new()
 var box=BoxMesh.new()
+var palette=preload("res://src/pigments.gd").new()
 var shapes={}
 var shared={}
 var home=Node3D.new()
@@ -22,6 +23,7 @@ var peers={}
 var hero
 var rotor
 var houses={}
+var gate
 var lights=[]
 var cursor
 var water_mesh=BoxMesh.new()
@@ -32,6 +34,8 @@ var center=Vector2i(10000000,10000000)
 var build_queue=[]
 var yaw=.215
 var pitch=.166
+var view_fov=72.
+var bird_pitch=1.04
 var zoom=12.15
 var mode=0
 var title=true
@@ -65,13 +69,7 @@ var forecast
 
 func setup(app):
  game=app
- var mat=StandardMaterial3D.new()
- mat.vertex_color_use_as_albedo=true
- mat.vertex_color_is_srgb=true
- mat.roughness=1
- mat.diffuse_mode=BaseMaterial3D.DIFFUSE_LAMBERT
- mat.specular_mode=BaseMaterial3D.SPECULAR_DISABLED
- box.material=mat
+ box.material=palette.plain
  for id in MODELS.get_meta("shapes"):
   var arr=[]
   for v in MODELS.get_meta("shapes")[id]:
@@ -119,7 +117,8 @@ func setup(app):
  for k in W.SPECIAL:
   if W.SPECIAL[k]=="post":
    var a=k.split(",")
-   model(home,"lamp",Vector3(int(a[0]),0,int(a[1])))
+   var post=model(home,"lamp",Vector3(int(a[0]),0,int(a[1])))
+   if k=="-2,5":gate=post
    lantern(Vector3(int(a[0]),2.,int(a[1])),true)
  for point in [Vector3(-7.9,1.82,-3.55),Vector3(-2.5,1.88,-8.84),Vector3(.53,1.88,-8.84),Vector3(4,3.9,-10.3),Vector3(-3,4.9,-17.44)]:lantern(point,true)
  for id in ANIMALS:animals[id]=model(home,"chick" if id=="chick2" else id,ANIMALS[id])
@@ -167,7 +166,20 @@ func batch(parent,arr):
  parent.add_child(node)
  return node
 
+const PLANTS=["wheat3","pumpkin3","carrot3"]
+const STOCK=["cat","chick","cow","sheep"]
+const Ripe=preload("res://src/harvest_art.gd")
+const Pets=preload("res://src/pets.gd")
+var curved_models={}
 func model(parent,id,p=Vector3.ZERO):
+ if id in PLANTS or id in STOCK:
+  if not curved_models.has(id):
+   curved_models[id]=Ripe.new().build(id,palette.cereal) if id in PLANTS else Pets.new().build(id,palette.figure)
+  var item=MeshInstance3D.new()
+  item.mesh=curved_models[id]
+  item.position=p
+  parent.add_child(item)
+  return item
  var m
  if shared.has(id):
   m=MultiMeshInstance3D.new()
@@ -177,28 +189,13 @@ func model(parent,id,p=Vector3.ZERO):
   m=batch(parent,shapes.get(id,shapes.grass if shapes.has("grass") else shapes.sign))
   shared[id]=m.multimesh
  m.position=p
+ m.material_override=palette.paint(id)
  return m
 
+var atelier=preload("res://src/atelier.gd").new()
 func avatar(parent,style):
- var person=Node3D.new()
- parent.add_child(person)
- for i in 5:
-  var id=["body","leftArm","rightArm","leftLeg","rightLeg"][i]
-  var pivot=Node3D.new()
-  person.add_child(pivot)
-  if i>0:pivot.position=Vector3((.329 if i<3 else .129)*(1 if i%2 else -1),.735 if i<3 else .352,0)
-  var name_id=id+str(style)
-  if not shapes.has(name_id):
-   var clone=shapes[id].duplicate(true)
-   for item in clone:
-    var color=item[1]
-    var tone=STYLES[clampi(style,0,4)]
-    if color.r>color.g*1.55 and color.g<.43 and color.r>.59:item[1]=Color(tone[0])
-    elif color.b>color.r*1.53:item[1]=Color(tone[1])
-    elif color.r>.83 and color.g>.49 and color.b<.55 and item[0].origin.y>1.3:item[1]=Color(tone[2]).darkened((1.-color.g)*.29)
-   shapes[name_id]=clone
-  model(pivot,name_id,-pivot.position)
- return person
+ var outfit=clampi(style,0,4)
+ return atelier.assemble(parent,outfit,STYLES[outfit],palette.figure)
 
 func lantern(p,lit):
  var l=OmniLight3D.new()
@@ -230,9 +227,13 @@ func reset():
  changed.clear()
  center=Vector2i(9000000,9000000)
  home.visible=s.planet==0
+ sky.set_shader_parameter("region",float(s.planet))
+ sky.set_shader_parameter("postcard",title)
+ buffer=0.
+ coyote=0.
  old_season=game.farm.season()
  var colors=game.packs.colors if game.packs else {}
- grass=Color(colors.get("grass",["91c84c","78bd49","c8b652","d8e7ed"][old_season]))
+ grass=Color(colors.get("grass",["8cce67","64b36c","d9b966","d7e6ef"][old_season]))
  pond=Color(colors.get("water","48c8c6"))
  timber=Color(colors.get("wood","83472d"))
  last_bell=-1
@@ -252,73 +253,148 @@ func reset():
 func apply_detail():
  sun.shadow_enabled=detail>0
  env.fog_density=1.0
- env.fog_depth_end=[40.,45.,52.][detail]
+ env.fog_depth_end=[46.,52.,57.][detail]
  get_viewport().msaa_3d=Viewport.MSAA_2X if detail>=1 else Viewport.MSAA_DISABLED
- get_viewport().scaling_3d_scale=[.82,1.,1.][detail]
+ get_viewport().scaling_3d_scale=[.87,1.,1.][detail]
+ palette.quality(detail)
+
+# Only detailed chunks retain their per-tile parts. Updating one bed can then
+# keep every other crop/tree node and still use one terrain draw per chunk.
+class TileBatch:
+ var parts=[]
+ var instances={}
+ var edited_heights={}
+ var terrain
+ func _init():
+  parts.resize(C*C)
+
+var _tile_batches={}
+var _trees={}
+var _camera_heights={}
+
+func _mark_cell(x:int,z:int)->Vector2i:
+ var k=Vector2i(floori(float(x)/C),floori(float(z)/C))
+ if not changed.has(k):changed[k]={}
+ changed[k][(x-k.x*C)*C+z-k.y*C]=true
+ return k
 
 func dirty(k):
  if k=="*":
   reset()
   return
  var a=k.split(",")
- changed[Vector2i(floori(float(a[0])/C),floori(float(a[1])/C))]=true
+ var x=int(a[0])
+ var z=int(a[1])
+ var cache=_tile_batches.get(_mark_cell(x,z))
+ if not cache or cache.edited_heights.get(k)!=s.edits.get(k,{}).get("h"):
+  # Adjacent tile sidewalls depend on this elevation, even across a seam.
+  for move in [Vector2i.LEFT,Vector2i.RIGHT,Vector2i.UP,Vector2i.DOWN]:
+   _mark_cell(x+move.x,z+move.y)
+  _camera_heights.erase(Vector2i(x,z))
+
+func _retire_chunk(k):
+ var old=chunks[k]
+ for obj in old.get_children():_trees.erase(obj)
+ old.hide()
+ old.queue_free()
+ chunks.erase(k)
+ _tile_batches.erase(k)
+
+func _stream_axis(position_:float,previous:int)->int:
+ # Two tiles of hysteresis prevent a single step back across a chunk
+ # boundary from restarting the queue, especially at the (0, 1) spawn.
+ var offset=position_+.5-previous*C
+ if offset>=-2. and offset<C+2.:return previous
+ return floori((position_+.5)/C)
 
 func stream(initial=false):
- var c=Vector2i(floori(s.player.x/C),floori(s.player.z/C))
+ if initial:
+  _trees.clear()
+  _tile_batches.clear()
+ var c=Vector2i(_stream_axis(s.player.x,center.x),_stream_axis(s.player.z,center.y))
  if c!=center:
   center=c
+  _camera_heights.clear()
   build_queue.clear()
   var r=3+detail
+  var radius_sq=(r+.45)*(r+.45)
   for k in chunks.keys():
-   if (k-c).length()>r+.45 or chunks[k].get_meta("near")!=((k-c).length()<=2.4):
-    chunks[k].queue_free()
-    chunks.erase(k)
+   if (k-c).length_squared()>radius_sq:_retire_chunk(k)
+  # Keep the previous level of detail visible until the replacement is
+  # ready. Promote nearby terrain before the horizon and downgrade last.
+  var priority={}
+  var forward=Vector2(-sin(yaw),-cos(yaw))
   for a in range(-r,r+1):
    for b in range(-r,r+1):
-    var k=c+Vector2i(a,b)
-    if not chunks.has(k) and (k-c).length()<=r+.45:build_queue.append(k)
-  build_queue.sort_custom(func(a,b):return (a-c).length_squared()<(b-c).length_squared())
- # Generate the village first. Fill distant scenery gradually on small devices.
+    var delta=Vector2i(a,b)
+    var k=c+delta
+    var d=delta.length_squared()
+    if d>radius_sq:continue
+    var near=d<=5
+    if chunks.has(k) and chunks[k].get_meta("near")==near:continue
+    priority[k]=d-.4*Vector2(delta).dot(forward)+(50 if chunks.has(k) and not near else 0)
+    build_queue.append(k)
+  build_queue.sort_custom(func(a,b):return priority[a]<priority[b])
  var amount=(21 if detail==0 else build_queue.size()) if initial else (1 if detail==0 else 2)
- for i in mini(amount,build_queue.size()):chunk(build_queue.pop_front())
+ for i in mini(amount,build_queue.size()):
+  var k=build_queue.pop_front()
+  chunk(k)
+  changed.erase(k)
  for k in changed:
-  if chunks.has(k):chunk(k)
+  if _tile_batches.has(k):_patch_tiles(k,changed[k])
+  elif chunks.has(k) and k not in build_queue:chunk(k)
  changed.clear()
 
-func tree(arr,id,x,h,z,rv,close):
- var colors={"pine":["195b4a","2d7752","469951","68b355"],"oak":["428134","629e32","89bc39","abd548"],"pink":["be5174","e96989","fa91a3","ffc3be"],"gold":["ae5a2a","e98227","f7ac32","ffd85c"]}[id]
- if old_season==2 and id=="oak":colors=["b5402a","da6332","f6902a","ffc547"]
- if old_season==3:colors=["37656c","588b89","bfdae5","eef7ff"]
- var sz=rv*.83+3.95
- put(arr,x,h+1.6,z,.5,3.2,.5,timber)
- if id=="pine":
-  for i in 4:
-   var t=2.5-i*.53
-   put(arr,x,h+sz-2.36+i*.86,z,t,1.32,t,colors[i])
-  return
- put(arr,x,h+sz-1.65,z,2.4,1.14,2.27,colors[0])
- put(arr,x,h+sz-.97,z,2.94,1.4,2.63,colors[1])
- put(arr,x-.07,h+sz-.14,z,1.97,1.08,2.1,colors[3])
- if not close:return
- for i in 12:
-  var a=(i+rv)*2.4
-  var d=(1.23+sin(a*33)*.31)-maxf(i-6,0)*.086
-  var y=h+sz-1.75+i*.16
-  put(arr,x+sin(a)*d,y,z+cos(a)*d,1.13,.945,1.07,colors[mini(3,i/4+1)])
-  put(arr,x+sin(a)*d-.1,y+.49,z+cos(a)*d,.81,.29,.83,colors[mini(3,i/4+2)])
+func _patch_tiles(k,indices):
+ var g=chunks[k]
+ var cache=_tile_batches[k]
+ for index in indices:
+  if cache.instances.has(index):
+   for obj in cache.instances[index]:
+    _trees.erase(obj)
+    obj.hide()
+    obj.queue_free()
+   cache.instances.erase(index)
+  var data=[]
+  var first=g.get_child_count()
+  var x=k.x*C+floori(float(index)/C)
+  var z=k.y*C+index%C
+  if not s.edits.is_empty() or not cache.edited_heights.is_empty():
+   var key=W.key(x,z)
+   if s.edits.has(key):cache.edited_heights[key]=s.edits[key].h
+   else:cache.edited_heights.erase(key)
+  tile(data,g,x,z,true)
+  cache.parts[index]=data
+  for n in range(first,g.get_child_count()):
+   var obj=g.get_child(n)
+   if obj.has_meta("tree"):_trees[obj]=true
+   if not cache.instances.has(index):cache.instances[index]=[]
+   cache.instances[index].append(obj)
+ if cache.terrain:
+  cache.terrain.hide()
+  cache.terrain.queue_free()
+ var arr=[]
+ for part in cache.parts:arr.append_array(part)
+ cache.terrain=batch(g,arr)
+
+var grove=preload("res://src/grove.gd").new()
 
 func chunk(k):
- if chunks.has(k):chunks[k].queue_free()
+ if chunks.has(k):_retire_chunk(k)
  var g=Node3D.new()
  add_child(g)
  chunks[k]=g
- var near=(k-center).length()<=2.4
+ var near=(k-center).length_squared()<=5
  g.set_meta("near",near)
- var arr=[]
- for i in C:
-  for j in C:tile(arr,g,k.x*C+i,k.y*C+j,near)
- var result=batch(g,arr)
- if result and not near:result.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+ if near:
+  _tile_batches[k]=TileBatch.new()
+  _patch_tiles(k,range(C*C))
+ else:
+  var arr=[]
+  for i in C:
+   for j in C:tile(arr,g,k.x*C+i,k.y*C+j,false)
+  var result=batch(g,arr)
+  if result:result.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 func tile(a,g,x,z,near):
  var k=W.key(x,z)
@@ -331,12 +407,12 @@ func tile(a,g,x,z,near):
  var col=grass
  if type=="grass":
   if s.planet==1:col=Color("8ec5a7")
-  col=col.lerp(Color("5f9e35"),(W.noise(x,z,4,32)*.35+.14*r) if old_season!=3 else r*.065)
+  col=col.lerp(Color("51976a"),(W.noise(x,z,4,32)*.35+.14*r) if old_season!=3 else r*.065)
   col=col.lightened(t*.055)
  else:col=Color({"path":"e3b971","sand":"edc783","glass":"72d4de","stone":"8a8592","brick":"b7573a","plank":"ae693d"}.get(type,"ad7547")).darkened(.12*r)
  if s.plots.has(k):col=Color("75432d" if s.plots[k].wet>0 else "a97247")
  if water:
-  put(a,x,-.72,z,1.002,.85,1.002,pond.lerp(Color("188fa9"),r*.26))
+  put(a,x,-.72,z,1.002,.85,1.002,Color(pond.lerp(Color("188fa9"),r*.26),.47))
   if near and n<.25:put(a,x,-.28,z,.39+r*.4,.02,.047,"bbf9d9")
   if near and t<.098 and not W.bridge(s,x,z):
    put(a,x,-.258,z,.59,.075,.44,"579359")
@@ -348,17 +424,11 @@ func tile(a,g,x,z,near):
  if type=="grass" and side>.5:
   put(a,x,h-side*.5-.18,z,1,side-.36,1,"a57045")
   side=.36
- put(a,x,h-side*.5,z,1,side,1,col)
+ put(a,x,h-side*.5,z,1,side,1,Color(col,.74) if type=="grass" and not s.plots.has(k) else col)
  if W.building(s,x,z)!="" or W.bridge(s,x,z):return
  var f=W.feature(s,x,z)
  if f in W.TREES:
-  if near:
-   var data=[]
-   tree(data,f,0,0,0,t,true)
-   var m=batch(g,data)
-   m.position=Vector3(x,h,z)
-   m.set_meta("tree",true)
-  else:tree(a,f,x,h,z,t,false)
+  grove.plant(self,g,a,f,x,h,z,t,near)
   return
  if not near:return
  var p=Vector3(x,h,z)
@@ -384,26 +454,19 @@ func tile(a,g,x,z,near):
   put(a,x-.05,h+.28,z+.35,.18,.19,.15,mineral)
  elif type=="path":put(a,x+.4-t*.65,h+.01,z+r*.6-.32,.18+r*.13,.025,.11,"f7d485" if t<.5 else "cc984e")
  elif type=="grass" and old_season!=3:
-  if n<.36:
-   var co=["ffcd22","ffedef","fff9d1","ff6849","cdb0ff"][int(t*5)]
-   put(a,x,h+.14,z,.046,.31,.054,"578b32")
-   put(a,x,h+.31,z,.204,.133,.16,co)
-   put(a,x,h+.38,z,.086,.063,.084,"ffb220")
-  if r<.56:
-   put(a,x+t*.64-.32,h+.1,z-.19,.076,.205,.069,"71a629")
-   put(a,x+t*.64-.23,h+.063,z-.19,.075,.13,.072,"a5cb3e")
+  grove.meadow(a,x,h,z,r,t,n,old_season==2,detail==0)
 
 func camera_move():
  var p=s.player
- var angle=pitch if mode!=2 else 1.04
+ var angle=pitch if mode!=2 else bird_pitch
  var heading=yaw
  var distance=zoom
  var origin=Vector3(p.x,ground+1.82,p.z)
  if title:
-  origin=Vector3(-2.6,2.02,1)
-  heading=.17+sin(time*.09)*.046
-  angle=.15
-  distance=12.7+sin(time*.13)*.34
+  origin=Vector3(-1.36,1.43,1.28)
+  heading=.158+sin(time*.114)*.053
+  angle=-.051
+  distance=5.84+sin(time*.18)*.25
  if mode==1 and not title:
   origin.y=ground+1.41
   distance=0
@@ -414,114 +477,194 @@ func camera_move():
  if span>1.:
   for i in range(1,int(span*2)+1):
    var pt=origin+forward*i*.5
-   var floor_y=W.elev(s,roundi(pt.x),roundi(pt.z))
+   var key=Vector2i(roundi(pt.x),roundi(pt.z))
+   if not _camera_heights.has(key):_camera_heights[key]=W.elev(s,key.x,key.y)
+   var floor_y=_camera_heights[key]
    high=maxf(high,(floor_y+.45-origin.y)*span/(i*.5))
  camera.position=origin+forward*span+Vector3.UP*high
  camera.rotation=Vector3(-atan2(high,span) if distance>0 else -angle,heading,0)
- camera.fov=72 if distance==0 else 44
+ camera.fov=view_fov if distance==0 else 44
+ gate.visible=not title
  hero.visible=distance>0
- for k in chunks:
-  if not chunks[k].get_meta("near"):continue
-  for obj in chunks[k].get_children():
-   if not obj.has_meta("tree"):continue
-   var delta=obj.position-origin
-   var l=delta.dot(forward)
-   obj.visible=l<0 or l>span+2.2 or abs(delta.dot(right))>2.38 or l*tan(angle)>delta.y+5.9
+ var slope=tan(angle)
+ for obj in _trees:
+  var delta=obj.position-origin
+  var l=delta.dot(forward)
+  obj.visible=l<0 or l>span+2.2 or abs(delta.dot(right))>2.38 or l*slope>delta.y+5.9
  for id in houses:
   var delta=houses[id].position-origin
   var l=delta.dot(forward)
-  houses[id].visible=distance==0 or l<0 or l>span+2. or abs(delta.dot(right))>W.HOUSES[id][2]+.43 or l*tan(angle)>delta.y+W.HOUSES[id][4]
+  houses[id].visible=distance==0 or l<0 or l>span+2. or abs(delta.dot(right))>W.HOUSES[id][2]+.43 or l*slope>delta.y+W.HOUSES[id][4]
  rotor.visible=houses.mill.visible
 
 func pick(point:Vector2)->Dictionary:
+ # Walk cell boundaries, not fixed ray increments. Test crops against
+ # the middle of the leaves, so a foreground row cannot steal the tap
+ # at the projected centre of the row behind it.
  var origin=camera.project_ray_origin(point)
- var direction=camera.project_ray_normal(point)
- var last=""
- var top=0.
- var hit=0.
- var building=""
- var f=""
- var mark=""
- for j in range(1,540):
-  var pt=origin+direction*j*.083
-  var x=roundi(pt.x)
-  var z=roundi(pt.z)
+ var ray=camera.project_ray_normal(point)
+ var x=roundi(origin.x)
+ var z=roundi(origin.z)
+ var dx=int(signf(ray.x))
+ var dz=int(signf(ray.z))
+ var sx=1./absf(ray.x) if dx else INF
+ var sz=1./absf(ray.z) if dz else INF
+ var tx=(.5+(x-origin.x)*dx)*sx
+ var tz=(.5+(z-origin.z)*dz)*sz
+ var travel=.0
+ var near_edge={}
+ while travel<45.:
+  var end=minf(tx,tz)
   var k=W.key(x,z)
-  if last!=k:
-   last=k
-   top=W.height(s,x,z)
-   hit=top
-   f=W.feature(s,x,z)
-   building=W.building(s,x,z)
-   mark=""
-   if building!="" and houses[building].visible:hit=top+W.HOUSES[building][4]
-   elif s.plots.has(k):hit+=.11+s.plots[k].growth*.63
-   elif s.machines.has(k):hit+=.28 if s.machines[k].id in ["belt","fastBelt","cable"] else .93
-   elif f in W.TREES:hit+=2.7
-   elif f!="":hit+=.63
+  var y=W.height(s,x,z)
+  var height=y
+  var building=W.building(s,x,z)
+  var who=""
+  var crop=s.plots.get(k,{})
+  if building and not houses[building].visible:building=""
+  if building:height+=W.HOUSES[building][4]
+  elif crop:height+=.09+crop.growth*.425
+  elif s.machines.has(k):height+=.28 if s.machines[k].id in ["belt","fastBelt","cable"] else .93
+  else:
+   var feature=W.feature(s,x,z)
+   if feature in W.TREES:height+=2.7
+   elif feature!="" or s.props.has(k):height+=.63
+   elif W.water(s,x,z):height=-.295
    if home.visible:
     for id in LOC:
      if x==LOC[id].x and z==LOC[id].z:
-      hit=1.7
-      mark=id
+      height=1.74
+      who=id
     for id in animals:
      var pet=animals[id].position
-     if x==roundi(pet.x) and z==roundi(pet.z) and not s.plots.has(k) and not s.machines.has(k):
-      hit=.64
-      mark=id
-  if pt.y<=hit:
-   if Vector2(s.player.x-x,s.player.z-z).length()>16.:return {}
-   return {"x":x,"z":z,"k":k,"y":top,"who":mark,"building":building}
- return {}
+     if x==roundi(pet.x) and z==roundi(pet.z):
+      height=.88 if id in ["cow","sheep"] else .58
+      who=id
+  var bottom=origin.y+minf(ray.y*travel,ray.y*end)
+  if bottom<=height+.32:
+   if Vector2(s.player.x-x,s.player.z-z).length()>16.:
+    if bottom<=height:return near_edge
+   else:
+    var target={"x":x,"z":z,"k":k,"y":y,"who":who,"building":building}
+    if bottom<=height:return near_edge if near_edge and not crop and not who and not building else target
+    if crop and crop.growth>.3 and not near_edge:near_edge=target
+  travel=end
+  if tx<=end:
+   x+=dx
+   tx+=sx
+  if tz<=end:
+   z+=dz
+   tz+=sz
+ return near_edge
 
-func nearest(tool):
+func verb(t,tool):
+ if not t:return ""
+ if t.who:return "交谈" if t.who in NPC else "喂食"
+ if t.building:return {"market":"集市","tower":"手记","mill":"制作","cottage":"农舍"}[t.building]
+ var k=t.k
+ if s.machines.has(k):return "回收" if tool=="pick" else "管理"
+ if s.props.has(k):return "回收" if tool=="pick" else ""
+ var plot=s.plots.get(k,{})
+ if plot:
+  if plot.growth>=1.:return "收获"
+  if tool=="pick":return "回收"
+  if plot.id=="" and tool!="can":return "播种"
+  return "浇水" if game.farm._needs_water(plot) else "查看"
+ var feature=W.feature(s,t.x,t.z)
+ if feature in W.TREES:return "砍伐"
+ if feature in game.farm.DEPOSITS:return "采矿"
+ if feature=="sign":return "指南"
+ if feature or W.protected_tile(s,t.x,t.z):return ""
+ if W.water(s,t.x,t.z) and tool not in game.farm.BLOCKS:return "钓鱼"
+ if tool=="pick":return "挖掘"
+ if tool in game.farm.BLOCKS or tool in game.farm.factory.machines or tool=="fence":return "放置"
+ if tool in ["hoe","seed"] and W.terrain(s,t.x,t.z) in ["grass","sand","path"]:return "开垦"
+ return ""
+
+func nearest(tool,job="",seen={}):
  var p=s.player
+ var origin=Vector2(p.x,p.z)
+ var heading=Vector2(sin(p.face),cos(p.face))
+ if mode==1:
+  # First person uses the same picking ray and reach as a direct touch.
+  # Never start an action on something behind the player.
+  var aim=pick(get_viewport().get_visible_rect().get_center())
+  if aim and not seen.has(aim.k):
+   var intended=verb(aim,tool)
+   if intended and (not job or job==intended):return aim
+  if not job:return {}
+  heading=Vector2(-sin(yaw),-cos(yaw))
  var best=-100.
  var result={}
+ var people_at={}
+ if s.planet==0:
+  for n in LOC:people_at[W.key(LOC[n].x,LOC[n].z)]=n
+  for n in animals:
+   var a=animals[n].position
+   people_at[W.key(roundi(a.x),roundi(a.z))]=n
  for i in range(-3,4):
   for j in range(-3,4):
    var x=roundi(p.x)+i
    var z=roundi(p.z)+j
-   var dist=Vector2(x-p.x,z-p.z).length()
-   if dist<.55 or dist>3.4:continue
+   var delta=Vector2(x,z)-origin
+   var dist=delta.length()
+   if dist<.48 or dist>3.45:continue
+   if mode==1 and (delta.dot(heading)<dist*.6 or not camera.is_position_in_frustum(Vector3(x,W.height(s,x,z)+.32,z))):continue
    var k=W.key(x,z)
-   var f=W.feature(s,x,z)
-   var bed=s.plots.get(k,{})
-   var value=0.
-   var who=""
-   if s.planet==0:
-    for n in LOC:
-     if LOC[n].x==x and LOC[n].z==z:who=n
-   if tool=="hoe":
-    value=10 if bed.get("growth",0)>=1 else 7 if bed and not bed.id else 6 if s.machines.has(k) or who else 4 if bed and not bed.wet else 0
-   elif tool=="can" and bed and not bed.wet and bed.growth<1:value=10
-   elif tool=="seed" and bed and not bed.id:value=10
-   elif tool=="axe" and f in W.TREES:value=10
-   elif tool=="pick" and f!="":value=8
-   elif tool not in ["pick","axe","can","seed"] and not f and not bed and not W.protected_tile(s,x,z) and not s.machines.has(k):value=6
-   var score=value-dist+Vector2(x-p.x,z-p.z).normalized().dot(Vector2(sin(p.face),cos(p.face)))
+   if seen.has(k):continue
+   var target={"x":x,"z":z,"k":k,"who":people_at.get(k,"") if not s.plots.has(k) and not s.machines.has(k) else "","building":W.building(s,x,z)}
+   var action=verb(target,tool)
+   if not action or (job and job!=action):continue
+   var weight=0.
+   match action:
+    "收获":weight=10. if tool=="hoe" else 5.
+    "浇水":weight=12. if tool=="can" else 4.
+    "播种":weight=12. if tool=="seed" else 7.
+    "开垦":weight=2.
+    "采矿":weight=12. if tool=="pick" else 3.
+    "砍伐":weight=12. if tool=="axe" else 3.
+    "放置":weight=12.
+    "挖掘":weight=6.
+    "回收":weight=8. if s.machines.has(k) or s.props.has(k) else 2.
+    "查看":weight=1.
+    "指南":weight=2.
+    _:weight=6.
+   var score=weight-dist+delta.normalized().dot(heading)*1.48
    if score>best:
     best=score
-    result={"x":x,"z":z,"k":k,"y":W.height(s,x,z),"who":who,"building":W.building(s,x,z)}
+    result=target
+ if result:result.y=W.height(s,result.x,result.z)
  return result
 
-func move_player(axis:Vector2,jump:bool,fast:bool,dt:float,multiplier=1.):
+var buffer=0.
+var coyote=0.
+func move_player(axis:Vector2,jump:bool,fast:bool,dt:float,multiplier=1.,analog=false):
  var p=s.player
  axis=axis.limit_length(1.).rotated(-yaw)
- var delta=axis*minf(.39,(6.25 if fast else 4.05)*dt*multiplier)
- moving=axis.length()>.08
+ var drive=axis.length()
+ var sprint=1. if fast else (smoothstep(.61,.96,drive) if analog else 0.)
+ var speed=lerpf(4.05,6.25,sprint)*multiplier
+ moving=drive>.025
  if moving:
-  for i in 2:
-   var x=clampf(p.x+(delta.x if i==0 else 0.),-1000000.,1000000.)
-   var z=clampf(p.z+(delta.y if i==1 else 0.),-1000000.,1000000.)
-   if W.height(s,roundi(x),roundi(z))<=ground+1.04 and not W.solid(s,roundi(x),roundi(z)):
-    p.x=x
-    p.z=z
+  var delta=axis*(speed*dt)
+  var steps=maxi(1,ceili(delta.length()/.36))
+  delta/=steps
+  for n in steps:
+   for i in 2:
+    var x=clampf(p.x+(delta.x if i==0 else 0.),-1000000.,1000000.)
+    var z=clampf(p.z+(delta.y if i==1 else 0.),-1000000.,1000000.)
+    if W.height(s,roundi(x),roundi(z))<=ground+1.04 and not W.solid(s,roundi(x),roundi(z)):
+     p.x=x
+     p.z=z
   p.face=atan2(axis.x,axis.y)
-  step+=dt*(14 if fast else 10)
+  step+=dt*lerpf(4.,14.,drive)*(.78+.22*sprint)
  var h=W.height(s,roundi(p.x),roundi(p.z))
- if jump and ground<=h+.04:
+ buffer=.13 if jump else buffer-dt
+ coyote=.105 if ground<=h+.035 and speed_y<=0 else coyote-dt
+ if buffer>0. and coyote>0.:
   speed_y=6.6
+  buffer=0.
+  coyote=0.
   game.audio.sound("jump")
  speed_y-=18.*dt
  ground+=speed_y*dt
@@ -555,7 +698,8 @@ func dress():
 func pose(actor,p,y,ang,stride,action=0.):
  actor.position=Vector3(p.x,y+absf(stride)*.14,p.z)
  actor.rotation.y=ang
- actor.get_child(0).position.y=sin(time*2.6)*.016
+ actor.get_child(0).position.y=sin(time*2.6)*.013
+ actor.get_child(0).rotation.z=stride*.058
  actor.get_child(1).rotation.x=stride
  actor.get_child(2).rotation.x=-.33-stride*.4-action
  actor.get_child(3).rotation.x=-stride
@@ -610,12 +754,14 @@ func environment(dt):
  var weather=game.farm.weather()
  var clouds={"rain":1.,"snow":.75,"cloud":.4}.get(weather,0.)
  var night=1.-light
+ palette.light(light,clouds,time)
  var p=hero.position
  sun.light_energy=(.088+light*.434)*(1.-clouds*.59)
  sun.light_color=Color("ffae62").lerp(Color("fff2d6"),light)
  env.ambient_light_color=Color("869ff7").lerp(Color("fff4ed"),light)
  env.ambient_light_energy=.24+light*.28
- env.fog_light_color=Color("253868").lerp(Color("c0ebff").lerp(Color("a5becb"),clouds),light)
+ var haze=[Color("ccf1ff"),Color("ffe6f4"),Color("ffd7a7")][s.planet]
+ env.fog_light_color=Color("2f4079").lerp(haze,light).lerp(Color("ffd597"),3.26*night*light).lerp(Color("97accc"),clouds*(.24+.48*light))
  sky.set_shader_parameter("daylight",light)
  sky.set_shader_parameter("twilight",4.*light*night)
  sky.set_shader_parameter("phase",time)
@@ -627,6 +773,14 @@ func environment(dt):
  flash.light_energy=night*2.5
  var snow=weather=="snow"
  bit_count=0
+ if title and home.visible:
+  for j in 24:
+   var u=fposmod(time*.16+W.rand_at(j,17),1.)
+   var x=-5.+W.rand_at(j,4)*10.+sin(time*.87+j)*.72
+   var z=-4.8+W.rand_at(j,6)*8.
+   var y=4.8-u*4.67
+   var size=.052+.031*cos(time*1.1+j)
+   bit(Vector3(x,y,z),Vector3(size,.029,size*.77),Color("fff6dc" if j%3==0 else "ff9baf"))
  if home.visible:
   for j in 6:
    var f=fposmod(time*.21+j/6.,1.)
@@ -663,9 +817,14 @@ func advance(dt):
  camera_move()
  var p=s.player
  pose(hero,p,ground,p.face,sin(step)*.57 if moving else 0.,sin(swing*8.49)*1.2)
+ if title:
+  hero.rotation.y=.09+sin(time*.73)*.12
+  hero.get_child(0).rotation.z=.035*sin(time*1.73)
+  hero.get_child(1).rotation.z=.15+.07*sin(time*2.1)
  swing=maxf(0.,swing-dt)
  rotor.rotation.z=-time*.265-.55
  for id in people:
+  people[id].visible=not title
   people[id].rotation.y=sin(time*.44+LOC[id].x)*.49
   people[id].position.y=sin(time*1.9+LOC[id].z)*.025
  for id in animals:
@@ -673,6 +832,12 @@ func advance(dt):
   var f=time*.54+ANIMALS[id].x
   a.position=ANIMALS[id]+Vector3(sin(f)*.38,.034+abs(sin(f*4))*.041,cos(f)*.31)
   a.rotation.y=1.18+cos(f)*2.
+  if title and id in ["chick","cat"]:
+   a.position=Vector3(.96,.02,1.43) if id=="chick" else Vector3(-1.21,.02,1.54)
+   a.rotation.y=-.3 if id=="chick" else .63
+   a.position.y+=maxf(0.,sin(time*3.8+f))*.09
+   a.rotation.z=sin(time*3.)*.05
+  elif not title:a.rotation.z=0.
  cursor.visible=not focus.is_empty() and not title
  if cursor.visible:
   cursor.position=Vector3(focus.x,focus.y+(.063 if s.plots.has(focus.k) else .01),focus.z)
@@ -720,7 +885,7 @@ func build_details():
    needle.position=Vector3(0,4.98,1.48+.033*i)
    clock_hands.append(needle)
  var fest=[]
- var palette=["ed5c4c","ffc857","45c3b1","ffdb96","f292aa"]
+ var pennants=["ed5c4c","ffc857","45c3b1","ffdb96","f292aa"]
  for iz in [-7,-2]:
   for x in [-6,6]:
    put(fest,x,1.65,iz,.113,3.3,.113,"7b4930")
@@ -731,8 +896,8 @@ func build_details():
    var x=ratio*12.-6.
    put(fest,x,y,iz,.317,.042,.041,"684939")
    if j%2:
-    put(fest,x,y-.13,iz,.315,.26,.038,palette[int(j/2)%5])
-    put(fest,x,y-.304,iz,.16,.102,.038,palette[int(j/2)%5])
+    put(fest,x,y-.13,iz,.315,.26,.038,pennants[int(j/2)%5])
+    put(fest,x,y-.304,iz,.16,.102,.038,pennants[int(j/2)%5])
  garlands=batch(home,fest)
  palm=Node3D.new()
  camera.add_child(palm)

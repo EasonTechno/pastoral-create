@@ -1,129 +1,306 @@
 extends "res://src/frontend.gd"
-
+## The HUD owns visuals and hit targets. Pointer capture and gesture arbitration
+## live in the input controller, so every thumb follows the same path.
+const Ornament=preload("res://src/hud_art.gd")
 const KEYS=["1","2","3","4","5","6","7","8"]
 const DIRECTION=["南","东","北","西"]
 const SHORTCUT={"bag":"I","market":"M","craft":"T","map":"G","help":"H","book":"J","settings":"Esc","breed":"B"}
+const NAV_TITLE={"bag":"背包","craft":"制作","market":"集市","friends":"伙伴","book":"手记","map":"地图","online":"联机","settings":"设置","room":"房间"}
+const INK="203f43"
+const PAPER="fff5d9"
+const PALE="fffbe9"
+const GLASS="153638e8"
+const STICK_AT=Vector2(60,-253)
+const STICK_SIZE=188.
+const KNOB_SIZE=84.
+const KNOB_TRAVEL=58.
+const ACTION_ICON={
+ "收获":"wheat","播种":"seed","浇水":"can","开垦":"hoe","砍伐":"axe","挖掘":"pick","采矿":"pick",
+ "回收":"pick","钓鱼":"fish","放置":"craft","交谈":"friends","喂食":"friends","集市":"market",
+ "手记":"book","制作":"craft","农舍":"home","管理":"settings","查看":"hand","指南":"book"}
 
 var focus_delay=0.
+var _icons={}
+var _springs={}
+var _pressed={}
+var hud_targets={}
+var _hud_callbacks={}
+var _plates={}
+var _label_side
+var _icon_side
 
-func build_hud():
- var clock=ui.panel(base,ui.frame("ffe6aafc","663e27",14,3,5,11))
- ui.anchor(clock,0,0,0,0,22,18,290,124)
- clock.mouse_default_cursor_shape=Control.CURSOR_POINTING_HAND
- clock.gui_input.connect(func(e):
-  if pressed(e):open("home"))
- var col=ui.v(clock,3)
- var top=ui.h(col,8)
- hud.sky=ui.sprite(top,"sun",40)
- hud.day=ui.label(top,"",21)
- ui.space(top)
- hud.time=ui.label(top,"",23,"365c50")
- var lower=ui.h(col,4)
- ui.sprite(lower,"energy",27)
+func _art(parent,id):
+ var node=Ornament.new(id)
+ parent.add_child(node)
+ ui.anchor(node,0,0,1,1)
+ return node
+
+func _button(parent,id:String,callback:Callable):
+ var b=Button.new()
+ b.focus_mode=Control.FOCUS_NONE
+ b.mouse_default_cursor_shape=Control.CURSOR_POINTING_HAND
+ var empty=StyleBoxEmpty.new()
+ for k in ["normal","hover","pressed","focus","disabled"]:
+  b.add_theme_stylebox_override(k,empty)
+ if not touch and id in PAGES:b.set_meta("tip",PAGES[id][1]+"   "+SHORTCUT.get(id,""))
+ hud_targets[id]=b
+ _hud_callbacks[id]=callback
+ b.pressed.connect(callback,CONNECT_DEFERRED if ui.defer_buttons else 0)
+ b.button_down.connect(hud_press.bind(id,true))
+ b.button_up.connect(hud_press.bind(id,false))
+ parent.add_child(b)
+ return b
+
+func _framed(button,normal,down):
+ button.add_theme_stylebox_override("normal",normal)
+ button.add_theme_stylebox_override("hover",normal)
+ button.add_theme_stylebox_override("pressed",down)
+
+func _icon(parent,id,size,x,y):
+ var node=ui.sprite(parent,id,size)
+ ui.anchor(node,.5,.5,.5,.5,x-size*.5,y-size*.5,x+size*.5,y+size*.5)
+ return node
+
+func _badge(parent,id,size,x,y):
+ var node=_icon(parent,id,size,x,y)
+ node.texture=_badges.get_badge(id,ui)
+ node.texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+ return node
+
+func _center(parent,text,size,col,y,height):
+ var l=ui.center(ui.label(parent,text,size,col))
+ l.clip_text=true
+ ui.anchor(l,0,.5,1,.5,0,y-height*.5,0,y+height*.5)
+ return l
+
+func _clock():
+ var clock=_button(base,"home",open.bind("home"))
+ ui.anchor(clock,0,0,0,0,20,18,334,109)
+ var paper=Panel.new()
+ paper.mouse_filter=Control.MOUSE_FILTER_IGNORE
+ clock.add_child(paper)
+ paper.add_theme_stylebox_override("panel",ui.frame(PAPER,INK,23,2,3,0))
+ ui.anchor(paper,0,0,1,1,26,2,0,-1)
+ hud.dial=_art(clock,"clock")
+ hud.sky=_badge(clock,"sun",47,0,0)
+ ui.anchor(hud.sky,0,0,0,0,22,22,69,69)
+ hud.day=ui.label(clock,"",22,INK)
+ ui.anchor(hud.day,0,0,0,0,105,6,203,42)
+ hud.time=ui.label(clock,"",24,"1d6e65")
+ hud.time.horizontal_alignment=HORIZONTAL_ALIGNMENT_RIGHT
+ ui.anchor(hud.time,0,0,0,0,202,6,295,42)
+ _badge(clock,"energy",26,-47,16)
  var meter=ProgressBar.new()
  meter.show_percentage=false
- lower.add_child(meter)
- meter.custom_minimum_size=Vector2(92,19)
- meter.size_flags_vertical=Control.SIZE_SHRINK_CENTER
- meter.add_theme_stylebox_override("background",ui.frame("6b4636","6b4636",6,0,0,0))
- meter.add_theme_stylebox_override("fill",ui.frame("76c853","387545",6,2,0,0))
+ meter.mouse_filter=Control.MOUSE_FILTER_IGNORE
+ clock.add_child(meter)
+ ui.anchor(meter,0,0,0,0,120,54,173,70)
+ meter.add_theme_stylebox_override("background",ui.frame("345357",INK,8,0,0,0))
+ meter.add_theme_stylebox_override("fill",ui.frame("63c896","21625b",8,2,0,0))
  hud.power=meter
- hud.num=ui.label(lower,"",16,"477144")
- ui.space(lower)
- ui.sprite(lower,"coin",27)
- hud.money=ui.label(lower,"",19)
- var list=ui.h(base,6)
- list.alignment=BoxContainer.ALIGNMENT_END
- ui.anchor(list,1,0,1,0,-938,17,-22,97)
- for id in ["bag","craft","market","book","friends","map","room" if net.room else "online","settings"]:
-  var ico=PAGES[id][0] if id!="online" else "cloud"
-  var name_hint={"bag":"背包","craft":"制作","market":"集市","friends":"伙伴","book":"手记","map":"地图","online":"联机","settings":"设置","room":"房间"}[id]
-  var b=ui.btn(list,"",open.bind(id),"","cream" if id not in ["online","room","settings"] else "green",76 if touch else 70,80)
-  var icon=ui.sprite(b,ico,40)
-  ui.anchor(icon,.5,0,.5,0,-21,6,21,48)
-  var l=ui.center(ui.label(b,name_hint,17,"59351f" if id not in ["online","room","settings"] else "fff9d2"))
-  ui.anchor(l,0,0,1,0,0,46,0,73)
-  if not touch:b.set_meta("tip", PAGES[id][1]+"   "+SHORTCUT.get(id,""))
- var quest=ui.btn(base,"",open.bind("book"),"","glass",299,80)
- ui.anchor(quest,0,0,0,0,22,133,321,213)
- hud.badge=ui.sprite(quest,"book",32)
- ui.anchor(hud.badge,0,0,0,0,11,8,43,40)
- hud.task=ui.label(quest,"",19,"ffdb80")
- ui.anchor(hud.task,0,0,1,0,51,8,-12,37)
- hud.progress=ui.label(quest,"",16,"fdf0d6")
- ui.anchor(hud.progress,0,0,1,0,14,40,-12,68)
- for item in [hud.task,hud.progress]:
-  item.clip_text=true
-  item.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
- var panel=ui.panel(base,ui.frame("5a372bf6","382723",15,3,5,9))
- ui.anchor(panel,.5,1,.5,1,-335,-119,335,-20)
- var keys=ui.h(panel,5)
+ hud.num=ui.label(clock,"",16,INK)
+ ui.anchor(hud.num,0,0,0,0,178,45,213,76)
+ _badge(clock,"coin",26,69,16)
+ hud.money=ui.label(clock,"",18,"894724")
+ ui.anchor(hud.money,0,0,0,0,242,43,309,78)
+
+func _quest():
+ var q=_button(base,"quest",open.bind("book"))
+ ui.anchor(q,0,0,0,0,24,122,334,196)
+ _framed(q,ui.frame(GLASS,INK,18,1,2,0),ui.frame("356f62",INK,18,1,1,0))
+ _art(q,"quest")
+ hud.badge=_badge(q,"book",32,0,0)
+ ui.anchor(hud.badge,0,.5,0,.5,16,-16,48,16)
+ hud.task=ui.label(q,"",20,"ffdb80")
+ ui.anchor(hud.task,0,0,1,0,63,4,-28,37)
+ hud.progress=ui.label(q,"",17,PALE)
+ ui.anchor(hud.progress,0,0,1,0,63,34,-28,64)
+ for l in [hud.task,hud.progress]:
+  l.clip_text=true
+  l.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
+
+func _navigation():
+ var order=["bag","craft","market","book","friends","map","room" if net.room else "online","settings"]
+ for i in order.size():
+  var id=order[i]
+  var left=-102-(order.size()-1-i)*82
+  var b=_button(base,id,open.bind(id))
+  ui.anchor(b,1,0,1,0,left,12,left+81,104)
+  _plates[id]=_art(b,"nav")
+  ui.anchor(_plates[id],.5,0,.5,0,-31,1,31,63)
+  _icons[id]=_badge(b,id,36,0,-14)
+  outline(_center(b,NAV_TITLE[id],18,PALE,29,33),6,INK)
+
+func _slot_lane():
+ # Width follows the safe area, without pushing the outermost slots into
+ # either thumb cluster. A fixed upper bound keeps the tools close on tablets.
+ var bar=Panel.new()
+ bar.mouse_filter=Control.MOUSE_FILTER_IGNORE
+ base.add_child(bar)
+ bar.add_theme_stylebox_override("panel",ui.frame("173d41e8",INK,23,2,3,7))
+ var fit=func():
+  var w=clampf(base.size.x-594,464,704)
+  ui.anchor(bar,.5,1,.5,1,-w/2,-116,w/2,-18)
+ base.resized.connect(fit)
+ bar.tree_exiting.connect(func():base.resized.disconnect(fit),CONNECT_ONE_SHOT)
+ fit.call()
+ var keys=ui.h(bar,5)
+ keys.mouse_filter=Control.MOUSE_FILTER_IGNORE
+ ui.anchor(keys,0,0,1,1,8,7,-8,-9)
  for i in hotbar.size():
-  var b=ui.fill(ui.btn(keys,"",switch_slot.bind(i),"","plain",75,79))
-  var picture=ui.sprite(b,hotbar[i],51)
-  ui.anchor(picture,.5,.5,.5,.5,-25,-27,26,24)
+  var b=ui.fill(_button(keys,"slot"+str(i),switch_slot.bind(i)))
+  var active=_art(b,"active")
+  var picture=_icon(b,hotbar[i],50,0,-1)
+  _icons["slot"+str(i)]=picture
   if not touch:
-   var key=ui.label(b,KEYS[i],15,"815334")
+   var key=ui.label(b,KEYS[i],15,"785134")
    ui.anchor(key,0,0,0,0,6,0,23,21)
-  var count=outline(ui.label(b,"",16,"fff7d9"),5)
+  var count=outline(ui.label(b,"",18,PALE),5,INK)
   count.horizontal_alignment=HORIZONTAL_ALIGNMENT_RIGHT
-  ui.anchor(count,0,1,1,1,0,-32,-7,-5)
-  key_buttons.append([b,picture,count])
- var badge=ui.panel(base,ui.frame("253638ec","172929",10,2,1,12))
- ui.anchor(badge,.5,1,.5,1,-137,-165,137,-122)
- hud.tool=ui.center(ui.label(badge,"",17,"fff0bf"))
- badge.gui_input.connect(func(e):
-  if pressed(e):
-   if tool in farm.factory.machines:rotate_machine()
-   else:open("seeds" if tool=="seed" else "bag"))
+  ui.anchor(count,0,1,1,1,0,-31,-6,-4)
+  key_buttons.append([b,picture,count,active])
+ var tag=_button(base,"tool",_tool_action)
+ ui.anchor(tag,.5,1,.5,1,-122,-171,122,-118)
+ _framed(tag,ui.frame(GLASS,INK,20,1,2,0),ui.frame("286862",INK,19,1,1,0))
+ hud.tool=_center(tag,"",18,PALE,-1,34)
+
+func _tool_action():
+ if tool in farm.factory.machines:rotate_machine()
+ else:open("seeds" if tool=="seed" else "bag")
+
+func _round_button(id,center:Vector2,width:float,callback):
+ var b=_button(base,id,callback)
+ var r=width*.5
+ ui.anchor(b,1,1,1,1,center.x-r,center.y-r,center.x+r,center.y+r)
+ _plates[id]=_art(b,id)
+ return b
+
+func _touch_controls():
+ hud.action=_round_button("action",Vector2(-103,-131),138,interact)
+ hud.action_icon=_badge(hud.action,"hand",44,0,-16)
+ _icons.action=hud.action_icon
+ hud.action_label=_center(hud.action,"行动",22,"593622",21,36)
+ hud.jump=_round_button("jump",Vector2(-238,-86),102,jump)
+ _center(hud.jump,"跳跃",18,PALE,12,31)
+ var eye=_round_button("view",Vector2(-75,-266),82,cycle_view)
+ _center(eye,"视角",16,PALE,13,26)
+ hud.side=_round_button("side",Vector2(-220,-205),82,side_action)
+ _icon_side=_badge(hud.side,"book",25,0,-10)
+ _label_side=_center(hud.side,"指南",16,PALE,13,26)
+ stick_base=_art(base,"stick")
+ ui.anchor(stick_base,0,1,0,1,STICK_AT.x,STICK_AT.y,STICK_AT.x+STICK_SIZE,STICK_AT.y+STICK_SIZE)
+ stick_tip=_art(stick_base,"knob")
+ ui.anchor(stick_tip,0,0,0,0,52,52,136,136)
+
+func _desk_controls():
  var control=ui.h(base,7)
  control.alignment=BoxContainer.ALIGNMENT_END
  ui.anchor(control,1,1,1,1,-294,-82,-24,-22)
- ui.btn(control,"视角" if touch else "视角 V",cycle_view,"map","glass",115,60)
+ ui.btn(control,"视角 V",cycle_view,"map","glass",115,60)
  hud.side=ui.btn(control,"指南",side_action,"book","glass",133,60)
- if touch:
-  hud.jump=ui.btn(base,"跳跃",jump,"","green",90,78)
-  ui.anchor(hud.jump,1,1,1,1,-245,-179,-155,-101)
-  hud.action=ui.btn(base,"行动",interact,"hand","gold",125,100)
-  ui.anchor(hud.action,1,1,1,1,-145,-213,-20,-113)
-  stick_base=Panel.new()
-  stick_base.add_theme_stylebox_override("panel",ui.frame("18333280","fff4c5c9",90,4,0,0))
-  stick_base.mouse_filter=Control.MOUSE_FILTER_STOP
-  base.add_child(stick_base)
-  ui.anchor(stick_base,0,1,0,1,55,-235,235,-55)
-  stick_tip=Panel.new()
-  stick_tip.mouse_filter=Control.MOUSE_FILTER_IGNORE
-  stick_tip.add_theme_stylebox_override("panel",ui.frame("ffecadcf","61412ac7",44,3,3,0))
-  stick_base.add_child(stick_tip)
-  ui.anchor(stick_tip,0,0,0,0,46,46,134,134)
-  stick_base.gui_input.connect(joystick)
- else:
-  var hints=ui.panel(base,ui.frame("213536df","192a2b",10,2,1,13))
-  ui.anchor(hints,0,1,0,1,22,-94,290,-22)
-  var lines=ui.v(hints,0)
-  hud.hint=ui.label(lines,"",17,"ffdf92")
-  hud.sub=ui.label(lines,"",16,"fff3cf")
+ var hints=ui.panel(base,ui.frame(GLASS,INK,14,1,2,13))
+ ui.anchor(hints,0,1,0,1,22,-94,290,-22)
+ var lines=ui.v(hints,0)
+ hud.hint=ui.label(lines,"",17,"ffdf92")
+ hud.sub=ui.label(lines,"",16,"fff3cf")
+
+func build_hud():
+ hud_targets.clear()
+ _hud_callbacks.clear()
+ _plates.clear()
+ _icons.clear()
+ _springs.clear()
+ _pressed.clear()
+ _clock()
+ _quest()
+ _navigation()
+ _slot_lane()
+ if touch:_touch_controls()
+ else:_desk_controls()
  hud_update()
 
-func pressed(e):
- return e is InputEventMouseButton and e.button_index==MOUSE_BUTTON_LEFT and e.pressed
+func hud_touch_at(pos:Vector2)->String:
+ if not playing or not base.visible or page:return ""
+ for id in hud_targets:
+  var b=hud_targets[id]
+  if not is_instance_valid(b) or b.disabled:continue
+  var rect=b.get_global_rect()
+  # Do not let any point between two tools fall through to the world.
+  if id.begins_with("slot"):
+   rect=rect.grow_individual(8. if id=="slot0" else 2.,7.,8. if id=="slot7" else 3.,9.)
+  elif id in NAV_TITLE:rect=rect.grow_side(SIDE_RIGHT,1.)
+  if rect.has_point(pos):return id
+ return ""
+
+func hud_press(id:String,down:bool):
+ var b=hud_targets.get(id)
+ if not is_instance_valid(b) or _pressed.get(id,false)==down:return
+ _pressed[id]=down
+ if _plates.has(id):_plates[id].press(down)
+ b.modulate=Color("ffefcc") if down else Color.WHITE
+ if _icons.has(id):
+  var icon=_icons[id]
+  if _springs.has(id):_springs[id].kill()
+  icon.pivot_offset=icon.size*.5
+  if down:
+   icon.scale=Vector2.ONE*.86
+  else:
+   var spring=icon.create_tween()
+   spring.tween_property(icon,"scale",Vector2.ONE,.16).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+   _springs[id]=spring
+
+func hud_trigger(id:String):
+ if not playing or page or not base.visible or confirm.get_child_count():return
+ var b=hud_targets.get(id)
+ if is_instance_valid(b) and not b.disabled:_hud_callbacks[id].call()
+
+func hud_action_hint(text:String):
+ var l=hud.get("action_label")
+ if not is_instance_valid(l):return
+ if text.is_empty():text="行动"
+ if l.text!=text:
+  l.text=text
+  var image_id=ACTION_ICON.get(text,"hand")
+  hud.action_icon.texture=_badges.get_badge(image_id,ui)
+  hud.action_icon.texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS if _badges.ART.has(image_id) else CanvasItem.TEXTURE_FILTER_NEAREST
+
+func stick_draw(center_global:Vector2,axis:Vector2,active:bool):
+ if not is_instance_valid(stick_tip):return
+ var dir=axis.limit_length() if active else Vector2.ZERO
+ if active:stick_base.position=base.get_global_transform().affine_inverse()*center_global-Vector2.ONE*STICK_SIZE*.5
+ else:stick_base.position=STICK_AT+Vector2(0,base.size.y)
+ stick_base.steer(dir,active)
+ stick_tip.steer(dir,active)
+ stick_tip.position=Vector2.ONE*(STICK_SIZE-KNOB_SIZE)*.5+dir*KNOB_TRAVEL
+
+func _coins(n:float)->String:
+ if n<100000:return str(int(n))
+ if n<1000000:return "%.1f万"%(n/10000.)
+ if n<100000000:return "%d万"%int(n/10000.)
+ return "%.1f亿"%(n/100000000.)
 
 func hud_update():
  if not playing or hud.is_empty():return
  var s=farm.s
  var sky=farm.weather()
- hud.sky.texture=ui.texture("moon" if farm.daylight()<.12 else ("cloud" if sky=="snow" else sky))
+ hud.sky.texture=_badges.get_badge("moon" if farm.daylight()<.12 else ("cloud" if sky=="snow" else sky),ui)
  hud.day.text="%s  %d 日"%[farm.seasons[farm.season()],int(s.day-1)%7+1]
  hud.time.text="%02d:%02d"%[int(s.hour),int(s.hour*60)%60]
- hud.money.text=str(int(s.money)) if s.money<100000 else "%.1f万"%(s.money/10000.)
+ hud.money.text=_coins(s.money)
+ hud.dial.dial(fposmod(s.hour,24.)/24.)
  hud.power.value=s.energy
  hud.num.text=str(int(s.energy))
  var task=story.focus(s)
  hud.task.text=("可领取  ·  " if task.get("ready",false) else "")+task.get("title","山谷漫游")
  hud.progress.text=task.get("progress","今日的风吹向何处？")
- hud.badge.texture=ui.texture("trophy" if task.get("ready",false) else "book")
- hud.side.text=("转向" if touch else "转向 R") if tool in farm.factory.machines else ("指南" if touch else "指南 H")
- hud.side.icon=ui.texture("gear" if tool in farm.factory.machines else "book")
+ hud.badge.texture=_badges.get_badge("trophy" if task.get("ready",false) else "book",ui)
+ var turn=tool in farm.factory.machines
+ if hud.has("action"):
+  _label_side.text="转向" if turn else "指南"
+  _icon_side.texture=_badges.get_badge("settings" if turn else "book",ui)
+ else:
+  hud.side.text="转向 R" if turn else "指南 H"
+  hud.side.icon=ui.texture("gear" if turn else "book")
  var held="seed_"+s.seed if tool=="seed" else tool
  var caption=farm.items[held].name
  if tool in farm.factory.machines:caption+="  ·  朝"+DIRECTION[int(s.dir)]
@@ -134,7 +311,10 @@ func hud_update():
   var b=key_buttons[i][0]
   var id=hotbar[i] if i!=2 else "seed_"+s.seed
   var is_on=selected==i
-  b.add_theme_stylebox_override("normal",ui.frame("ffbe43" if is_on else "ffecbd","fff8cf" if is_on else "aa6639",9,4 if is_on else 2,4,6))
+  if not b.has_meta("active") or b.get_meta("active")!=is_on:
+   b.set_meta("active",is_on)
+   _framed(b,ui.frame("ffc255" if is_on else "fff3d4f5",PALE if is_on else "c79558",16,3 if is_on else 1,3,0),ui.frame("ffce64",PALE,16,2,1,0))
+   key_buttons[i][3].state(is_on)
   key_buttons[i][1].texture=ui.texture(id)
   key_buttons[i][2].text=str(int(s.inv.get(id,0))) if i in [2,5,6,7] else ""
   b.set_meta("tip", farm.items[id].name if not touch else "")
@@ -187,4 +367,3 @@ func cycle_view():
 
 func jump():jump_request=true
 func interact():pass
-func joystick(_e):pass
