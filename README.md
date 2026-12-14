@@ -4,6 +4,10 @@
 
 这是从空白目录编写的 v2 独立版本。界面、体素模型、天空、音效、音乐和像素图标均为本版制作。前端只需要 WebGL 2 浏览器。Three.js r175 随仓库提供，日常运行无需安装依赖或构建。
 
+## 即刻试玩
+
+下载 [Pastoral-Create-v2.html](play/Pastoral-Create-v2.html) 后，用支持 WebGL 2 的浏览器打开。GitHub 文件页右上角的下载按钮会保存原文件。单文件版无需联网，支持本地保存、导入和导出。浏览器和文件路径可能影响本机存档的可见性，换设备前请导出。云存档和手机安装请使用下方的服务器版。
+
 ## 启动
 
 使用 Node.js 20 或更新版本，在项目根目录运行以下命令。
@@ -49,6 +53,13 @@ node tools/version.js check
 ```
 
 改动公开资源后运行 refresh，离线缓存版本由文件内容决定。已安装的旧版本须关闭全部标签并重新打开以完成更新。
+
+如果要更新 play/ 中的单文件版，使用以下可选构建步骤。分发文件与服务器版使用同一套源代码。
+
+```sh
+npm install --no-save --package-lock=false esbuild@0.28.2
+node tools/standalone.js
+```
 
 可选浏览器验收需要 Playwright 及 Chromium，截图目录可以省略。
 
