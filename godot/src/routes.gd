@@ -136,7 +136,7 @@ func render(a,_page,body):
   var strip=u.h(maps,7)
   for x in 4:
    var i=y*4+x
-   print_tile(u,strip,i,PLACES[i][0]+("  ✓" if mask(s,i)==7 else ""),choose.bind(a,i),134,125,i==selected)
+   print_tile(u,strip,i,PLACES[i][0]+("  ✓" if mask(s,i)==7 else ""),choose.bind(a,i),int(a.mobile_width()*.152) if a.touch else 134,159 if a.touch else 125,i==selected)
  var bottom=u.h(maps)
  u.label(bottom,"已复苏  %d / 12"%int(s.stats.get("wonder",0)),18,"28574b")
  u.space(bottom)

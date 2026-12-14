@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 set -euo pipefail
-# Verify the public 6.0.0 APK. Requires Android build-tools 35, JDK and Python 3.
+# Verify the public 6.1.0 APK. Requires Android build-tools 35, JDK and Python 3.
 file=${1:?Usage: tools/verify-android.sh signed-release.apk}
 sig=6d41b6bc7c53ba524b18f940634f76fd7754e3b0285560d9e0424845fc7cac5f
 zipalign -c -P 16 4 "$file"
@@ -18,7 +18,7 @@ def dump(command, *options):
     return subprocess.check_output(['aapt2','dump',command,str(apk),*options], text=True)
 info = dump('badging')
 print(info.splitlines()[0])
-assert info.startswith("package: name='com.clockwork.farm5' versionCode='61' versionName='6.0.0' ")
+assert info.startswith("package: name='com.clockwork.farm5' versionCode='62' versionName='6.1.0' ")
 for name in ('INTERNET','VIBRATE'):
     assert f"uses-permission: name='android.permission.{name}'" in info
 manifest = dump('xmltree','--file','AndroidManifest.xml')

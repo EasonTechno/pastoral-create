@@ -83,9 +83,9 @@ func render(a,_page,body):
    var col=u.v(strip,8)
    u.fill(col)
    var photo=[0,6,2,11][j]
-   R.print_tile(u,col,photo,["山谷物候","工艺图纸","风土人情","远行见闻"][j],turn.bind(a,[0,5,9,12][j],0),200,114)
+   R.print_tile(u,col,photo,["山谷物候","工艺图纸","风土人情","远行见闻"][j],turn.bind(a,[0,5,9,12][j],0),200,150 if a.touch else 114)
    for k in [[0,1,2,3],[5,6,7,8],[9,10,11],[4,12]][j]:
-    var b=u.btn(col,TITLES[k]+"  "+str(catalog[k].size()),turn.bind(a,k,0),ICONS[k],"cream",0,57)
+    var b=u.btn(col,TITLES[k]+"  "+str(catalog[k].size()),turn.bind(a,k,0),ICONS[k],"cream",0,66 if a.touch else 57)
     b.add_theme_font_size_override("font_size",18)
   u.label(body,"点分类翻阅，选条目直达工坊。居民篇章按阅读顺序解锁。",17,"75482b",true)
   return
@@ -112,6 +112,6 @@ func render(a,_page,body):
   var cat=hit[0]
   var available=a.journey.available(a.farm.s,LINKS[cat])
   var line=u.fill(u.h(grid,6))
-  var b=u.fill(u.btn(line,row[0],visit.bind(a,cat,row[1]),ICONS[cat] if available else "clock","cream" if available else "plain",0,58))
+  var b=u.fill(u.btn(line,row[0],visit.bind(a,cat,row[1]),ICONS[cat] if available else "clock","cream" if available else "plain",0,68 if a.touch else 58))
   b.clip_text=true
   b.add_theme_font_size_override("font_size",18)

@@ -14,138 +14,181 @@ const LOC = {"he":Vector3(-6,0,-2),"mo":Vector3(3,0,-7),"ting":Vector3(7,0,-4),
 const DARK = "38253a"
 const IVORY = "fff7d6"
 
-var swatch=[]
+const DISTRICT={
+ "qiao":["623b34","e19860","235b68","cc6530","a5e2dc","ae7751","3f7778",null,null,1.03],
+ "su":["753130","f9b481","387356","f3b440","f9d995","ba5331","4c8855",null,null,.945],
+ "lu":["493448","ecac77","a83c3f","407475","fff0d5","825644","894934",null,null,1.01],
+ "yu":["463052","f5be91","384f80","dc5740","f0bf68","836d8d","4c729b",null,null,.979]
+}
 
-func dress(v,id,tones=[],cap="",key=""):
- if tones.is_empty():tones=INK[id]
- swatch=tones
- skin=tones[1]
- hair=tones[0]
- cloth=tones[2]
- accent=tones[3]
- hat=tones[4]
- material=v.palette.figure
- var body=Node3D.new()
- v.home.add_child(body)
- body.name="Visitor_"+(key if key else id)
- body.scale=Vector3.ONE*tones[9]
- pivot=Vector3.ZERO
- _tunic(id)
- _face(id)
- _crown(cap if cap else id)
- _mount(body)
- for sign_ in [1,-1]:
-  pivot=Vector3(.329*sign_,.735,0)
-  oval(.315*sign_,.656,0,.115,.175,.132,cloth,9,.14*sign_,ROUND)
-  oval(.34*sign_,.53,0,.097,.083,.121,accent,9,0.,ROUND)
-  oval(.35*sign_,.424,.015,.084,.096,.09,skin)
-  oval(.31*sign_,.44,.079,.039,.05,.046,skin,6)
-  if id=="ma" and sign_==1:
-   for j in [-1,1]:
-    oval(.358,.303+.087*j,.078,.116,.037,.106,"7c3729",8)
-    oval(.358,.318,.078+.095*j,.012,.094,.013,"7c3729",6)
-   oval(.358,.299,.078,.097,.082,.093,hat,8,0.,ROUND)
-  _mount(body)
- for sign_ in [1,-1]:
-  pivot=Vector3(.129*sign_,.352,0)
-  _boot(sign_)
-  _mount(body)
- return body
+func dress(v,id,tones=[],cap="",key="",pin=-1):
+ if tones.is_empty():tones=DISTRICT[id] if id in DISTRICT else INK[id]
+ var actor=_fit(v.home,v.palette.figure,id,cap if cap else id,tones,pin)
+ actor.name="Visitor_"+(key if key else id)
+ actor.scale=Vector3.ONE*tones[9]
+ return actor
 
-func _mount(parent):
- var part=MeshInstance3D.new()
- var piece=_finish()
- part.position=piece[0]
- part.mesh=piece[1]
- parent.add_child(part)
+func _hat():
+ match crown:
+  "qiao":_clockmaker()
+  "su":_nursery()
+  "lu":_chef()
+  "yu":_post()
+  "he":_hairpin()
+  "mo":_engineer()
+  "ting":_frog()
+  "cen":_mariner()
+  "ma":_wool()
+  "xia":_stars()
+ if motif!=-1:
+  # The fair programme marks both cap and lapel with the same enamel sign.
+  var at={"he":Vector3(.376,1.366,.324),"mo":Vector3(-.391,1.381,.317),
+   "ting":Vector3(-.339,1.518,.367),"cen":Vector3(.328,1.524,.345),
+   "ma":Vector3(.325,1.443,.385),"xia":Vector3(-.309,1.492,.405)}
+  _badge(at[crown],.067)
 
-func _tunic(id):
- oval(0,.58,0,.288,.273,.221,cloth,14,0.,ROUND)
- oval(0,.453,0,.291,.054,.226,accent,13,0.,ROUND)
- oval(0,.593,.217,.155,.185,.024,IVORY if id in ["mo","he"] else cloth,10,0.,ROUND)
- for j in 3:
-  if id=="cen":oval(0,.515+.078*j,.234,.152,.018,.02,IVORY,10)
-  else:oval(0,.507+.086*j,.246,.022,.022,.013,hat,6)
- oval(0,.777,.01,.299,.071,.239,accent,15)
- oval(.121,.735,.221,.061,.121,.03,accent,9,.52,TUFT)
- if id in ["mo","ting","xia"]:
-  oval(0,.605,-.208,.236,.209,.115,"723b30",11,0.,ROUND)
-  oval(0,.65,-.232,.251,.144,.115,"b45d37",11,0.,ROUND)
-  oval(0,.604,-.347,.041,.041,.014,hat,7)
+func _clockmaker():
+ # Short stovepipe with a leather band, monocle and winding key.
+ oval(0,1.421,0,.525,.046,.5,"482638",25)
+ oval(0,1.448,0,.535,.041,.5,cloth,26)
+ _profile(Vector3(0,1.607,0),Vector3(.384,.22,.37),Vector3.ZERO,[
+  Vector2(-1.,1.),Vector2(.04,.979),Vector2(.858,1.08),Vector2(.97,1.03),Vector2(1.,.001)],edge,22)
+ oval(0,1.549,0,.403,.075,.393,"8b4129",21,0,ROUND)
+ for s in [-1,1]:
+  oval(0,1.55+.06*s,0,.404,.013,.393,GILT,22,0,CAMEO)
+  _stud(Vector3(s*.304,1.548,.252),.033,GILT)
+  _rim(Vector3(-.083+s*.058,1.899,-.086),.059,.017,GILT)
+ oval(-.083,1.847,-.086,.021,.089,.026,"c27935",8,0,ROUND)
+ _dial(Vector3(0,1.571,.419),.14)
+ _rim(Vector3(.16,1.087,.439),.111,.009,GILT)
+ _stroke(Vector3(.27,1.095,.441),Vector3(.401,.78,.292),Vector3(.306,.745,.056),.009,.009,GILT)
 
-func _face(id):
- oval(0,1.206,-.078,.492,.399,.416,hair,18)
- oval(0,1.135,.035,.453,.35,.395,skin,23,0.,ROUND)
+func _nursery():
+ # Upturned straw sunbonnet with a side knot and a spray of blossoms.
+ oval(0,1.417,0,.609,.069,.565,"9f5228",26)
+ oval(0,1.449,0,.614,.063,.571,hat,26)
+ oval(0,1.529,0,.454,.222,.43,hat,23,0,ROUND)
+ oval(0,1.529,0,.47,.067,.449,cloth,24,0,ROUND)
+ for s in [-1,1]:
+  _stroke(Vector3(.336,1.525,.314),Vector3(.389+s*.094,1.637,.352),Vector3(.409+s*.132,1.686,.351),.041,.018,cloth)
+ _blossom(Vector3(.271,1.527,.389),.096,"d64635")
+ _blossom(Vector3(.401,1.559,.313),.076,IVORY)
+ _blossom(Vector3(.153,1.565,.445),.052,accent)
+ for s in [-1,1]:
+  oval(.094*s,1.534,-.421,.114,.075,.061,cloth,9,.39*s,TUFT)
+  oval(.091*s,1.375,-.458,.038,.178,.029,cloth,7,.24*s,TUFT)
+ _stud(Vector3(0,1.526,-.485),.067,accent)
+
+func _chef():
+ # Five lobes on the top of the toque and pleated linen above the tie.
+ oval(0,1.501,0,.442,.143,.409,hat,22,0,ROUND)
+ oval(0,1.435,0,.463,.061,.434,accent,24,0,ROUND)
+ oval(0,1.437,0,.468,.017,.439,IVORY,24,0,ROUND)
+ for k in 5:
+  var x=k*.138-.276
+  oval(x,1.56,.396-x*x*1.17,.024,.081,.013,"e9c4a9",6,x,TUFT)
+ for j in 5:
+  var a=j*TAU/5.
+  oval(.27*sin(a),1.692+.02*cos(a),.249*cos(a),.261,.184,.248,hat,12,.31*sin(a))
+ oval(0,1.753,0,.272,.162,.263,IVORY,13)
+ _blossom(Vector3(-.312,1.447,.334),.081,cloth)
+
+func _post():
+ # Messenger's visor, gold wing and cream envelope under a wax seal.
+ oval(0,1.438,.116,.456,.048,.435,edge,22)
+ oval(0,1.478,.107,.466,.031,.442,cloth,24)
+ oval(0,1.513,0,.465,.086,.444,edge,22,0,ROUND)
+ oval(0,1.602,-.056,.526,.161,.481,cloth,23,-.064,ROUND)
+ oval(0,1.509,0,.471,.025,.447,GILT,22,0,CAMEO)
  for side in [-1,1]:
-  oval(.447*side,1.099,.04,.061,.08,.064,skin,8)
-  oval(.392*side,1.243,.176,.078,.163,.116,hair,10,-side*.226)
-  oval(.168*side,1.092,.402,.056,.078,.034,DARK,12,0.,ROUND)
-  oval(.168*side,1.065,.427,.044,.04,.016,swatch[6])
-  oval(.171*side-.012,1.114,.434,.02,.021,.011,"fffdeb",7)
-  oval(.161*side,1.207,.411,.065,.016,.018,hair,8,.124*side)
-  oval(.278*side,1.013,.355,.069,.027,.021,"f68167",8,side*.13)
-  if id in ["he","ma"]:
-   for j in 10:
-    var p=Vector2.from_angle(TAU*j/10)*.108
-    oval(.169*side+p.x,1.084+p.y,.446,.013,.043,.013,"703b32",6,TAU*j/10)
-   oval(0,1.102,.447,.064,.013,.01,"743834",6)
- if id=="cen":
-  oval(0,.947,.123,.387,.204,.282,hair,15)
-  for i in [-1,1]:oval(i*.083,.983,.41,.119,.031,.042,swatch[5],9,.173*i)
- else:
-  for i in [-1,1]:oval(i*.027,.955,.423,.035,.011,.013,"9b4041",7,.22*i)
- for i in range(-2,3):
-  oval(i*.13,1.348,.371-absf(i)*.034,.115,.108+.017*i,.077,hair,9,-.56 if i<1 else .28,TUFT)
- if id in ["ting","ma"]:
-  for side in [-1,1]:
-   for i in 4:
-    oval((.419+.034*sin(i))*side,1.083-i*.119,-.123,.087,.098,.09,hair,8)
-   oval(.412*side,.751,-.138,.108,.037,.111,accent,7)
- if id=="xia":oval(0,.987,-.279,.453,.411,.19,hair,16,0.,ROUND)
+  for k in 3:
+   oval((.151+.017*k)*side,1.534+.037*k,.434,.112,.021,.034,LIGHT_GILT,8,.26*side)
+ oval(0,1.574,.472,.114,.071,.017,PAPER,9,0,ROUND)
+ for s in [-1,1]:
+  oval(s*.054,1.598,.49,.068,.009,.008,"914126",6,s*.543,PELLET)
+ _stud(Vector3(0,1.556,.494),.028,accent)
+ _seal(Vector3(.316,1.615,.381),.052,GILT)
 
-func _crown(id):
- match id:
-  "he":
-   oval(0,1.651,-.176,.247,.19,.181,hair,14)
-   oval(0,1.56,-.153,.233,.046,.219,accent,12)
-   oval(.025,1.64,-.162,.405,.02,.021,"a34926",9,.22)
-   for j in 5:
-    var p=Vector2.from_angle(j*TAU/5)*.071
-    oval(-.319+p.x,1.474+p.y,.269,.052,.052,.052,accent,7)
-   oval(-.319,1.474,.314,.047,.047,.047,hat,7)
-  "mo":
-   oval(0,1.405,0,.502,.062,.453,"764229",19,0.,ROUND)
-   for i in [-1,1]:
-    oval(.188*i,1.425,.406,.143,.143,.087,"8b4221",14)
-    oval(.188*i,1.425,.455,.122,.122,.067,"ffc65c",14)
-    oval(.188*i,1.425,.493,.104,.099,.044,hat,14)
-    oval(.188*i-.017,1.456,.538,.046,.014,.01,"ffffff",7,.46)
-    oval(.111*i,1.543,.123,.118,.201,.144,hair,9,-.7,TUFT)
-  "ting":
-   oval(0,1.423,0,.594,.076,.565,cloth,24)
-   oval(0,1.532,0,.475,.198,.466,cloth,24,0.,ROUND)
-   oval(0,1.511,0,.492,.035,.474,accent,21)
-   for i in [-1,1]:
-    oval(.206*i,1.691,.214,.095,.094,.098,hat,10)
-    oval(.206*i,1.71,.301,.05,.054,.023,DARK,8)
-    oval(.206*i-.011,1.725,.324,.013,.015,.01,IVORY,6)
-  "cen":
-   oval(0,1.455,.117,.509,.053,.466,cloth,22)
-   oval(0,1.496,0,.455,.077,.421,cloth,20,0.,ROUND)
-   oval(0,1.587,-.026,.547,.165,.501,hat,20,.09)
-   oval(0,1.548,.459,.055,.07,.027,accent,9)
-  "ma":
-   oval(0,1.499,0,.502,.138,.449,cloth,18,0.,ROUND)
-   oval(0,1.559,-.124,.516,.162,.445,cloth,18,.2)
-   oval(-.152,1.732,-.15,.098,.092,.096,accent)
-   for i in [-1,1]:
-    oval(.46*i,1.125,0,.102,.152,.16,accent,12)
-    oval(.481*i,1.125,.025,.102,.095,.111,hat,10)
-   oval(0,1.423,0,.504,.043,.46,accent,18)
-  "xia":
-   oval(0,1.486,-.032,.541,.095,.489,cloth,22,.13)
-   oval(-.039,1.571,-.036,.539,.178,.49,cloth,22,.16)
-   oval(-.156,1.733,-.033,.044,.046,.043,accent)
-   for j in 5:
-    var p=Vector2.from_angle(-j*TAU/5+PI*.5)*.048
-    oval(-.328+p.x,1.45+p.y,.397,.035,.081,.017,hat,7,-j*TAU/5,TUFT)
+func _hairpin():
+ oval(0,1.47,-.068,.411,.187,.381,hair,20)
+ oval(0,1.671,-.143,.217,.188,.201,hair,14)
+ oval(0,1.592,-.146,.248,.055,.208,accent,13,0,ROUND)
+ for i in [-1,1]:
+  oval(i*.082,1.711,-.013,.086,.126,.052,gleam,9,-i*.5)
+ oval(.021,1.676,-.142,.405,.019,.019,"954324",11,.266)
+ _stud(Vector3(.405,1.782,-.141),.042,GILT)
+ _stud(Vector3(.43,1.788,-.142),.031,accent)
+ _blossom(Vector3(-.338,1.408,.318),.103,accent)
+ _blossom(Vector3(-.217,1.474,.365),.067,hat)
+
+func _engineer():
+ # Tousled quiff breaking out of the strap. Concentric bezels hold
+ # blue enamel lenses, each with two offset streaks of reflected sky.
+ oval(0,1.47,-.034,.445,.19,.414,hair,21,0,ROUND)
+ oval(0,1.478,0,.473,.056,.465,EDGE,24,0,ROUND)
+ oval(0,1.492,0,.482,.022,.469,"b3622f",24,0,CAMEO)
+ for j in range(-2,3):
+  var x=j*.118
+  _stroke(Vector3(x*.81,1.421,.198),Vector3(x,1.631,.252),Vector3(x+.133,1.803-absf(x)*.516,.106),.116,.119,hair,6,7)
+  _stroke(Vector3(x,1.567,.309),Vector3(x+.031,1.649,.288),Vector3(x+.078,1.718-absf(x)*.35,.229),.017,.016,gleam,5)
+ for i in [-1,1]:
+  var x=.187*i
+  _stud(Vector3(.387*i,1.468,.265),.031,GILT)
+  oval(x,1.47,.401,.163,.161,.091,EDGE,18)
+  oval(x,1.47,.455,.143,.143,.076,GILT,18)
+  oval(x,1.47,.48,.125,.121,.074,"28445a",18)
+  oval(x,1.471,.511,.104,.098,.05,hat,16)
+  oval(x-.025,1.496,.559,.058,.014,.008,"ffffff",8,.674)
+  oval(x+.046,1.456,.557,.031,.009,.008,IVORY,6,.685)
+ _stud(Vector3(0,1.483,.456),.035,GILT)
+
+func _frog():
+ oval(0,1.395,0,.583,.053,.548,"98512b",26)
+ oval(0,1.426,0,.597,.067,.559,cloth,26)
+ oval(0,1.523,0,.471,.208,.449,cloth,24,0,ROUND)
+ oval(0,1.504,0,.478,.034,.456,accent,24,0,ROUND)
+ for i in [-1,1]:
+  oval(.204*i,1.711,.241,.108,.115,.101,hat,12)
+  oval(.204*i,1.727,.316,.081,.08,.045,PAPER,11)
+  oval(.204*i,1.727,.348,.055,.058,.022,DARK,9)
+  _stud(Vector3(.204*i-.015,1.742,.37),.017,IVORY)
+  oval(.124*i,1.583,.426,.043,.017,.014,"e4753f",8)
+ _stroke(Vector3(-.062,1.624,.426),Vector3(0,1.563,.458),Vector3(.062,1.624,.426),.012,.017,EDGE)
+
+func _mariner():
+ oval(0,1.42,.118,.487,.051,.453,edge,22)
+ oval(0,1.449,.114,.493,.034,.461,cloth,23)
+ oval(0,1.493,0,.467,.081,.442,cloth,22,0,ROUND)
+ oval(0,1.495,0,.473,.021,.451,accent,22,0,CAMEO)
+ oval(0,1.623,-.052,.546,.154,.506,hat,24,.063,ROUND)
+ oval(0,1.541,.45,.111,.115,.051,accent,14)
+ oval(0,1.547,.488,.015,.072,.014,DARK,8,0,ROUND)
+ oval(0,1.566,.494,.047,.009,.014,DARK,7,0,ROUND)
+ _stud(Vector3(0,1.608,.494),.018,IVORY)
+ _stroke(Vector3(-.067,1.519,.491),Vector3(0,1.427,.518),Vector3(.067,1.519,.491),.014,.012,DARK,7)
+
+func _wool():
+ oval(0,1.55,-.038,.465,.194,.437,cloth,22,-.047,ROUND)
+ oval(-.108,1.661,-.091,.319,.144,.333,cloth,17,.22)
+ oval(-.226,1.791,-.099,.111,.107,.114,accent,10)
+ for i in range(-3,4):
+  var x=.121*i
+  _stroke(Vector3(x,1.475,.406-x*x*1.13),Vector3(x-.014,1.639,.426-x*x*1.13),Vector3(x*.64-.135,1.752,.163),.029,.027,Color(cloth).lightened(.13),6,6)
+ oval(0,1.429,0,.491,.083,.466,accent,24,0,ROUND)
+ oval(0,1.406,0,.503,.019,.471,hat,24,0,CAMEO)
+ for i in [-1,1]:
+  oval(.451*i,1.102,.044,.112,.163,.163,accent,12)
+  oval(.481*i,1.102,.059,.101,.111,.133,hat,11)
+  _seal(Vector3(.477*i,1.105,.194),.061,cloth)
+
+func _stars():
+ oval(0,1.455,-.012,.475,.066,.444,accent,22,.103,ROUND)
+ oval(-.041,1.55,-.017,.543,.185,.492,cloth,23,.15)
+ oval(-.128,1.729,-.058,.049,.066,.046,accent,9,-.163,ROUND)
+ _seal(Vector3(.322,1.494,.369),.118,EDGE,5,.51)
+ _seal(Vector3(.322,1.496,.382),.099,hat,5,.51)
+ _stroke(Vector3(.373,1.498,.366),Vector3(.433,1.412,.277),Vector3(.439,1.287,.238),.008,.009,GILT,6)
+ _seal(Vector3(.437,1.29,.239),.049,hat)
+ for k in 4:
+  var x=-.272+k*.119
+  _seal(Vector3(x,1.536+.051*(k%2),.473-maxf(-x-.056,0.)*.36),.03 if k%2 else .019,PAPER)

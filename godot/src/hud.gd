@@ -241,6 +241,7 @@ func build_hud():
  if world.survey:_survey_controls()
  elif touch:_touch_controls()
  else:_desk_controls()
+ coach.build(self)
  hud_update()
 
 func hud_touch_at(pos:Vector2)->String:
@@ -392,6 +393,7 @@ func equip(id):
  if id not in hotbar:hotbar[7]=id
  selected=hotbar.find(id)
  tool=id
+ if coach.active:coach.check(self)
  audio.sound("click")
  if page:close()
  hud_update()

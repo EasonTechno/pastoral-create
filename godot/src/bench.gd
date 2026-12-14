@@ -199,6 +199,7 @@ func _notification(what):
 
 func _input(e):
 	if app.page!="bench" or app.confirm.get_child_count(): return
+	if app.coach.guards(e): return
 	if e is InputEventKey:
 		if e.pressed and not e.echo:
 			_rev = int(c.rev)

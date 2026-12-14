@@ -1,6 +1,7 @@
 extends "res://src/session.gd"
 ## Screen stack. Main menus never own simulation state.
 const PAGES={
+ "school":["book","星穗学堂"],
  "registry":["book","万象图鉴"],
  "routes":["map","十二奇境"],
  "galley":["stew","百味食谱"],
@@ -25,6 +26,7 @@ const PAGES={
 const LOOK_NAMES=["麦穗金","松针绿","莓果红","鸢尾紫","海盐蓝"]
 const Fit=preload("res://src/screen_fit.gd")
 var safe_area=Rect2()
+var coach=preload("res://src/coach.gd").new()
 var cover=preload("res://src/frontispiece.gd").new()
 var title_shade=TextureRect.new()
 var layer=CanvasLayer.new()
@@ -76,6 +78,7 @@ func interface():
   var module=names[0]
   for id in names.slice(1):panels[id]=module
  panels.registry=preload("res://src/registry.gd").new()
+ panels.school=coach
  panels.journey=journey
  panels.apiary=apiary
  panels.theatre=theatre
@@ -116,12 +119,25 @@ func interface():
 
 func fit_interfaces(area):
  if not area.has_area():return
+ var old_width=mobile_width()
  safe_area=area
+ if touch and absf(mobile_width()-old_width)>1. and is_instance_valid(body) and body.is_inside_tree():
+  reflow.call_deferred(body)
  for node in [base,notices,arrival]:
   if is_instance_valid(node):Fit.place(node,area)
+ if is_instance_valid(coach.editor) and page in coach.EDITORS:coach.draw_editor(self)
  for holder in [modal,confirm]:
-  if holder.get_child_count():Fit.place(holder.get_child(-1),area,Vector2(1032,666))
+  if holder.get_child_count():
+   var host=holder.get_child(-1)
+   if host.has_meta("paper"):place_paper(host)
+   else:Fit.place(host,area,Vector2(1032,666))
  if toast_box and toast_box.visible:place_toast.call_deferred()
+
+func reflow(prior):
+ if not is_instance_valid(prior) or body!=prior:return
+ # Preserve typed credentials and the soft keyboard on rotation.
+ if page in ["bag","market","craft","seeds","machine","more","breed","routes","galley","settings","tech","school","new","saves"] and not (get_viewport().gui_get_focus_owner() is LineEdit):
+  refresh()
 
 func toast(message):
  if not is_instance_valid(toast_box) or not message:return
@@ -141,12 +157,36 @@ func place_toast():
  toast_box.position=Vector2((area.x-size.x)*.5,y)
  toast_box.modulate.a=1.
 
+# A phone sheet is pinned to all four safe edges. Scale relative to
+# height on phones and limit density on tablets. Insets stay outside.
+func paper_scale():
+ return minf(1.32,minf(safe_area.size.x/1080.,safe_area.size.y/720.))
+
+func mobile_width():
+ return floorf(safe_area.size.x/paper_scale())-54. if touch and safe_area.has_area() else 944.
+
+func mobile_height():
+ return floorf(safe_area.size.y/paper_scale())-127. if touch and safe_area.has_area() else 502.
+
+func place_paper(host):
+ var factor=paper_scale()
+ host.position=safe_area.position
+ host.scale=Vector2.ONE*factor
+ host.size=safe_area.size/factor
+
 func shade(node):
  var bg=ColorRect.new()
  bg.color=Color("0819239f")
  node.add_child(bg)
  Fit.cover(bg)
  bg.mouse_filter=Control.MOUSE_FILTER_STOP
+ if touch and node==modal:
+  bg.color=Color("143b40")
+  var host=Control.new()
+  host.set_meta("paper",true)
+  node.add_child(host)
+  place_paper(host)
+  return host
  var c=CenterContainer.new()
  node.add_child(c)
  Fit.place(c,safe_area,Vector2(1032,666))
@@ -198,7 +238,7 @@ func open(id):
  if playing and not journey.available(farm.s,id):
   journey.requested=journey.PAGE[id]-1
   id="journey"
- if not playing and id not in ["new","saves","online","cloud","settings","mods","help"]:return
+ if not playing and id not in ["new","saves","online","cloud","settings","mods","help","school"]:return
  clear_pointers()
  cancel_ask()
  ui.clear(modal)
@@ -207,6 +247,7 @@ func open(id):
  title_shade.hide()
  page=id
  feedback=""
+ coach.draw_editor(self)
  if id=="decor":
   body=null
   decor.mount(self)
@@ -223,6 +264,7 @@ func open(id):
   audio.sound("open")
   return
  if id=="new":
+  teach_start=not coach.declined(self)
   new_look=look
   new_survey=settings.survey
   draft=""
@@ -233,15 +275,24 @@ func open(id):
    for entry in panels:
     if panels[entry] is String and panels[entry]==name_ref:panels[entry]=loaded
   panels[id].reset()
- var box=ui.panel(shade(modal),ui.frame("f3d299","422a25",19,4,6,18))
+ var box=ui.panel(shade(modal),ui.frame("f3d299","8d572f",4,3,0,14) if touch else ui.frame("f3d299","422a25",19,4,6,18))
  ui.engrave(box,false)
- box.custom_minimum_size=Vector2(1000,638)
+ if touch:
+  box.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+  # An unbroken ink edge covers all fractional device pixels.
+  var rim=Control.new()
+  modal.get_child(-1).add_child(rim)
+  rim.mouse_filter=Control.MOUSE_FILTER_IGNORE
+  rim.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+  rim.draw.connect(draw_rim.bind(rim))
+ else:box.custom_minimum_size=Vector2(1000,638)
  var col=ui.v(box,11)
  var crest=ui.panel(col,ui.frame("153f42","172e34",11,2,3,12))
  ui.engrave(crest,true)
  var top=ui.h(crest,12)
  ui.sprite(top,PAGES[id][0],42)
  ui.label(top,PAGES[id][1],26,"fff1ca")
+ if id=="school":coach.search_box(self,top)
  ui.space(top)
  if playing:
   result=ui.label(top,"",17,"aee7d1")
@@ -250,7 +301,12 @@ func open(id):
   result.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
   ui.sprite(top,"coin",29)
   wallet=ui.label(top,"",22,"ffd777")
+ if id not in ["school","new"]:
+  coach.header(self,top,id)
+ if playing and id not in ["more","school","new"]:
+  ui.btn(top,"总览",open.bind("more"),"home","plain",115,52)
  ui.btn(top,"×",close,"","red",58,52).add_theme_font_size_override("font_size",30)
+ coach.dock(self,col,id)
  scroll=ScrollContainer.new()
  col.add_child(scroll)
  scroll.horizontal_scroll_mode=ScrollContainer.SCROLL_MODE_DISABLED
@@ -274,6 +330,8 @@ func refresh(keep=true):
   "more":manage()
   "settings":options()
   _:panels[page].render(self,page,body)
+ if touch:preload("res://src/phone_keyboard.gd").attach(body)
+ if playing and coach.active:coach.remark(self)
  scroll.set_deferred("scroll_vertical",at)
 
 func close():
@@ -281,6 +339,7 @@ func close():
  cancel_ask()
  var rebuild=page in ["saves","mods","settings"] or not playing
  page=""
+ coach.draw_editor(self)
  feedback=""
  ui.clear(modal)
  body=null
@@ -378,7 +437,16 @@ func quick_start():
    return
  open("saves")
 
+var teach_start=true
+
+func toggle_teach():
+ teach_start=not teach_start
+ refresh()
+
 func creation():
+ if touch:
+  create_touch()
+  return
  var pane=ui.card(body)
  var r=ui.h(pane)
  ui.sprite(r,"home")
@@ -395,16 +463,16 @@ func creation():
  ui.space(bar)
  ui.btn(bar,"切换为角色漫游" if new_survey else "切换为正交经营",choose_start_mode,"","plain",206,46)
  if new_survey:
-  var guide=ui.h(styles,12)
+  var guide=ui.h(styles,7)
   var captions=["单指拖动地图","双指缩放","按住划过一垄"] if touch else ["拖动地图","滚轮缩放","按住划过一垄"]
   for i in 3:
-   var card=ui.fill(ui.h(guide,10))
+   var card=ui.fill(ui.h(guide,6))
    ui.space(card)
    var icon=ui.sprite(card,"wheat",40)
    if i<2:
     icon.texture=_badges.get_badge(["pan","zoom"][i],ui)
     icon.texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
-   ui.label(card,captions[i],21,"614326")
+   ui.label(card,captions[i],19,"614326")
    ui.space(card)
   ui.center(ui.label(styles,"轻点目标直接操作，点右下角「框选」可一次处理整片农田。",19,"805434",true))
  else:
@@ -437,13 +505,20 @@ func creation():
  var mods=[]
  for item in packs.active():mods.append(item.name)
  ui.label(info,"已启用模组   ·   "+("、".join(mods) if mods else "原版世界"),18,"396856",true)
- ui.label(info,"点风车进入机械工坊。试着接通第一组齿轮，让自己的发明在山谷里跑起来。",19,"795039",true)
+ var start=ui.h(info,14)
+ ui.btn(start,"首日跟学" + ("   开" if teach_start else "   关"),toggle_teach,"check" if teach_start else "book","green" if teach_start else "plain",190,56)
+ ui.label(start,"跟着金色标记收麦、播种、浇水。可随时收起或暂停，其他课程由你选。",19,"66432e",true)
  ui.btn(body,"定居星穗谷",confirm_start.bind(field),"leaf","green",0,64)
 
 func confirm_start(field):
  if storage.modified(new_slot)>0:
-  ask("要在 %d 号档创建新农庄吗？现有进度会转入备份。"%new_slot,new_farm.bind(field))
- else:new_farm(field)
+  ask("要在 %d 号档创建新农庄吗？现有进度会转入备份。"%new_slot,settle.bind(field))
+ else:settle(field)
+
+func settle(field):
+ new_farm(field)
+ if playing and not page and slot==new_slot:
+  coach.enroll(self,teach_start)
 
 func choose_start_mode():
  new_survey=not new_survey
@@ -454,6 +529,9 @@ func change_look(i):
  refresh()
 
 func options():
+ if touch:
+  touch_options()
+  return
  var group=ui.card(body)
  var row=ui.h(group)
  ui.label(row,"画面",22)
@@ -482,18 +560,6 @@ func options():
  ui.space(row)
  for option in [false,true]:
   ui.btn(row,"精简" if option else "完整",setting.bind("reduced",option),"","green" if option==settings.reduced else "cream",160,50)
- if touch:
-  row=ui.h(group)
-  ui.label(row,"屏幕边距",21)
-  ui.space(row)
-  for i in 3:
-   ui.btn(row,["自动","稍宽","加宽"][i],setting.bind("margin",i),"","green" if settings.margin==i else "cream",135,50)
-  row=ui.h(group)
-  for pair in [["floating","浮动摇杆"],["brush","连续农活"],["haptic","触感反馈"]]:
-   if pair[0]=="floating" and settings.survey:continue
-   if pair[0]=="haptic" and not OS.has_feature("android"):continue
-   var ok=settings[pair[0]]
-   ui.fill(ui.btn(row,pair[1]+("   开" if ok else "   关"),setting.bind(pair[0],not ok),"","green" if ok else "plain",0,54))
  if playing:
   var links=ui.grid(body,4)
   for id in ["saves","room" if net.room else "online","home","map","help","tech","breed","friends","almanac","renovate","book","bag"]:
@@ -524,7 +590,8 @@ func setting(id,value):
  audio.configure(settings.volume,settings.music)
  audio.sound("click")
  save_preferences()
- refresh()
+ if id=="touch":open("settings")
+ else:refresh()
 
 func fullscreen():
  var active=DisplayServer.window_get_mode()==DisplayServer.WINDOW_MODE_FULLSCREEN
@@ -568,30 +635,41 @@ func tab_overview(n):
  refresh(false)
 
 func manage():
- var info=ui.h(body)
+ var deck=body
+ if touch:
+  var split=ui.h(body,16)
+  var nav=ui.v(split,10)
+  var width=clampf(mobile_width()*.135,158.,222.)
+  for i in CHAPTERS.size():
+   var link=ui.btn(nav,CHAPTERS[i],tab_overview.bind(i),["star","wheat","gear","heart","map","chest"][i],"green" if section==i else "cream",width,64)
+   link.size_flags_vertical=Control.SIZE_EXPAND_FILL
+  deck=ui.fill(ui.v(split,14))
+ var info=ui.h(deck)
  ui.sprite(info,"leaf",36)
  var name_label=ui.fill(ui.label(info,farm.s.farm_name+"  ·  "+farm.regions[int(farm.s.planet)],23,"214f47"))
  name_label.clip_text=true
  ui.label(info,"正交经营" if world.survey else "角色漫游",18,"895f38")
  ui.btn(info,"切换模式",change_mode,"map","green",146,48)
- var tabs=ui.h(body,7)
- for i in CHAPTERS.size():
-  ui.fill(ui.btn(tabs,CHAPTERS[i],tab_overview.bind(i),"","green" if section==i else "cream",0,49))
+ if not touch:
+  var tabs=ui.h(body,7)
+  for i in CHAPTERS.size():
+   ui.fill(ui.btn(tabs,CHAPTERS[i],tab_overview.bind(i),"","green" if section==i else "cream",0,49))
  for j in 3:
-  var line=ui.h(body,9)
+  var line=ui.h(deck,10)
   for k in 4:
    var id=LINKS[section][j][k]
    if id=="online" and net.room:id="room"
    var unlocked=journey.available(farm.s,id)
    var caption=PAGES[id][1] if unlocked else "%d站 · %s"%[journey.PAGE[id],PAGES[id][1]]
    if j==0:
-    Farm.Routes.print_tile(ui,line,PLATES[section][k],caption,open.bind(id),196,142,false,not unlocked)
+    Farm.Routes.print_tile(ui,line,PLATES[section][k],caption,open.bind(id),188 if touch else 196,clampi(int(mobile_height()*.41),155,267) if touch else 142,false,not unlocked)
     continue
    var accent="green" if id in ["works","seasons","journey","airship"] else ("gold" if id in ["registry","galley","social","chronicle","rail","program"] else "cream")
-   var b=ui.fill(ui.btn(line,caption,open.bind(id),PAGES[id][0] if unlocked else "clock",accent if unlocked else "plain",0,55))
+   var b=ui.fill(ui.btn(line,caption,open.bind(id),PAGES[id][0] if unlocked else "clock",accent if unlocked else "plain",0,83 if touch else 55))
    if not unlocked:b.modulate=Color("dfd6c8")
    b.add_theme_font_size_override("font_size",20 if unlocked else 18)
- var bar=ui.h(body,12)
+ var bar=ui.h(deck,12)
+ ui.fill(ui.btn(bar,"星穗学堂",coach.browse.bind(self),"book","gold",0,60))
  ui.fill(ui.btn(bar,"返回农庄",close,"leaf","green",0,56))
  ui.fill(ui.btn(bar,"离开房间" if guest else "保存并回主页",title_screen,"home","plain",0,56))
 
@@ -600,3 +678,150 @@ func change_mode():
  close()
  toast("正交经营  ·  拖动地图，轻点作业" if world.survey else "角色漫游  ·  在设置中切回正交经营")
 func has_prompt():return confirm.get_child_count()>0
+
+func start_play():
+ coach.restore(self)
+ super.start_play()
+
+func save_local(index):
+ super.save_local(index)
+ if playing and slot==index:coach.persist(self)
+
+func do(op,args=[]):
+ var observe=not guest and coach.matches(op,args)
+ var before=hash(farm.s) if observe else 0
+ super.do(op,args)
+ if observe and before!=hash(farm.s) and coach.matches(op,args):coach.advance(self)
+ if playing and coach.active:coach.check(self)
+
+func draw_rim(rim):
+ rim.draw_rect(Rect2(Vector2.ZERO,rim.size),Color("143b40"),false,8.)
+
+func create_touch():
+ var pair=ui.h(body,15)
+ var pane=ui.card(pair)
+ ui.fill(pane.get_parent())
+ var art=TextureRect.new()
+ art.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
+ art.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_COVERED
+ art.texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+ art.texture=preload("res://assets/clockwork_evening.png")
+ art.custom_minimum_size.y=231
+ pane.add_child(art)
+ var stamp=ui.label(art,"   春 1 日     ·     星穗谷",22,"ffebb0")
+ stamp.add_theme_stylebox_override("normal",ui.frame("113738df","113738",1,0,0,5))
+ ui.anchor(stamp,0,1,1,1,0,-45,0,0)
+ var head=ui.h(pane)
+ ui.sprite(head,"home",35)
+ ui.label(head,"本机存档  %02d"%new_slot,22)
+ ui.space(head)
+ ui.btn(head,"切换位置",open.bind("saves"),"chest","plain",148,52)
+ var field=ui.field(pane,"农庄名字，默认「星穗谷」",draft)
+ field.max_length=16
+ field.text_changed.connect(func(value):draft=value)
+ var mods=[]
+ for item in packs.active():mods.append(item.name)
+ ui.label(pane,"已启用模组   ·   "+("、".join(mods) if mods else "原版世界"),18,"396856",true)
+ var right=ui.card(pair)
+ ui.fill(right.get_parent()).size_flags_stretch_ratio=1.47
+ var views=ui.h(right)
+ for i in 2:
+  var chosen=(i==0)==new_survey
+  var option=ui.fill(ui.btn(views,["正交经营","角色漫游"][i],select_lens.bind(i==0),["map","leaf"][i],"green" if chosen else "cream",0,63))
+  if chosen:ui.anchor(ui.sprite(option,"check",25),1,.5,1,.5,-38,-12,-13,13)
+ ui.label(right,"直接点地块干活，拖动地图，双指缩放。长按后划过一垄可连续收获。" if new_survey else "用左下摇杆行走，右手滑动看四周。靠近作物，点右下角的行动键。",20,"225948",true)
+ var cap=ui.h(right)
+ ui.label(cap,"漫游装束",21,"684023")
+ ui.space(cap)
+ ui.label(cap,"随时可以切换视角",18,"885834")
+ var band=ui.h(right,7)
+ for i in 5:
+  var select=ui.fill(ui.btn(band,"",change_look.bind(i),"","green" if i==new_look else "cream",0,159))
+  var atlas=AtlasTexture.new()
+  atlas.atlas=preload("res://assets/portraits.png")
+  atlas.region=Rect2(i*256,0,256,256)
+  var face=TextureRect.new()
+  face.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
+  face.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+  face.texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+  face.texture=atlas
+  face.mouse_filter=Control.MOUSE_FILTER_IGNORE
+  select.add_child(face)
+  ui.anchor(face,0,0,1,1,4,4,-4,-39)
+  var nameplate=ui.center(ui.label(select,LOOK_NAMES[i],19,"fff8cf" if i==new_look else "583625"))
+  ui.anchor(nameplate,0,1,1,1,0,-47,0,-9)
+  if new_look==i:ui.anchor(ui.sprite(select,"check",27),1,0,1,0,-36,6,-9,33)
+ ui.label(right,"装束会在漫游时显示，正交经营时不需要移动人物。",18,"835332",true)
+ var row=ui.h(ui.card(body),17)
+ ui.btn(row,"首日跟学"+("   开" if teach_start else "   关"),toggle_teach,"check" if teach_start else "book","green" if teach_start else "plain",173,60)
+ ui.label(row,"跟着金圈收麦、播种、浇水。可随时收起，其他课程由你选。" if teach_start else "自己探索。想学时，在农庄总览中打开「星穗学堂」。",19,"593820",true)
+ ui.btn(row,"定居星穗谷",confirm_start.bind(field),"leaf","green",maxf(215.,mobile_width()*.225),75)
+
+func select_lens(orthographic):
+ new_survey=orthographic
+ refresh()
+
+func option_switch(row,k,title):
+ var on=settings[k]
+ return ui.fill(ui.btn(row,title+("   开" if on else "   关"),setting.bind(k,not on),"","green" if on else "cream",0,54))
+
+func touch_options():
+ var split=ui.h(body,14)
+ var sound=ui.card(split)
+ var hand=ui.card(split)
+ for pane in [sound,hand]:
+  ui.fill(pane.get_parent())
+  pane.add_theme_constant_override("separation",12)
+ var row=ui.h(sound)
+ ui.sprite(row,"sun",37)
+ ui.label(row,"画面与声音",23,"1e5651")
+ ui.space(row)
+ if not OS.has_feature("mobile"):ui.btn(row,"全屏切换",fullscreen,"","plain",130,51)
+ row=ui.h(sound)
+ ui.label(row,"画质",19)
+ for i in 3:
+  ui.fill(ui.btn(row,["省电","均衡","精细"][i],setting.bind("detail",i),"","green" if world.detail==i else "cream",0,54))
+ row=ui.h(sound)
+ ui.label(row,"动态效果",19)
+ for i in [false,true]:
+  ui.fill(ui.btn(row,"精简" if i else "完整",setting.bind("reduced",i),"","green" if i==settings.reduced else "cream",0,54))
+ row=ui.h(sound)
+ ui.label(row,"音量",19)
+ ui.btn(row,"−",setting.bind("volume",maxf(0.,settings.volume-.1)),"","plain",59,54)
+ ui.center(ui.label(row,"%d%%"%roundi(settings.volume*100),20)).custom_minimum_size.x=58
+ ui.btn(row,"+",setting.bind("volume",minf(1.,settings.volume+.1)),"","plain",59,54)
+ option_switch(row,"music","音乐")
+ row=ui.h(sound)
+ ui.fill(ui.btn(row,"操作指南",open.bind("help"),"book","plain",0,55))
+ ui.fill(ui.btn(row,"星穗学堂",coach.browse.bind(self),"wheat","gold",0,55))
+ row=ui.h(hand)
+ ui.sprite(row,"hand",37)
+ ui.label(row,"触控与视角",23,"1e5651")
+ ui.space(row)
+ if not OS.has_feature("mobile") and not DisplayServer.is_touchscreen_available():
+  ui.btn(row,"关闭触控布局",setting.bind("touch",false),"","plain",165,51)
+ row=ui.h(hand)
+ for mode in [true,false]:
+  ui.fill(ui.btn(row,"正交经营" if mode else "角色漫游",setting.bind("survey",mode),"map" if mode else "leaf","green" if settings.survey==mode else "cream",0,54))
+ row=ui.h(hand,6)
+ ui.label(row,"镜头灵敏度",19)
+ for v in [.6,1.,1.5,2.]:
+  ui.fill(ui.btn(row,"%d%%"%int(v*100),setting.bind("sensitivity",v),"","green" if is_equal_approx(settings.sensitivity,v) else "cream",0,54))
+ row=ui.h(hand,7)
+ ui.label(row,"屏幕边距",19)
+ for i in 3:
+  ui.fill(ui.btn(row,["自动","稍宽","加宽"][i],setting.bind("margin",i),"","green" if settings.margin==i else "cream",0,54))
+ row=ui.h(hand,6)
+ if not settings.survey:option_switch(row,"floating","浮动摇杆")
+ option_switch(row,"brush","连续农活")
+ if OS.has_feature("android"):option_switch(row,"haptic","触感反馈")
+ if playing:
+  var links=ui.grid(body,6 if mobile_width()>1190 else 4)
+  for id in ["saves","room" if net.room else "online","home","map","registry","journey","tech","breed","friends","almanac","renovate","bag"]:
+   ui.fill(ui.btn(links,PAGES[id][1],open.bind(id),PAGES[id][0],"cream",0,55))
+  var footer=ui.h(body)
+  ui.fill(ui.btn(footer,"返回农庄",close,"leaf","green",0,64))
+  ui.fill(ui.btn(footer,"离开房间" if guest else "保存并回主页",title_screen,"home","gold",0,64))
+  ui.center(ui.label(body,"房间时间照常流动" if net.room else "已暂停  ·  每 12 秒自动存档",17,"7f5437"))
+ else:
+  ui.label(ui.card(body),"安卓会自动避开镜头和系统手势区。触控按钮仍然贴边时，可将「屏幕边距」调为稍宽或加宽。",20,"26534c",true)

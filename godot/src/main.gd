@@ -38,6 +38,7 @@ func _ready():
  layer.move_child(reticle,3)
  get_viewport().size_changed.connect(_fit_touch)
  _fit_touch()
+ coach.attach_editor(self)
 
 func down(key):
  return int(Input.is_physical_key_pressed(key))
@@ -100,6 +101,7 @@ func _process(delta):
   world.advance(dt)
   living.animate(dt)
  if playing:update_journey()
+ coach.tick(self,dt)
  arrival.advance(dt)
  board.ink.refresh()
  reticle.refresh()
@@ -152,6 +154,10 @@ func _unhandled_key_input(e):
   get_viewport().set_input_as_handled()
   return
  if confirm.get_child_count() or not playing:return
+ if k==KEY_F10 and page!="school":
+  coach.browse(self,page)
+  get_viewport().set_input_as_handled()
+  return
  if page:
   if k==KEY_SPACE and page=="fish":panels.fish.reel(self)
   elif SHORTCUTS.get(k,"")==page and not get_viewport().gui_get_focus_owner():close()
@@ -245,4 +251,4 @@ func update_journey():
  var prior=journey.previous
  journey.previous=rank_now
  build_screen()
- if rank_now>prior and prior>=0 and arrival:arrival.unveil(rank_now)
+ if rank_now>prior and prior>=0 and arrival and not coach.active:arrival.unveil(rank_now)

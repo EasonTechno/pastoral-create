@@ -54,7 +54,9 @@ func duplicate_slot(source: int, target: int) -> bool:
 		if last_error.is_empty():
 			last_error = "原存档栏为空"
 		return false
-	return write(target, data)
+	if not write(target, data):return false
+	write_notes(target,read_notes(source))
+	return true
 
 
 func erase(slot: int) -> bool:
@@ -199,3 +201,11 @@ func _publish(path: String) -> bool:
 		DirAccess.remove_absolute(temp)
 		return _fail("无法替换本地文件")
 	return true
+
+
+func read_notes(slot: int) -> Dictionary:
+	return _load_or_recover(_root.path_join("lessons-%d.json" % slot), SETTINGS_LIMIT)
+
+
+func write_notes(slot: int, data: Dictionary) -> bool:
+	return _save(_root.path_join("lessons-%d.json" % slot), data, SETTINGS_LIMIT)

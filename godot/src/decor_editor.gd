@@ -327,6 +327,7 @@ func _hit(p):
 
 func _input(e):
 	if not entered or not is_instance_valid(app) or app.page!="decor" or app.confirm.get_child_count():return
+	if app.coach.guards(e): return
 	if e is InputEventKey:
 		get_viewport().set_input_as_handled()
 		if not e.pressed or e.echo:return

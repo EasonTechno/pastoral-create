@@ -39,7 +39,13 @@ func render(a, page: String, body: VBoxContainer) -> void:
 		var t = TABS[i]
 		ui.fill(ui.btn(nav, t[0], _switch.bind(a, i), t[1], "green" if tab == i else "plain", 0, 46))
 	match tab:
-		0: _start(a, body)
+		0:
+			if "coach" in a:
+				var line=ui.h(ui.card(body),14)
+				ui.sprite(line,"book",46)
+				ui.label(line,"想边玩边学？从第一垄麦到星港，选一课跟着做。随时可以收起提示。",19,GREEN,true)
+				ui.btn(line,"星穗学堂",a.coach.browse.bind(a),"wheat","green",165,58)
+			_start(a, body)
 		1: _controls(a, body)
 		2: _seasons(a, body)
 		3: _factory(a, body)

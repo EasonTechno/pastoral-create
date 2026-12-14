@@ -176,7 +176,7 @@ func render(a,_page,body):
  for i in choices:
   var r=record(s,i)
   var box=u.v(grid,2)
-  var btn=u.btn(box,"",choose.bind(a,mode,leaf,i,1),"","gold" if i==pick else "cream",169,84)
+  var btn=u.btn(box,"",choose.bind(a,mode,leaf,i,1),"","gold" if i==pick else "cream",int(a.mobile_width()*.18) if a.touch else 169,105 if a.touch else 84)
   var art=TextureRect.new()
   art.texture=icon(BOOK[i][1])
   art.expand_mode=TextureRect.EXPAND_IGNORE_SIZE

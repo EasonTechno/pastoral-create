@@ -139,9 +139,8 @@ func setup(app):
  for id in ANIMALS:animals[id]=model(home,"chick" if id=="chick2" else id,ANIMALS[id])
  for i in 4:
   var id=NPC[i]
-  var person=avatar(home,(i+1)%5)
+  var person=mechanics.cast.dress(self,id)
   person.position=LOC[id]
-  person.scale=Vector3.ONE*.95
   people[id]=person
  var line=[]
  for j in 4:
@@ -901,12 +900,7 @@ func dress():
 func pose(actor,p,y,ang,stride,action=0.):
  actor.position=Vector3(p.x,y+absf(stride)*.14,p.z)
  actor.rotation.y=ang
- actor.get_child(0).position.y=sin(time*2.6)*.013
- actor.get_child(0).rotation.z=stride*.058
- actor.get_child(1).rotation.x=stride
- actor.get_child(2).rotation.x=-.33-stride*.4-action
- actor.get_child(3).rotation.x=-stride
- actor.get_child(4).rotation.x=stride
+ actor.pose(time,stride,action,"settings" in game and game.settings.get("reduced",false))
 
 func players(dt):
  for id in peers.keys():
@@ -1027,7 +1021,7 @@ func advance(dt):
  camera_move()
  var p=s.player
  if not survey:pose(hero,p,ground,p.face,sin(step)*.57 if moving else 0.,sin(swing*8.49)*1.2)
- if title and not survey:
+ if title and not survey and not ("settings" in game and game.settings.get("reduced",false)):
   hero.rotation.y=.09+sin(time*.73)*.12
   hero.get_child(0).rotation.z=.035*sin(time*1.73)
   hero.get_child(1).rotation.z=.15+.07*sin(time*2.1)

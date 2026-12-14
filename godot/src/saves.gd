@@ -8,6 +8,8 @@ const RED := "a1372a"
 const SEASONS := ["春", "夏", "秋", "冬"]
 const SEASON_ICONS := ["wheat", "melon", "pumpkin", "cotton"]
 const Story := preload("res://src/story.gd")
+const Routes := preload("res://src/routes.gd")
+const COVERS := [0, 2, 7]
 
 var _expanded := 0
 
@@ -36,6 +38,7 @@ func render(a, page: String, body: VBoxContainer) -> void:
 		return
 	var ui = a.ui
 	var online := _online(a)
+	var mobile: bool = "touch" in a and a.touch
 	var line = ui.h(body)
 	ui.sprite(line, "home", 34)
 	var hint := "每栏保留上一次备份，在「管理」中复制或恢复农场。"
@@ -45,10 +48,11 @@ func render(a, page: String, body: VBoxContainer) -> void:
 		hint = "当前农场  " + _name(a.farm.s) + "   ·   存档 %d" % a.slot
 	_short(ui, line, hint, 19, MUTED)
 	if not a.guest:
-		ui.btn(line, "云存档", a.open.bind("cloud"), "cloud", "plain", 130, 46)
-	ui.btn(line, "联机", a.open.bind("online"), "map", "plain", 112, 46)
+		ui.btn(line, "云存档", a.open.bind("cloud"), "cloud", "plain", 130, 54 if mobile else 46)
+	ui.btn(line, "联机", a.open.bind("online"), "map", "plain", 112, 54 if mobile else 46)
+	var shelf = columns(ui, body) if mobile else body
 	for index in range(1, 4):
-		_slot_card(a, body, index, online)
+		_slot_card(a, shelf, index, online)
 
 
 func _short(ui, parent, text: String, size: int, color: String) -> void:
@@ -95,7 +99,7 @@ func _timestamp(stamp: int) -> String:
 	return "%04d-%02d-%02d  %02d:%02d" % [d.year, d.month, d.day, d.hour, d.minute]
 
 
-func _slot_card(a, body: VBoxContainer, index: int, online: bool) -> void:
+func _slot_card(a, body: BoxContainer, index: int, online: bool) -> void:
 	var ui = a.ui
 	var data: Dictionary = a.storage.read(index)
 	var warning: bool = not a.storage.last_error.is_empty()
@@ -105,6 +109,15 @@ func _slot_card(a, body: VBoxContainer, index: int, online: bool) -> void:
 	var backup := {}
 	if not online and (_expanded == index or data.is_empty()):
 		backup = a.storage.read(index, true)
+	if body is HBoxContainer:
+		var mobile = _folio(a, body, index, data, modified, current, warning, occupied, backup)
+		if online:
+			ui.center(ui.label(mobile, "仅预览", 20, MUTED)).custom_minimum_size.y = 54
+		else:
+			_actions(a, ui.h(mobile, 6), index, data, backup, occupied, warning, true)
+			if occupied and _expanded == index:
+				_management(a, ui.card(body.get_parent()), index, backup, not data.is_empty(), true)
+		return
 	var card = ui.card(body)
 	var row = ui.h(card, 12)
 	var badge = ui.panel(row, ui.frame("347966" if current else "ffdf97",
@@ -142,36 +155,128 @@ func _slot_card(a, body: VBoxContainer, index: int, online: bool) -> void:
 
 	var actions = ui.h(row, 7)
 	actions.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	_actions(a, actions, index, data, backup, occupied, warning, false)
+	if occupied and _expanded == index:
+		_management(a, card, index, backup, not data.is_empty())
+
+
+# Extra height goes to the paintings. Let the scroll view take over if a
+# keyboard, guide or large text leaves too little room for the controls.
+static func columns(ui, body: VBoxContainer) -> HBoxContainer:
+	body.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	var row = ui.h(body, 14)
+	row.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	return row
+
+
+# Keep the image out of the minimum size calculation so all three covers
+# share the shelf equally, even on small screens or with long farm names.
+static func cover(ui, parent, art: int, height: float, title: String, tag: String = "") -> void:
+	var scene := TextureRect.new()
+	scene.texture = Routes.photo(art)
+	scene.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	scene.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	scene.custom_minimum_size.y = height
+	scene.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	scene.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	parent.add_child(scene)
+	var strip = ui.panel(scene, ui.frame("122f35ed", "cb9d56", 0, 1, 0, 9))
+	ui.anchor(strip, 0, 1, 1, 1, 0, -43)
+	var line = ui.h(strip)
+	ui.label(line, title, 20, "fff3cd")
+	if tag:
+		var caption: Label = ui.fill(ui.label(line, tag, 18, "ffda84"))
+		caption.clip_text = true
+		caption.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+		caption.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+
+
+func _folio(a, shelf, index: int, data: Dictionary, modified: int, current: bool,
+		warning: bool, occupied: bool, backup: Dictionary) -> VBoxContainer:
+	var ui = a.ui
+	var selected := current or index == _expanded
+	var frame = ui.frame("fff2cd", "226653" if selected else "a06538", 11, 4 if selected else 2, 3, 12)
+	var book = ui.fill(ui.panel(shelf, frame))
+	var column = ui.v(book, 7)
+	var day := maxi(1, _number(data, "day", 1))
+	var tag := ""
+	if not data.is_empty():
+		tag = "%s季  ·  第 %d 天" % [SEASONS[_season(day)], day]
+	var height := clampf(a.mobile_width() * .2, 205, 238)
+	if _expanded:
+		height = 155
+	cover(ui, column, COVERS[index - 1], height, "存档  %02d" % index, tag)
+	var info = ui.v(column, 3)
+	info.custom_minimum_size.y = 120
+	info.alignment = BoxContainer.ALIGNMENT_CENTER
+	var title = ui.h(info, 6)
+	if not data.is_empty():
+		ui.sprite(title, SEASON_ICONS[_season(day)], 34)
+		_short(ui, title, _name(data), 24, "503320")
+		if current:
+			ui.label(title, "当前", 18, GREEN)
+		var row = ui.h(info, 4)
+		var story: Variant = data.get("story")
+		var chapter := _number(story, "chapter") if story is Dictionary else 0
+		var progress := "主线完成" if chapter >= Story.MAIN.size() else "第%d章" % (chapter + 1)
+		_short(ui, row, "农庄 %d 级  ·  %s" % [_number(data, "level", 1), progress], 18, GREEN)
+		ui.sprite(row, "coin", 24)
+		ui.label(row, str(_number(data, "money")), 18, MUTED)
+		_short(ui, info, "主文件损坏 · 显示备份" if warning else _timestamp(modified), 17, RED if warning else MUTED)
+	elif occupied:
+		ui.sprite(title, "chest", 34)
+		_short(ui, title, "存档无法读取", 23, RED)
+		_short(ui, info, "请检查备份或重新保存进度", 18, MUTED)
+	else:
+		ui.sprite(title, "seed", 34)
+		_short(ui, title, "空存档位", 23, MUTED)
+		if backup.is_empty():
+			_short(ui, info, "从第一天开始，建一座新农场。", 18, MUTED)
+		else:
+			_short(ui, info, "可恢复  ·  " + _name(backup), 18, GREEN)
+			_short(ui, info, "备份进度  ·  第 %d 天" % _number(backup, "day", 1), 17, MUTED)
+	return column
+
+
+func _actions(a, actions, index: int, data: Dictionary, backup: Dictionary,
+		occupied: bool, warning: bool, mobile: bool) -> void:
+	var ui = a.ui
+	var button := func(text, callback, icon, kind, width):
+		if mobile:
+			ui.fill(ui.btn(actions, text, callback, "", kind, 0, 56))
+		else:
+			ui.btn(actions, text, callback, icon, kind, width, 50)
 	if not data.is_empty():
 		var text := "恢复" if warning else ("读取" if a.playing else "继续")
-		ui.btn(actions, text, _load.bind(a, index, warning), "", "green", 88, 50)
+		button.call(text, _load.bind(a, index, warning), "", "green", 88)
 	elif not occupied:
-		ui.btn(actions, "新建", _new.bind(a, index), "leaf", "green", 102, 50)
+		button.call("新建", _new.bind(a, index), "leaf", "green", 102)
 	if a.playing:
-		ui.btn(actions, "保存", _save.bind(a, index, occupied), "", "gold", 88, 50)
+		button.call("保存", _save.bind(a, index, occupied), "", "gold", 88)
 	if occupied:
 		var expanded := _expanded == index
-		ui.btn(actions, "收起" if expanded else "管理", _toggle.bind(a, index), "", "plain", 88, 50)
-		if expanded:
-			_management(a, card, index, backup, not data.is_empty())
+		button.call("收起" if expanded else "管理", _toggle.bind(a, index), "", "plain", 88)
 	elif not backup.is_empty():
-		ui.btn(actions, "恢复备份", _load.bind(a, index, true), "", "plain", 118, 50)
+		button.call("恢复备份", _load.bind(a, index, true), "", "plain", 118)
 
 
-func _management(a, card: VBoxContainer, index: int, backup: Dictionary, readable: bool) -> void:
+func _management(a, card: VBoxContainer, index: int, backup: Dictionary, readable: bool, mobile := false) -> void:
 	var ui = a.ui
 	var line = ui.h(card, 8)
 	var detail := "尚无备份"
 	if not backup.is_empty():
 		detail = "备份  %s · 第 %d 天" % [_name(backup), _number(backup, "day", 1)]
+	if mobile:
+		ui.label(line, "%02d" % index, 23, GREEN)
 	_short(ui, line, detail, 17, MUTED)
-	ui.btn(line, "恢复备份", _load.bind(a, index, true), "", "plain", 110, 46).disabled = backup.is_empty()
+	var height := 52 if mobile else 46
+	ui.btn(line, "恢复备份", _load.bind(a, index, true), "", "plain", 110, height).disabled = backup.is_empty()
 	for target in range(1, 4):
 		if target == index:
 			continue
-		var copy = ui.btn(line, "复制到 %d" % target, _copy.bind(a, index, target), "", "plain", 105, 46)
+		var copy = ui.btn(line, "复制到 %d" % target, _copy.bind(a, index, target), "", "plain", 105, height)
 		copy.disabled = not readable or _current(a, target)
-	var remove = ui.btn(line, "删除", _erase.bind(a, index), "", "red", 88, 46)
+	var remove = ui.btn(line, "删除", _erase.bind(a, index), "", "red", 88, height)
 	remove.disabled = _current(a, index)
 	if a.playing:
 		ui.label(card, "正在游玩的存档会自动保存，返回标题后可删除或用副本覆盖。", 16, MUTED, true)

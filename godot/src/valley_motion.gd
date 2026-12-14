@@ -14,6 +14,7 @@ const PLACES={
  "station":Vector2i(5,-3),"garden":Vector2i(-6,-1)}
 const BOUNDS=Rect2i(-13,-20,28,30)
 const SIDES=[Vector2i.DOWN,Vector2i.RIGHT,Vector2i.UP,Vector2i.LEFT]
+var cast=Cast.new()
 var accessible={}
 var roster=""
 var paths={}
@@ -36,7 +37,6 @@ func _home(v,id):
 
 func reset(v):
  if not v.people.has("he"):
-  var cast=Cast.new()
   for id in Cast.LOC:v.people[id]=cast.dress(v,id)
  roster=""
  last_rev=-1
@@ -90,7 +90,7 @@ func _procession(v):
   ids[key]=true
   if v.people.has(key):continue
   var look=Portrait.STYLE[i]
-  var actor=Cast.new().dress(v,Portrait.CUT[look[0]],Portrait.dyes(i),Portrait.CUT[look[1]],key)
+  var actor=cast.dress(v,Portrait.CUT[look[0]],Portrait.dyes(i),Portrait.CUT[look[1]],key,look[7])
   actor.position=_home(v,key)
   phase[key]=0.
   v.people[key]=actor
@@ -131,15 +131,15 @@ func _motion(v,dt):
  if roster!=tick:
   roster=tick
   _plan(v)
+ var still="settings" in v.game and v.game.settings.get("reduced",false)
  for id in v.people:
   var actor=v.people[id]
   var path=paths[id]
   var p=actor.position
   p.y=0.
   var loc=_home(v,id)
-  var angle=sin(v.time*.44+loc.x)*.49
+  var angle=.0 if still else sin(v.time*.44+loc.x)*.49
   var stride=0.
-  var bob=.021*sin(v.time*1.9+loc.z)
   if path:
    var point=path.back()
    var heading=point-p
@@ -150,13 +150,17 @@ func _motion(v,dt):
    if p.is_equal_approx(point):path.pop_back()
   # A visitor follows the farmer's approach, or waves while pointed at.
   var greet=0.
-  if not path and (Cast.LOC.has(id) or id.begins_with("fair_")) and not v.title:
+  if not path and not v.title:
    var toward=Vector2(s.player.x-p.x,s.player.z-p.z)
    var seen=v.focus.get("who","")==id
    if seen or (not v.survey and toward.length_squared()<7.):
     if not v.survey:angle=atan2(toward.x,toward.y)
-    if not v.game.settings.get("reduced",false):greet=1.17+.29*sin(v.time*7.2+loc.x)
-  v.pose(actor,p,bob,lerp_angle(actor.rotation.y,angle,minf(1.,dt*11.)),stride,greet)
+    elif not still:
+     var eye=v.camera.global_position-p
+     angle=atan2(eye.x,eye.z)
+    if not still:greet=1.2+.27*sin(v.time*6.83+loc.x)
+  actor.salute=0. if still else lerpf(actor.salute,greet,1.-exp(-dt*12.))
+  v.pose(actor,p,0.,lerp_angle(actor.rotation.y,angle,minf(1.,dt*11.)),stride,actor.salute)
 
 func _point(k):
  var tile=Tram.cell(k)

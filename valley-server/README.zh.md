@@ -1,4 +1,4 @@
-# 星穗谷 6.0 联机服务
+# 星穗谷 6.1 联机服务
 
 同一台服务器提供账号、三个手动云存档位和两种八人联机模式。请选择与服务端同版本的客户端。升级前请先停服，备份整个数据目录。
 
@@ -12,18 +12,18 @@
 
 ## 启动常驻农庄
 
-在服务器上安装 **Node.js 22 或更新版本**。解压 `Pastoral-Valley-Server-6.0.0.zip`，进入 `valley-server` 文件夹，找到 `server.mjs`。保留完整的服务端目录和随附的 WebSocket 依赖，无需 npm 安装。Linux x86-64 服务端包内的游戏程序负责运行农庄，不需要桌面环境或 Godot 编辑器。在含有 `server.mjs` 的目录运行以下命令。
+在服务器上安装 **Node.js 22 或更新版本**。解压 `Pastoral-Valley-Server-6.1.0.zip`，进入 `valley-server` 文件夹，找到 `server.mjs`。保留完整的服务端目录和随附的 WebSocket 依赖，无需 npm 安装。Linux x86-64 服务端包内的游戏程序负责运行农庄，不需要桌面环境或 Godot 编辑器。在含有 `server.mjs` 的目录运行以下命令。
 
 ```sh
-chmod +x Pastoral-Create-6.0.0.x86_64
+chmod +x Pastoral-Create-6.1.0.x86_64
 sh start.sh
 ```
 
-Windows 可把同版本的 `Pastoral-Create-6.0.0.exe` 和配套的同名 `.pck`（如有）放在 `server.mjs` 旁，运行 `start.cmd`。服务会按操作系统识别以上文件名。如果游戏程序放在别处，请设置 `VALLEY_GAME` 为它的完整路径。用源项目运行时，还要设置 `VALLEY_PROJECT` 为包含 `project.godot` 的项目目录，并将 `VALLEY_GAME` 指向 Godot 4.4.1 可执行文件。
+Windows 可把同版本的 `Pastoral-Create-6.1.0.exe` 和配套的同名 `.pck`（如有）放在 `server.mjs` 旁，运行 `start.cmd`。服务会按操作系统识别以上文件名。如果游戏程序放在别处，请设置 `VALLEY_GAME` 为它的完整路径。用源项目运行时，还要设置 `VALLEY_PROJECT` 为包含 `project.godot` 的项目目录，并将 `VALLEY_GAME` 指向 Godot 4.4.1 可执行文件。
 
 ```sh
 # 选择已导出的游戏程序
-VALLEY_GAME=/opt/valley/Pastoral-Create-6.0.0.x86_64 node server.mjs
+VALLEY_GAME=/opt/valley/Pastoral-Create-6.1.0.x86_64 node server.mjs
 
 # 或从已导入资源的项目运行
 VALLEY_GAME=/opt/godot VALLEY_PROJECT=/opt/valley/godot node server.mjs
@@ -121,7 +121,7 @@ node valley-server/test-godot.mjs /path/to/godot --eight
 /path/to/godot --headless --path godot --script res://tests/network_lobby.gd
 ```
 
-只测试已导出的服务程序时，可在解压目录运行 `VALLEY_GAME="$PWD/Pastoral-Create-6.0.0.x86_64" node --test keeper.test.mjs`。其中客户端界面测试仅在提供源项目时运行。常驻测试覆盖两个访客同时收获、无人在线时的生长、服务重启、权限、脚本控制、云档副本、重连和不同农庄之间的隔离。
+只测试已导出的服务程序时，可在解压目录运行 `VALLEY_GAME="$PWD/Pastoral-Create-6.1.0.x86_64" node --test keeper.test.mjs`。其中客户端界面测试仅在提供源项目时运行。常驻测试覆盖两个访客同时收获、无人在线时的生长、服务重启、权限、脚本控制、云档副本、重连和不同农庄之间的隔离。
 
 ## 第三方依赖
 

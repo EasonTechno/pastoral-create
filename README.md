@@ -1,10 +1,20 @@
-# 发条农庄 · 星穗谷　6.0 万象奇境
+# 发条农庄 · 星穗谷　6.1 第一垄麦
 
-[![发条农庄主界面，玻璃风车房与黄铜云梭](docs/v6/cover.png)](https://github.com/EasonTechno/pastoral-create/releases/tag/v6.0.0)
+[![发条农庄主界面，玻璃风车房与黄铜云梭](docs/v6/cover.png)](https://github.com/EasonTechno/pastoral-create/releases/tag/v6.1.0)
 
 **把收割机开进自己种的麦田。** 给履带车接一排机架，前面装收割头，后面装喷头。田边的风力面包房正等着第一袋小麦。想给星港留点粮，就让感应箱在仓库见底前停下石磨。
 
-[下载 6.0 正式版](https://github.com/EasonTechno/pastoral-create/releases/tag/v6.0.0) · [更新说明](docs/v6/CHANGELOG.md) · [操作与存档](godot/README.md) · [5.0 稳定版](https://github.com/EasonTechno/pastoral-create/releases/tag/v5.0.0)
+[下载 6.1 正式版](https://github.com/EasonTechno/pastoral-create/releases/tag/v6.1.0) · [更新说明](docs/v61/CHANGELOG.md) · [操作与存档](godot/README.md) · [5.0 稳定版](https://github.com/EasonTechno/pastoral-create/releases/tag/v5.0.0)
+
+## 第一次来，先收一垄麦
+
+定居时保留「首日跟学」，跟着麦田和底栏上的金圈走。**老存档从「总览 → 星穗学堂」进，电脑按 F10。** 学堂里有 [86 课、537 步](docs/v61/school.md)。搜「面粉」可以学会烤第一块面包，再试着把石磨接上风帆。
+
+| 第一次收麦 | 星穗学堂 |
+| --- | --- |
+| ![实景麦穗指引](docs/v61/first.webp) | ![跟学与查课](docs/v61/class.webp) |
+| 麦田里的问候 | 集市主厨 |
+| ![角色挥手](docs/v61/greeting.webp) | ![主厨的木勺与围裙](docs/v61/chef.webp) |
 
 ## 在农庄里找一件想做的事
 
@@ -16,21 +26,21 @@
 | --- | --- |
 | ![正交视角的麦田与风车](docs/v6/grove-day.png) | ![夜间玻璃和灯笼](docs/v6/grove-night.png) |
 | 万象图鉴 | 十二奇境 |
-| ![从游戏索引打开各玩法](docs/v6/registry.png) | ![十二处可以落地的目的地](docs/v6/routes.png) |
+| ![从游戏索引打开各玩法](docs/v61/registry.webp) | ![十二处可以落地的目的地](docs/v61/routes.webp) |
 
 ## 选一个平台
 
 | 平台 | 安装文件 | 说明 |
 | --- | --- | --- |
-| Android | [APK](https://github.com/EasonTechno/pastoral-create/releases/download/v6.0.0/Pastoral-Create-6.0.0-Android.apk) | 横屏触控，支持 ARM64、ARMv7、x86-64 |
-| Windows | [x86-64 ZIP](https://github.com/EasonTechno/pastoral-create/releases/download/v6.0.0/Pastoral-Create-6.0.0-Windows-x86_64.zip) | 解压后运行 EXE |
-| Linux | [x86-64 ZIP](https://github.com/EasonTechno/pastoral-create/releases/download/v6.0.0/Pastoral-Create-6.0.0-Linux-x86_64.zip) | 解压后运行 .x86_64 文件 |
-| macOS | [Universal ZIP](https://github.com/EasonTechno/pastoral-create/releases/download/v6.0.0/Pastoral-Create-6.0.0-macOS-universal.zip) | Apple Silicon 与 Intel，临时签名，未经 Apple 公证 |
-| 自建联机 | [星穗谷服务端](https://github.com/EasonTechno/pastoral-create/releases/download/v6.0.0/Pastoral-Valley-Server-6.0.0.zip) | 含 Linux x86-64 常驻引擎，另需 Node.js 22+ |
+| Android | [APK](https://github.com/EasonTechno/pastoral-create/releases/download/v6.1.0/Pastoral-Create-6.1.0-Android.apk) | 横屏触控，支持 ARM64、ARMv7、x86-64 |
+| Windows | [x86-64 ZIP](https://github.com/EasonTechno/pastoral-create/releases/download/v6.1.0/Pastoral-Create-6.1.0-Windows-x86_64.zip) | 解压后运行 EXE |
+| Linux | [x86-64 ZIP](https://github.com/EasonTechno/pastoral-create/releases/download/v6.1.0/Pastoral-Create-6.1.0-Linux-x86_64.zip) | 解压后运行 .x86_64 文件 |
+| macOS | [Universal ZIP](https://github.com/EasonTechno/pastoral-create/releases/download/v6.1.0/Pastoral-Create-6.1.0-macOS-universal.zip) | Apple Silicon 与 Intel，临时签名，未经 Apple 公证 |
+| 自建联机 | [星穗谷服务端](https://github.com/EasonTechno/pastoral-create/releases/download/v6.1.0/Pastoral-Valley-Server-6.1.0.zip) | 含 Linux x86-64 常驻引擎，另需 Node.js 22+ |
 
-[文件校验值](https://github.com/EasonTechno/pastoral-create/releases/download/v6.0.0/SHA256SUMS) · [版本测试记录](docs/v6/validation.md)
+[文件校验值](https://github.com/EasonTechno/pastoral-create/releases/download/v6.1.0/SHA256SUMS) · [版本测试记录](docs/v61/validation.md)
 
-**升级前先备份。** 安卓 6.0 沿用 5.0 的包名和签名，直接覆盖安装。不要先卸载。3.x 用不同的包名，请按[旧档迁移](godot/README.md#旧档迁移)转移。电脑沿用原生版存档目录。新版存档请勿用旧版写回。
+**升级前先备份。** 安卓 6.1 沿用 5.0 和 6.0 的包名和签名，直接覆盖安装。不要先卸载。3.x 用不同的包名，请按[旧档迁移](godot/README.md#旧档迁移)转移。电脑沿用原生版存档目录。新版存档请勿用旧版写回。
 
 ## 第一座农庄
 

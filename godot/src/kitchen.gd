@@ -520,7 +520,7 @@ func _service(a,k,body):
 		var button = ui.btn(guests,"",_select.bind(a,0,i),"",theme,188,77)
 		var map = AtlasTexture.new()
 		map.atlas = preload("res://assets/portraits.png")
-		map.region = Rect2((i+1)*256,0,256,256)
+		map.region = Rect2((i+5)*256,0,256,256)
 		var portrait = TextureRect.new()
 		portrait.texture = map
 		portrait.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
