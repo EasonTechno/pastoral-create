@@ -73,6 +73,7 @@ func _start() -> void:
 	# Simulate a previous session with a higher sequence number.
 	app.guest_nonce = 300
 	app.farm.s.player = {"x":1.5, "z":-2.25, "face":0.5}
+	_configure_farm()
 	app.start_play()
 	if not app.valid(app.farm.s) or not app.save_now():
 		_fail("could not create local fixture")
@@ -81,6 +82,14 @@ func _start() -> void:
 	if original.is_empty():
 		_fail("missing local save")
 		return
+	await _connect_and_run(args)
+
+
+func _configure_farm() -> void:
+	pass
+
+
+func _connect_and_run(args) -> void:
 	app.net.login(args[0], HOST if hosting else GUEST, "local-session-test", true)
 	if not await _until(func(): return not app.net.username.is_empty(), "register"):
 		return
@@ -158,7 +167,9 @@ func _final_ok(s: Dictionary) -> bool:
 
 func _shared_ok(s: Dictionary) -> bool:
 	return _final_ok(s) and app.journey.claimed(s,1) and s.apiary.beds[0].is_empty() and \
-		s.theatre.cast[app.theatre.CAST[0]].path=="1" and s.voyage.runs==1 and s.voyage.trip.day==6
+		s.theatre.cast[app.theatre.CAST[0]].path=="1" and s.voyage.runs==1 and s.voyage.trip.day==6 and \
+		s.has("clock") and s.clock.cells.has("1,3") and s.clock.rev==1 and s.get("tram",{}).get("route",[]).size()>1 and \
+		s.get("district",{}).get("works",{}).has("station") and s.get("airship",{}).get("deck","").begins_with("d")
 
 
 func _visit(code: String) -> void:
@@ -234,6 +245,15 @@ func _visit(code: String) -> void:
 	app.do("voyage",["launch","6",0,0])
 	if not await _until(func(): return app.farm.s.has("voyage"),"shared voyage"):
 		return
+	await create_timer(1.1).timeout
+	app.do("clock",["demo","",0,0,0,0])
+	if not await _until(func(): return app.farm.s.has("clock"),"build a shared bakery"):return
+	app.do("clock",["play","",0,0,0,0])
+	if not await _until(func(): return "变化" in app.feedback,"stale edit declined"):return
+	app.do("tram",["demo","",0,0,0])
+	app.do("district",["build","station",0,6])
+	app.do("airship",["fit","0d",0,6])
+	if not await _until(func(): return _shared_ok(app.farm.s),"tram and ship replicated"):return
 	if not _shared_ok(app.farm.s) or app.farm.s.inv.get("bread",0)!=bread+1:
 		_fail("new features failed to replicate")
 		return

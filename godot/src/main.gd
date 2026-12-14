@@ -1,6 +1,6 @@
 extends "res://src/hud.gd"
 ## The scene owns input and frame pacing, while Session is the single authority for commands.
-const SHORTCUTS={KEY_L:"almanac",KEY_TAB:"bag",KEY_I:"bag",KEY_T:"craft",KEY_B:"breed",KEY_U:"tech",KEY_M:"market",KEY_J:"book",KEY_G:"map",KEY_H:"help"}
+const SHORTCUTS={KEY_K:"bench",KEY_N:"district",KEY_P:"inventions",KEY_Y:"rail",KEY_L:"almanac",KEY_TAB:"bag",KEY_I:"bag",KEY_T:"craft",KEY_B:"breed",KEY_U:"tech",KEY_M:"market",KEY_J:"book",KEY_G:"map",KEY_H:"help"}
 
 var thumbs=preload("res://src/touch.gd").new()
 var reticle
@@ -72,7 +72,7 @@ func _process(delta):
     if get_viewport().gui_get_hovered_control()==null:world.focus=world.pick(last_pointer)
     else:world.focus={}
   if not guest:
-   if page in ["","machine"] or net.room:farm.tick(dt)
+   if page in ["","machine","bench","rail"] or net.room:farm.tick(dt)
    timer+=delta
    if timer>=12.:
     save_now()
@@ -91,8 +91,9 @@ func _process(delta):
    if page=="machine":panels.machine.tick(self)
    ui_timer=0.
  audio.set_night(1.-farm.daylight())
- world.advance(dt)
- living.animate(dt)
+ if playing:
+  world.advance(dt)
+  living.animate(dt)
  if playing:update_journey()
  arrival.advance(dt)
  board.ink.refresh()
@@ -116,7 +117,7 @@ func act_on(t):
  elif t.who in ANIMAL_NAMES:
   animal=t.who
   open("animal")
- elif t.building:open({"market":"market","tower":"book","mill":"craft","cottage":"home"}[t.building])
+ elif t.building:open({"market":"market","tower":"book","mill":"bench","cottage":"home"}[t.building])
  elif W.feature(s,x,z)=="sign":open("help")
  elif W.water(s,x,z) and tool not in Farm.BLOCKS:
   if s.energy<2:

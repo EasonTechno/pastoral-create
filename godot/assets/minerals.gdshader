@@ -1,4 +1,5 @@
 shader_type spatial;
+#include "res://assets/paper.gdshaderinc"
 render_mode ambient_light_disabled, specular_disabled, cull_disabled;
 
 uniform sampler2D sheet : source_color, filter_linear_mipmap, repeat_disable;
@@ -35,10 +36,11 @@ void fragment(){
  float energy=crystal*smoothstep(.44,.89,pigment.b)*(.58-.41*daylight+.106*sin(phase+clock*2.7));
  ALBEDO=tone;
  EMISSION=tone*(fill+vec3(.104,.008,-.051)*dusk)+vec3(.032,.047,.081)*(1.-tone)+gleam+energy*tone;
+ EMISSION+=vec3(.045,.044,.042)*paper_tooth(FRAGCOORD.xy);
 }
 void light(){
  if(LIGHT_IS_DIRECTIONAL){
-  DIFFUSE_LIGHT+=ALBEDO*vec3(.316,.299,.267)*(.76+.24*ATTENUATION)*LIGHT_COLOR;
+  DIFFUSE_LIGHT+=ALBEDO*vec3(.223,.207,.154)*(.76+.24*ATTENUATION)*LIGHT_COLOR;
  }else{
   DIFFUSE_LIGHT+=(ALBEDO*vec3(.362,.308,.184)+.018)*LIGHT_COLOR*ATTENUATION;
  }

@@ -192,6 +192,7 @@ func _voice() -> AudioStreamPlayer:
 
 
 func _note(instrument: String, key: float, gain: float, track: int, delay: float = 0.0) -> void:
+	if _buses.is_empty() or _volume<=0.:return
 	if delay > 0.0:
 		_pending.append([_clock + delay, instrument, key, gain, track])
 		return
@@ -265,3 +266,9 @@ func _process(delta: float) -> void:
 	elif _clock >= _next_beat:
 		_beat()
 		_next_beat += 0.348 + 0.052 * _night
+
+func rail_note(index: int) -> void:
+	if _buses.is_empty() or _volume <= 0.:return
+	var key = [62,66,69,71,74,78,81,83][posmod(index,8)]
+	_note("wood",key-12,.09,Track.DIRECT)
+	_note("bell",key,.18,Track.DIRECT,.032)

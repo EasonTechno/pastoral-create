@@ -16,6 +16,8 @@ const WEATHER_NAMES = {"sun": "晴朗", "cloud": "多云", "rain": "阵雨", "sn
 const SUNLIGHT = {"sun": 1.0, "cloud": 0.80, "rain": 0.55, "snow": 0.65}
 const TIRED = "体力不足，吃点东西或回农舍休息吧"
 
+var clockwork = preload("res://src/clockwork.gd").new()
+var tram = preload("res://src/tram.gd").new()
 var factory = preload("res://src/industry.gd").new()
 var s: Dictionary = {}
 var seasons = ["春", "夏", "秋", "冬"]
@@ -258,6 +260,8 @@ func _step() -> void:
 		if stage != int(p.growth * 3.0) or wet != (p.wet > 0.0):
 			dirty.emit(k)
 	factory.tick(s, STEP, daylight() * SUNLIGHT[sky], _water, _auto_harvest, _mined)
+	clockwork.tick(self)
+	tram.tick(self)
 
 func stat(id: String, n: int = 1, xp: int = 3) -> void:
 	s.stats[id] = int(s.stats.get(id, 0)) + n
@@ -731,6 +735,8 @@ func validate(data: Variant) -> bool:
 	for id in data.bank:
 		if data.bank[id].size() > 8:
 			return false
+	if not clockwork.valid(data) or not tram.valid(data):
+		return false
 	if not _valid_landscape(data):
 		return false
 	for id in data.worlds:

@@ -206,6 +206,8 @@ func _device(ui, row, id: String, label: String, detail: String) -> void:
 
 func _factory(a, body) -> void:
 	var ui = a.ui
+	_banner(a, body, "gear", "从一对齿轮开始", "点风车或按 K 打开机械工坊。在蓝图里试车，调换齿轮，观察转速、转向和负载。面包和收成直接进入农庄背包。", "去试车", "bench")
+	_banner(a, body, "book", "把发明寄给朋友", "在发明图鉴把当前装配图抄成一段文字。朋友可在自己的农庄校对后装配，彼此的物资不会被复制。", "发明图鉴", "inventions")
 	_banner(a, body, "iron", "第一块铁锭，在集市前的木箱里", "白天让这条向东的生产线运转一会儿。拿铜锄点木箱，选「取出存货」。用矿镐点设备会直接回收。", "去工坊", "craft")
 	var plan = ui.card(body)
 	var source = ui.h(plan, 12)
@@ -272,7 +274,7 @@ func _friends(a, body) -> void:
 
 func _online(a, body) -> void:
 	var ui = a.ui
-	_banner(a, body, "cloud", "邀请朋友来帮忙，最多四人共建", "单人游戏可离线玩。联机和云存档需要服务器，同一台服务器上的朋友才能相遇。", "联机大厅", "online")
+	_banner(a, body, "cloud", "邀请朋友来帮忙，最多八人共建", "单人游戏可离线玩。联机和云存档需要服务器，同一台服务器上的朋友才能相遇。", "联机大厅", "online")
 	var steps = ui.grid(body, 2)
 	_note(ui, _tile(ui, steps), "home", "房主  ·  开门迎客", "先进入要一起玩的农庄。到联机大厅登录，点「创建房间」，把 6 位房间码发给信任的朋友。")
 	_note(ui, _tile(ui, steps), "leaf", "访客  ·  带上房间码", "输入相同的服务器地址，用自己的账号登录。在「拜访朋友」输入房间码，加入后能在房间里聊天。")

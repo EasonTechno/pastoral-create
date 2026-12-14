@@ -3,10 +3,10 @@ extends RefCounted
 ## one material. Neither turning the map nor zooming regenerates the art.
 const PAPER=preload("res://assets/woodcut.gdshader")
 const PALETTE={
- "oak":["294036","235749","39804b","68a83b","98cb43","cce765","fff4a4"],
- "pine":["1b3643","1c4b4c","28675b","328966","62ad68","94d280","d6ec98"],
- "pink":["673448","a33d57","c64f66","e97984","ff99a2","ffc1b3","fff1d1"],
- "gold":["693132","983936","c3572c","eb8334","ffad3e","ffd762","fff3ab"],
+ "oak":["1f3940","225046","3f7053","65924e","91b65f","c3d678","f5e9a6"],
+ "pine":["1e3242","204456","23595d","347666","579c74","8aba81","d8dc99"],
+ "pink":["493748","843e50","ad5361","dd7676","ee9a92","ffc5a3","fff1d1"],
+ "gold":["5e3335","8d4135","bc5d2f","dc8038","f0a14c","f6c86d","fff3ab"],
  "pear":["1f3837","175247","27724a","31914d","6cb84d","a2d55b","e8ef81"],
  "fir":["1a3340","164257","1d5f64","307c70","4a9c77","76bf7c","cedd8b"],
  "rose":["573147","9b2f47","c54e64","f57478","ff957c","ffb678","ffebaf"],
@@ -122,7 +122,7 @@ func _sunlight(v):
  var season=clampi(v.old_season,0,3)
  var angle=clampf((v.s.hour-12.)/7.,-1.,1.)
  var tint=WASHES[season].lerp(Color("13203e"),.7*(1.-sun))
- tint.a=[.37,.42,.35,.33][season]*(.47+.53*sun)*(1.-.46*clouds)
+ tint.a=[.48,.53,.47,.43][season]*(.47+.53*sun)*(1.-.46*clouds)
  shade_material.set_shader_parameter("wash",tint)
  shade_material.set_shader_parameter("direction",Vector2.from_angle(.75+.235*angle))
  shade_material.set_shader_parameter("reach",[.96,.86,1.06,1.18][season]+angle*angle*.27*sun)
@@ -148,15 +148,19 @@ func plant(v,g,id,x,y,z,t):
   cache.clear()
   wood=shade
  var theme=THEMES[id][v.old_season]
- var key=id+str(v.old_season)
+ # Alternate etched trees on the outer forest belt. The original
+ # species remains recognisable when harvesting by the survey camera.
+ var wild=abs(x)>11 or z< -15 or z>11
+ var variant=wild and t<.56 and v.old_season!=3
+ var key=id+str(v.old_season)+("wild" if variant else "")
  if not cache.has(key):
   p=PALETTE[theme]
-  cache[key]=_print(_art(id,v.old_season))
+  cache[key]=_print(_art(id,v.old_season,variant))
  var tree=MeshInstance3D.new()
  tree.mesh=cache[key]
  tree.position=Vector3(x,y,z)
  tree.extra_cull_margin=4.
- var size=.89+.22*t
+ var size=.72+.365*t
  if v.s.planet==0:
   if abs(x)<10 and z>=0 and z<=5:size*=.614
   elif abs(x)<10 and abs(z)<10:size*=.79
@@ -288,5 +292,13 @@ func _pine(season):
    out+=_group(pos[0],pos[1],.8,18)+_path("ba6735","M-5 -5 Q0 -12 5 -5 L7 2 L1 11 L-6 4Z","562b28",2.1)+_path("f9bf6e","M-3 -4 L4 -4 L0 0Z M-2 1 L3 1 L1 5Z")+"</g>"
  return out
 
-func _art(id,season):
- return _trunk()+(_pine(season) if id=="pine" else _crown(id,season))
+func _art(id,season,variant):
+ var crown=_pine(season) if id=="pine" else _crown(id,season)
+ if variant:
+  # A slender cypress and a broader, left-leaning tree break up
+  # the forest silhouette without allocating new meshes per instance.
+  if id=="pine":
+   crown='<g transform="translate(27 0) scale(.71 1.02)">'+crown+'</g>'
+  else:
+   crown='<g transform="translate(1 27) skewX(-3) scale(1.03 .83)">'+crown+'</g>'
+ return _trunk()+crown

@@ -21,6 +21,7 @@ var people={}
 var animals={}
 var peers={}
 var hero
+var mechanics=preload("res://src/valley_motion.gd").new()
 var rotor
 var houses={}
 var gate
@@ -85,6 +86,7 @@ func setup(app):
    var basis=Basis.from_euler(Vector3(v[7],v[8],v[9]))*Basis.from_scale(Vector3(v[3],v[4],v[5]))
    arr.append([Transform3D(basis,Vector3(v[0],v[1],v[2])),Color(v[6])])
   shapes[id]=arr
+ fair._astrarium.finish_tools(shapes)
  sky.shader=preload("res://assets/valley.gdshader")
  var world=WorldEnvironment.new()
  env.background_mode=Environment.BG_SKY
@@ -239,14 +241,15 @@ func reset():
  changed.clear()
  center=Vector2i(9000000,9000000)
  home.visible=s.planet==0
+ mechanics.reset(self)
  sky.set_shader_parameter("region",float(s.planet))
  sky.set_shader_parameter("postcard",title)
  buffer=0.
  coyote=0.
  old_season=game.farm.season()
  var colors=game.packs.colors if game.packs else {}
- grass=Color(colors.get("grass",["8cce67","64b36c","d9b966","d7e6ef"][old_season]))
- pond=Color(colors.get("water","48c8c6"))
+ grass=Color(colors.get("grass",["9abb72","78a670","d8ac69","cddee0"][old_season]))
+ pond=Color(colors.get("water","47b3b3"))
  timber=Color(colors.get("wood","83472d"))
  last_bell=-1
  trail.clear()
@@ -570,9 +573,9 @@ func tile(a,g,x,z,near):
  var col=grass
  if type=="grass":
   if s.planet==1:col=Color("8ec5a7")
-  col=col.lerp(Color("51976a"),(W.noise(x,z,4,32)*.35+.14*r) if old_season!=3 else r*.065)
-  col=col.lightened(t*.055)
- else:col=Color({"path":"e3b971","sand":"edc783","glass":"72d4de","stone":"8a8592","brick":"b7573a","plank":"ae693d"}.get(type,"ad7547")).darkened(.12*r)
+  col=col.lerp(Color("448770"),(W.noise(x,z,6,32)*.64+.055*r) if old_season!=3 else r*.065)
+  col=col.lightened(t*.026)
+ else:col=Color({"path":"d7af73","sand":"edc783","glass":"72d4de","stone":"8a8592","brick":"b7573a","plank":"ae693d"}.get(type,"ad7547")).darkened(.12*r)
  if s.plots.has(k):col=Color("75432d" if s.plots[k].wet>0 else "a97247")
  var f=W.feature(s,x,z)
  fields.paint(self,g,x,z,h,type,col,water,near or (survey and s.edits.has(k)),f)
@@ -723,8 +726,8 @@ func pick(point:Vector2)->Dictionary:
    elif feature!="" or s.props.has(k):height+=.63
    elif W.water(s,x,z):height=-.295
    if home.visible:
-    for id in LOC:
-     if x==LOC[id].x and z==LOC[id].z:
+    for id in people:
+     if x==roundi(people[id].position.x) and z==roundi(people[id].position.z):
       height=1.74
       who=id
     for id in animals:
@@ -752,7 +755,7 @@ func pick(point:Vector2)->Dictionary:
 func verb(t,tool):
  if not t:return ""
  if t.who:return "交谈" if t.who in NPC else "喂食"
- if t.building:return {"market":"集市","tower":"手记","mill":"制作","cottage":"农舍"}[t.building]
+ if t.building:return {"market":"集市","tower":"手记","mill":"机械","cottage":"农舍"}[t.building]
  var k=t.k
  if s.machines.has(k):return "回收" if tool=="pick" else "管理"
  if s.props.has(k):return "回收" if tool=="pick" else ""
@@ -790,7 +793,7 @@ func nearest(tool,job="",seen={}):
  var result={}
  var people_at={}
  if s.planet==0:
-  for n in LOC:people_at[W.key(LOC[n].x,LOC[n].z)]=n
+  for n in people:people_at[W.key(roundi(people[n].position.x),roundi(people[n].position.z))]=n
   for n in animals:
    var a=animals[n].position
    people_at[W.key(roundi(a.x),roundi(a.z))]=n
@@ -1016,11 +1019,8 @@ func advance(dt):
   hero.get_child(0).rotation.z=.035*sin(time*1.73)
   hero.get_child(1).rotation.z=.15+.07*sin(time*2.1)
  swing=maxf(0.,swing-dt)
- rotor.rotation.z=-time*.265-.55
- for id in people:
-  people[id].visible=not title or survey
-  people[id].rotation.y=sin(time*.44+LOC[id].x)*.49
-  people[id].position.y=sin(time*1.9+LOC[id].z)*.025
+ mechanics.update(self,dt)
+ for id in people:people[id].visible=not title or survey
  for id in animals:
   var a=animals[id]
   var f=time*.54+ANIMALS[id].x

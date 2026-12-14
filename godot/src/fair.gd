@@ -14,8 +14,9 @@ const INK="24384a"
 const CORAL="d34835"
 
 var _levels=[-1,-1,-1,-1]
-var _pieces=[null,null,null,null,null]
+var _pieces=[null,null,null,null]
 var _winter=false
+var _astrarium=preload("res://src/astrarium.gd").new()
 var _smoke
 var _birds
 var _beacon
@@ -40,15 +41,14 @@ func update(v,levels:Array,_dt:float):
    2:_mill(rank)
    3:_tower(rank)
   _install(i,v.houses[SITES[i]],v.palette.plain)
-  if i==2:
-   _sails(rank)
-   _install(4,v.rotor,v.palette.plain)
   if i==3:
    if rank>=3 and not is_instance_valid(_beacon):_beacon=_compass(v)
    if is_instance_valid(_beacon):_beacon.visible=rank>=3
  if not is_instance_valid(_smoke):
+  _astrarium.install(self,v)
   _smoke=_billows(v)
   _birds=_swallows(v)
+ _astrarium.animate(self,v,_levels[2])
  _animate(v)
 
 func _install(i,parent,paint):
@@ -155,7 +155,7 @@ func _cottage(rank):
    var start=crest+row*.449*slope
    for j in 9:
     var t=start+(j-4)*.524*Z
-    var shade=["278c8b","238786","389e96","2c9792","268e8b"][posmod((row+1)*(row+1)+j*7+int(s),5)]
+    var shade=["227377","1a6972","277f80","24787c","227476"][posmod((row+1)*(row+1)+j*7+int(s),5)]
     if _winter:shade="d5edf1" if row<4 else ("56949f" if row%2 else "61a3ad")
     # Successive horizontal bands overlap their neighbors at the rounded lip.
     t+=n*(.07+.004*(9-row))-.092*slope
@@ -246,7 +246,7 @@ func _lantern(p,size):
 
 func _market(rank):
  # Canvas canopy with scalloped edges. A renovated stall gets sea-green sailcloth.
- var fabric=["d6373d","ee513e","f9744d"] if rank==0 else ["105b69","169b9d","4ccfb7"]
+ var fabric=["b93736","d94a34","ef7848"] if rank==0 else ["105b69","169b9d","4ccfb7"]
  var width=.424
  for s in [-1.,1.]:
   var f=Z*s
@@ -337,7 +337,7 @@ func _spire(sides,top,low,drop,radius,swatches,gilt):
    _diamond(foot-Y*.158+forwards*.067,side*.167,Y*.207,forwards,"f2a43b")
 
 func _mill(rank):
- _spire(8,7.36,5.66,1.7,2.003,["ab3631","e85b38","e75835","dd4935","ed6740"],rank>=3)
+ _spire(8,7.36,5.66,1.7,2.003,["7f3235","ca5135","ce5135","b8452d","d95d39"],rank>=3)
  _block(7.394*Y,.177*X,.184*Y,.173*Z,WALNUT)
  _block(7.571*Y,.145*X,.071*Y,.145*Z,HONEY)
  _block(7.904*Y,.04*X,.323*Y,.04*Z,INK)
@@ -365,31 +365,6 @@ func _mill(rank):
    _rect(base+f*.009,side*.299,.453*Y,f,"d84b2c")
    _star(base+f*.019,.225*side,.315*Y,f,IVORY,LEMON)
    _block(base+f*.059+Y*.465,.41*side,.052*Y,.042*f,LEMON)
-
-func _sails(rank):
- for i in 4:
-  var f=X.rotated(Z,i*PI*.5)
-  var u=Y.rotated(Z,i*PI*.5)
-  var outer=.416*f+3.926*u
-  var border=LEMON if rank>=3 else CORAL
-  for sign_ in [-1.,1.]:
-   var n=Z*sign_
-   var p=outer+n*.115
-   _rect(p,.357*f,.254*u,n,"de4c3c" if rank<3 else "f69b33")
-   _rect(p+n*.008-u*.184,.357*f,.032*u,n,IVORY)
-   _diamond(p+n*.016,.114*f,.135*u,n,IVORY)
-   if rank>=1:
-    var badge=f*.407+u*2.611+n*.132
-    _disc(badge,.352*f,.517*u,n,"bf732e")
-    _disc(badge+n*.011,.315*f,.472*u,n,"215460")
-    _wheat(badge+n*.02,f*.703,u*.614,n)
-  if rank>=3:
-   _block(.413*f+4.201*u,.48*f,.082*u,.104*Z,border)
-   _block(.037*f+2.566*u+Z*.167,.044*f,1.646*u,.018*Z,"ffca4e")
- _disc(Z*.466,X*.507,Y*.507,Z,WALNUT,16)
- _disc(Z*.477,X*.434,Y*.434,Z,"fdaf48",16)
- _disc(Z*.488,X*.342,Y*.342,Z,"205263",16)
- _star(Z*.499,.327*X,.327*Y,Z,"fff69a","ffca39")
 
 func _tower(rank):
  _spire(4,8.242,6.168,2.074,1.924,["164257","1b6d7e","287f8a","268289","22898c"],rank>=2)

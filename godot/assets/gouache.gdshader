@@ -1,4 +1,5 @@
 shader_type spatial;
+#include "res://assets/paper.gdshaderinc"
 render_mode ambient_light_disabled, specular_disabled;
 
 // All pigment is authored in sRGB, for the Compatibility renderer.
@@ -59,7 +60,7 @@ void fragment() {
  }
  float paper=smoothstep(.61,.98,rim);
  float spec=paper*(.18+.82*sky);
- vec3 fill=mix(vec3(.32,.38,.61),vec3(.648,.696,.805),day);
+ vec3 fill=mix(vec3(.342,.435,.671),vec3(.668,.712,.782),day);
  fill+=vec3(.057,.042,.063)*sky;
  fill+=vec3(.062,-.021,.016)*dusk;
  if (porcelain) { fill+=vec3(.078,.055,.036); }
@@ -67,6 +68,8 @@ void fragment() {
  ALBEDO=hue;
  EMISSION=hue*fill+cool+vec3(.989,.91,.67)*spec*(.056+.065*day)
   +vec3(.96,1.,1.)*pearl*(.37+.63*day);
+ if(paint>.978 && paint<.998){EMISSION+=vec3(.684,.412,.031)*(1.-day);}
+ EMISSION+=vec3(.045,.044,.042)*paper_tooth(FRAGCOORD.xy);
 }
 void light() {
  float nl=dot(NORMAL,LIGHT);
@@ -75,7 +78,7 @@ void light() {
   float lit=.02+.75*cut+.23*step(.67,nl);
   float mask=smoothstep(.24,.58,ATTENUATION);
   if(porcelain) { mask=mix(.74,1.,mask); lit=.55*smoothstep(-.26,-.18,nl)+.22*smoothstep(.66,.72,nl); }
-  vec3 warm=vec3(.41,.32,.22)+dusk*vec3(.19,.032,-.087);
+  vec3 warm=vec3(.325,.248,.181)+dusk*vec3(.19,.032,-.087);
   DIFFUSE_LIGHT+=((ALBEDO*warm+.017)*lit*mask*LIGHT_COLOR)
        *(.68+.32*daylight);
  } else {

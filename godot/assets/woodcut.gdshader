@@ -1,4 +1,5 @@
 shader_type spatial;
+#include "res://assets/paper.gdshaderinc"
 render_mode ambient_light_disabled, specular_disabled, cull_disabled;
 
 uniform sampler2D sheet : source_color, filter_linear_mipmap, repeat_disable;
@@ -23,7 +24,7 @@ void vertex(){
  vec3 view=MODELVIEW_MATRIX[3].xyz+vec3(x,y,z)*size;
  POSITION=PROJECTION_MATRIX*vec4(view,1.);
  NORMAL=vec3(0.,1.,0.);
- tint=1.+.041*MODEL_MATRIX[0].x;
+ tint=.975+.056*MODEL_MATRIX[0].x;
 }
 
 void fragment(){
@@ -31,14 +32,15 @@ void fragment(){
  if(pigment.a<.44){discard;}
  float dusk=4.*daylight*(1.-daylight)*(1.-overcast);
  vec3 tone=pigment.rgb*tint*mix(vec3(1.),vec3(.898,.958,1.05),overcast);
- vec3 fill=mix(vec3(.373,.413,.712),vec3(.819,.832,.85),daylight);
+ vec3 fill=mix(vec3(.331,.398,.652),vec3(.755,.795,.839),daylight);
  ALBEDO=tone;
- EMISSION=tone*(fill+vec3(.109,.013,-.056)*dusk)+vec3(.031,.047,.082)*(1.-tone);
+ EMISSION=tone*(fill+vec3(.109,.013,-.056)*dusk)+vec3(.044,.058,.092)*(1.-tone);
+ EMISSION+=vec3(.045,.044,.042)*paper_tooth(FRAGCOORD.xy);
 }
 
 void light(){
  if(LIGHT_IS_DIRECTIONAL){
-  DIFFUSE_LIGHT+=ALBEDO*vec3(.334,.319,.296)*(.74+.26*ATTENUATION)*LIGHT_COLOR;
+  DIFFUSE_LIGHT+=ALBEDO*vec3(.251,.221,.178)*(.74+.26*ATTENUATION)*LIGHT_COLOR;
  }else{
   DIFFUSE_LIGHT+=(ALBEDO*vec3(.342,.32,.19)+.024)*LIGHT_COLOR*ATTENUATION;
  }

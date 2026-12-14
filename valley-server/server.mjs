@@ -10,8 +10,9 @@ import { gunzipSync } from 'node:zlib';
 import { WebSocket, WebSocketServer } from './vendor/ws/wrapper.mjs';
 
 const MiB = 1024 * 1024;
+const ROOM_CAPACITY = 8;
 const GAME_OPS = new Set([
-  'act', 'place', 'cast', 'field', 'apiary', 'theatre', 'voyage', 'parcel', 'guild', 'kitchen', 'expedition',
+  'act', 'place', 'cast', 'field', 'clock', 'automata', 'airship', 'exhibit', 'district', 'tram', 'apiary', 'theatre', 'voyage', 'parcel', 'guild', 'kitchen', 'expedition',
   'trade',
   'feed',
   'craft',
@@ -143,13 +144,18 @@ function spend(buckets, name, perSecond, burst, cost = 1) {
 }
 
 function send(user, data) {
+  deliver(user, JSON.stringify(data));
+}
+function deliver(user, encoded) {
   const ws = user.ws;
   if (ws.readyState !== WebSocket.OPEN) return;
   if (ws.bufferedAmount > 5 * MiB) return ws.terminate();
-  ws.send(JSON.stringify(data));
+  ws.send(encoded);
 }
 function broadcast(room, data, except = null) {
-  for (const member of room.members) if (member !== except) send(member, data);
+  // Avoid encoding the same compressed snapshot up to seven times per update.
+  const encoded = JSON.stringify(data);
+  for (const member of room.members) if (member !== except) deliver(member, encoded);
 }
 function roster(room) {
   return Object.fromEntries([...room.members].map((user) => [user.name, user.pose]));
@@ -203,6 +209,9 @@ export async function start({
     users = new Set(),
     authLimits = new Map();
   const dummy = randomBytes(16).toString('hex');
+  // Keep the original four memory-intensive scrypt slots. A whole room
+  // can arrive together without forcing the last players to reconnect.
+  const loginQueue = [];
   let deriving = 0;
   async function login(user, p) {
     check(!user.name && !user.busy && p.v === 1, '请检查客户端与服务器版本');
@@ -220,7 +229,7 @@ export async function start({
       '密码长度须为 8 至 128 个字符',
     );
     check(!p.register || registration, '服务器已关闭新用户注册');
-    check(deriving < 4, '登录繁忙，请稍后重试');
+    check(loginQueue.length < 8, '登录繁忙，请稍后重试');
     let limit = authLimits.get(user.ip);
     if (!limit || limit.until <= Date.now()) {
       check(authLimits.size < 4096 || limit, '登录繁忙，请稍后重试');
@@ -228,13 +237,15 @@ export async function start({
       authLimits.set(user.ip, limit);
     }
     check(++limit.count <= 40, '登录次数过多，请稍后重试');
-    const base = join(dataDir, fileId(name));
-    const file = base + '.account.json';
-    let account = read(file);
-    const salt = p.register ? randomBytes(16).toString('hex') : account?.salt || dummy;
     user.busy = true;
-    deriving++;
+    if (deriving < 4) deriving++;
+    else await new Promise((resume) => loginQueue.push(resume));
     try {
+      if (user.ws.readyState !== WebSocket.OPEN) return;
+      const base = join(dataDir, fileId(name));
+      const file = base + '.account.json';
+      let account = read(file);
+      const salt = p.register ? randomBytes(16).toString('hex') : account?.salt || dummy;
       const hash = await derive(p.password, salt, 32, { N: 32768, r: 8, p: 1, maxmem: 64 * MiB });
       if (user.ws.readyState !== WebSocket.OPEN) return;
       if (p.register) {
@@ -250,7 +261,9 @@ export async function start({
       send(user, { t: 'welcome', username: user.name, slots: list });
     } finally {
       user.busy = false;
-      deriving--;
+      const next = loginQueue.shift();
+      if (next) next(); // Transfer the occupied slot directly to the next waiter.
+      else deriving--;
     }
   }
   function handle(user, p) {
@@ -294,7 +307,7 @@ export async function start({
         }
         const target = rooms.get(p.code);
         check(target && !target.blocked.has(user.name), '房间不存在或无法加入');
-        check(target.members.size < 4, '房间已满');
+        check(target.members.size < ROOM_CAPACITY, '房间已满');
         check(![...target.members].some((m) => m.name === user.name), '本账号已在房间内');
         return enter(user, target);
       }

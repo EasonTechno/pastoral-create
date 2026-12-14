@@ -1,14 +1,16 @@
 import { spawn } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, rmSync } from 'node:fs';
+import { existsSync, mkdirSync, writeFileSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createInterface } from 'node:readline';
 import { start } from './server.mjs';
 
-const exe = process.argv.slice(2).find((arg) => arg !== '--session') || 'godot';
+const exe = process.argv.slice(2).find((arg) => !arg.startsWith('--')) || 'godot';
 const dataDir = mkdtempSync(join(existsSync(tmpdir()) ? tmpdir() : import.meta.dirname, 'valley-godot-'));
 const service = await start({ port: 0, dataDir: join(dataDir, 'server') });
 const session = process.argv.includes('--session');
+const eight = process.argv.includes('--eight');
+let waiting = 0;
 const children = new Set();
 let shutdown;
 function launch(role, code = '', onCode = () => {}) {
@@ -21,8 +23,9 @@ function launch(role, code = '', onCode = () => {}) {
         '--headless',
         '--path',
         join(import.meta.dirname, '../godot'),
+        ...(eight ? ['--max-fps', '30'] : []),
         '--script',
-        session ? 'res://tests/network_session.gd' : 'res://tests/network_client.gd',
+        eight ? 'res://tests/network_eight.gd' : session ? 'res://tests/network_session.gd' : 'res://tests/network_client.gd',
         '--',
         service.url,
         role,
@@ -58,6 +61,7 @@ function launch(role, code = '', onCode = () => {}) {
     });
     createInterface({ input: child.stdout }).on('line', (line) => {
       console.log(role, line);
+      if (eight && line === 'AUTH_READY' && ++waiting === 7) writeFileSync(join(dataDir, 'release'), 'go');
       if (line.startsWith('ROOM ')) onCode(line.slice(5).trim());
       if (line === 'DROP' && role === 'host') shutdown = service.close();
       if (line === 'PASS ' + role) passed = true;
@@ -66,7 +70,10 @@ function launch(role, code = '', onCode = () => {}) {
 }
 try {
   const guest = Promise.withResolvers();
-  const host = launch('host', '', (code) => guest.resolve(launch('guest', code)));
+  const host = launch('host', '', (code) => {
+    if (eight) guest.resolve(Promise.all(Array.from({ length: 7 }, (_, i) => launch('guest' + (i + 1), code))));
+    else guest.resolve(launch('guest', code));
+  });
   await Promise.all([host, guest.promise]);
 } finally {
   for (const child of children) child.kill();

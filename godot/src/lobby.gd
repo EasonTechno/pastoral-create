@@ -108,14 +108,14 @@ func _hub(a, body: VBoxContainer) -> void:
 	if not net.room.is_empty():
 		var current = ui.card(body)
 		_title(ui, current, "home", "房间  " + net.room)
-		ui.label(current, "房主 %s   ·   %d / 4 人在线" % [net.host_name, net.peers.size() + 1], 19, MUTED)
+		ui.label(current, "房主 %s   ·   %d / 8 人在线" % [net.host_name, net.peers.size() + 1], 19, MUTED)
 		ui.btn(current, "查看成员与聊天", a.open.bind("room"), "book", "green")
 		return
 	var create = ui.card(body)
 	var top = _title(ui, create, "home", "邀请朋友来我的农场")
 	ui.space(top)
 	ui.btn(top, "创建房间", a.host, "star", "green", 175).disabled = not a.playing
-	ui.label(create, "最多 4 人共享农场与物资。把房间码交给可信的朋友，房主离开时房间关闭。" if a.playing else "请先进入自己的农场，再创建房间邀请朋友。", 18, MUTED, true)
+	ui.label(create, "最多 8 人共享农场与物资。把房间码交给可信的朋友，房主离开时房间关闭。" if a.playing else "请先进入自己的农场，再创建房间邀请朋友。", 18, MUTED, true)
 	var visit = ui.card(body)
 	_title(ui, visit, "map", "拜访朋友")
 	var join_row = ui.h(visit)
@@ -203,7 +203,7 @@ func _room(a, body: VBoxContainer) -> void:
 			a.toast("已复制房间码")
 		, "", "plain", 90, 44)
 	ui.space(top)
-	ui.label(top, "%d / 4 人" % (1 + net.peers.size()), 19, MUTED)
+	ui.label(top, "%d / 8 人" % (1 + net.peers.size()), 19, MUTED)
 	ui.btn(top, "关闭房间" if net.is_host else "离开房间", a.leave, "", "red", 142, 48)
 	var roster = ui.grid(room, 2)
 	var names: Array = [net.username]

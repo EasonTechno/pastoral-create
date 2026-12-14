@@ -115,7 +115,7 @@ def main():
     args = parser.parse_args()
     require(not os.path.lexists(args.destination), "Choose a new output path")
     badging = dump(args.aapt2, "badging", args.source)
-    require(badging.startswith("package: name='com.clockwork.farm' "), "Unexpected application ID")
+    require(badging.startswith("package: name='com.clockwork.farm5' "), "Unexpected application ID")
     original = dump(args.aapt2, "resources", args.source)
     with tempfile.TemporaryDirectory(dir=args.destination.parent) as tmp:
         staged = Path(tmp) / "splash.apk"

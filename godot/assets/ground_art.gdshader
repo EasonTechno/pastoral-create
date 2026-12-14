@@ -1,4 +1,5 @@
 shader_type spatial;
+#include "res://assets/paper.gdshaderinc"
 render_mode ambient_light_disabled, specular_disabled;
 
 // Every cell shares the same opaque ink. Neither the river nor the painted
@@ -8,6 +9,7 @@ uniform float overcast=0.;
 uniform float clock=0.;
 uniform float village=0.;
 uniform float evening=0.;
+uniform float paddle=0.;
 varying float houses;
 
 varying vec4 border;
@@ -51,8 +53,8 @@ vec3 pasture(vec3 hue,vec2 p,float r,float d,float aa){
  vec2 waves=sin(vec2(q.x*.88+q.y*1.38,q.y*.65-q.x*.47)+clock*vec2(.17,-.12));
  float stroke=waves.x*.52+waves.y;
  float light=smoothstep(.36,.53,stroke);
- hue=hue*mix(vec3(.97,.99,.97),vec3(1.09,1.04,.91),light);
- hue=mix(hue,hue*vec3(.856,.965,1.015),.76*ink(stroke+.76,.10));
+ hue=hue*mix(vec3(.979,.99,.981),vec3(1.109,1.06,.88),light);
+ hue=mix(hue,hue*vec3(.744,.916,1.042),.76*ink(stroke+.76,.10));
  vec2 spot=p-vec2(.50*r-.25,.46*fract(27.*r)-.23);
  float shade=bead(spot,vec2(.62,1.38),.116,aa);
  hue*=1.-shade*.036;
@@ -78,7 +80,7 @@ vec3 path(vec3 hue,vec2 p,float r,float d,float aa){
  // outside sides of the crossroads have a raised rim.
  float err=.021*sin((q.x+q.y)*9.3)+.013*sin((q.x-q.y)*22.);
  d+=err;
- hue=mix(hue,vec3(.93,.748,.447),.62);
+ hue=mix(hue,vec3(.917,.755,.526),.6);
  float rut=sin(q.x*2.52+q.y*.84)*.51+sin(q.x*.76+q.y*3.3)*.4;
  hue*=1.-.049*ink(rut+.32,.16);
  vec2 c=p-vec2(.37*fract(9.*r)-.185,.39*fract(17.*r)-.195);
@@ -100,8 +102,8 @@ vec3 path(vec3 hue,vec2 p,float r,float d,float aa){
   hue*=1.+(.19-.34*step(.65,r))*ink(grain,aa);
  }
  hue*=1.-.093*ink(d-.136,aa);
- hue=mix(hue,vec3(.56,.388,.216),.75*ink(d-.055,aa));
- hue=mix(hue,vec3(.968,.823,.533),.72*ink(d-.019,aa));
+ hue=mix(hue,vec3(.508,.374,.259),.75*ink(d-.055,aa));
+ hue=mix(hue,vec3(.978,.826,.598),.72*ink(d-.019,aa));
  return hue;
 }
 
@@ -141,7 +143,7 @@ vec3 pond(vec3 hue,vec2 p,float r,float d,float aa){
  float band=sin(q.y*8.7+tide+q.x*1.17+clock*1.32-.47*billow);
  float foam=sin((q.x+q.y)*9.2+clock*1.67);
  float shore=d+.051*tide+.018*foam;
- hue*=mix(vec3(.52,.806,.994),vec3(.77,.95,1.074),smoothstep(-.05,.07,tide+billow+band*.45));
+ hue*=mix(vec3(.42,.735,.869),vec3(.703,.947,.993),smoothstep(-.05,.07,tide+billow+band*.45));
  hue=mix(hue,vec3(.52,.919,.83),.46*ink(shore-.43,aa));
  hue=mix(hue,vec3(.672,.974,.861),.50*ink(shore-.235,aa));
  hue=mix(hue,vec3(.992,1.,.901),.91*ink(shore-.125,aa));
@@ -152,6 +154,16 @@ vec3 pond(vec3 hue,vec2 p,float r,float d,float aa){
  vec2 gleam=p-vec2(.48*r-.24,.45*fract(r*17.)-.248+.034*tide);
  float star=min(box(gleam,vec2(.14,.015),.024),box(gleam,vec2(.018,.094),.025));
  hue=mix(hue,vec3(1.,1.,.969),ink(star,aa)*smoothstep(.47,.95,flash));
+ // White gouache splash, rippling away from the undershot waterwheel.
+ if(houses>.5){
+  vec2 wake=q-vec2(7.15,-10.69);
+  float m=length(wake*vec2(.84,1.12));
+  float foam_age=fract(-paddle/6.283185307-m*.979);
+  float crest=1.-smoothstep(.02,.089,abs(foam_age-.5+.154*billow));
+  float splatter=step(.22,foam+.52*band);
+  float spray=(crest+splatter*.39)*(1.-smoothstep(.21,1.17,m));
+  hue=mix(hue,vec3(.98,1.,.91),clamp(spray,0.,1.));
+ }
  if(r>.906 && info.z<.8){
   float seed=fract(r*53.);
   vec2 lily=p-vec2(.038*billow-.107,.034*tide+.096*seed);
@@ -252,7 +264,7 @@ void fragment(){
   vec2 sky=plane*.148+clock*vec2(-.052,.021);
   float air=sin(sky.x+sky.y*.37)+.61*sin(sky.y*1.63-.77*sky.x)+.203*sin(3.*sky.y+sky.x);
   float cloud=1.-smoothstep(-.99,-.53,air);
-  hue*=mix(vec3(1.),vec3(.76,.866,.974),direct*cloud);
+  hue*=mix(vec3(1.),vec3(.671,.822,.955),direct*cloud);
   hue*=mix(vec3(1.),vec3(1.057,1.025,.965),direct*smoothstep(.67,.83,air));
   if(houses>.5){
    float long_sun=1.+.65*evening;
@@ -260,28 +272,35 @@ void fragment(){
                    eave(plane+vec2(1.,10.),vec2(2.43,1.61),1.52*long_sun));
    shade=max(shade,eave(plane-vec2(4.,-12.),vec2(2.03,2.27),2.95*long_sun));
    shade=max(shade,eave(plane+vec2(3.,19.),vec2(1.96,1.93),3.38*long_sun));
-   hue=mix(hue,hue*vec3(.57,.68,.835)+vec3(.018,.019,.033),shade*(.42+.54*direct));
+   hue=mix(hue,hue*vec3(.508,.628,.818)+vec3(.018,.019,.033),shade*(.42+.54*direct));
    float pool=max(bead(plane+vec2(7.,3.67),vec2(.78,1.),1.14,.94),
                   bead(plane+vec2(1.,8.17),vec2(.69,1.),1.24,1.05));
    apron=vec3(.32,.15,.028)*pool*(1.-daylight);
    if(abs(kind-7.)<.5){
     float under=box(plane-vec2(10.3,-3.52),vec2(3.06,1.86),.37);
     hue*=mix(vec3(1.),vec3(.39,.52,.67),ink(under,.38));
+    vec2 glass=abs(plane-vec2(9.5,-4.));
+    float trail=abs(glass.y-2.354);
+    float lens=abs(glass.x-.154*sin(glass.y*11.+clock*1.93));
+    float shine=1.-smoothstep(.0,.66,lens+.48*trail);
+    float ripple=step(.14,sin(glass.y*28.+glass.x*2.+clock*2.));
+    apron+=vec3(.612,.286,.068)*shine*(.43+.57*ripple)*(1.-daylight);
    }
   }
  }
  hue*=mix(vec3(1.),vec3(1.07,.962,.861),evening);
  hue*=mix(vec3(1.),vec3(.913,.972,1.04),overcast);
- vec3 fill=mix(vec3(.364,.414,.682),vec3(.726,.74,.794),daylight);
+ vec3 fill=mix(vec3(.205,.342,.686),vec3(.631,.692,.729),daylight);
  ALBEDO=hue;
- EMISSION=apron+hue*(fill+vec3(.139,-.012,-.03)*dusk)+vec3(.032,.039,.058)*(1.-hue);
+ EMISSION=apron+hue*(fill+vec3(.139,-.012,-.03)*dusk)+vec3(.036,.064,.093)*(1.-hue)+vec3(.017,.024,.075)*(1.-daylight);
+ EMISSION+=vec3(.045,.044,.042)*paper_tooth(FRAGCOORD.xy);
 }
 
 void light(){
  if(LIGHT_IS_DIRECTIONAL){
   float mask=smoothstep(.26,.51,ATTENUATION);
   float cel=.43+.57*smoothstep(.1,.175,dot(NORMAL,LIGHT));
-  DIFFUSE_LIGHT+=(ALBEDO*vec3(.45,.411,.326)+.017)*cel*mask*LIGHT_COLOR;
+  DIFFUSE_LIGHT+=(ALBEDO*vec3(.322,.283,.207)+.011)*cel*mask*LIGHT_COLOR;
  }else{
   DIFFUSE_LIGHT+=(ALBEDO*vec3(.46,.35,.22)+.028)*LIGHT_COLOR*ATTENUATION;
  }

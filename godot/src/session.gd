@@ -9,6 +9,8 @@ const ITEM_COST={"chick":"wheat","chick2":"wheat","cow":"corn","sheep":"wheat","
 const PRODUCT={"chick":"egg","chick2":"egg","cow":"milk","sheep":"wool","cat":"berry"}
 var farm=Farm.new()
 var renovate=preload("res://src/renovate.gd").new()
+var airship=preload("res://src/airship.gd").new()
+var district=preload("res://src/district.gd").new()
 var guild=preload("res://src/guild.gd").new()
 var kitchen=preload("res://src/kitchen.gd").new()
 var expedition=preload("res://src/expedition.gd").new()
@@ -99,7 +101,7 @@ func valid(data):
  if not farm.validate(data) or not story.valid(data):return false
  if not data.get("farm_name") is String or data.farm_name.length()>24:return false
  if not data.get("mods") is Array or not data.get("animals") is Dictionary or not data.get("catches") is Dictionary:return false
- if not guild.validate(data) or not kitchen.validate(data) or not expedition.validate(data):return false
+ if not airship.validate(data) or not district.validate(data) or not guild.validate(data) or not kitchen.validate(data) or not expedition.validate(data):return false
  if not journey.valid(data) or not apiary.valid(data) or not theatre.valid(data) or not voyage.valid(data):return false
  if not renovate.valid(data) or not packs.valid(data.mods):return false
  for k in data.animals:
@@ -349,7 +351,18 @@ func replica(data):
     if not data[collection].has(k):world.dirty(k)
    for k in data[collection]:
     if not old[collection].has(k) or visual_key(collection,old[collection][k])!=visual_key(collection,data[collection][k]):world.dirty(k)
- if page in ["guild","expedition","kitchen","journey","theatre","apiary","voyage"] and not has_prompt() and (old.get(page,{})!=data.get(page,{}) or old.day!=data.day or (page=="journey" and old.stats!=data.stats)):
+ var changed=false
+ if page=="rail":
+  changed=old.get("tram",{}).get("rev",0)!=data.get("tram",{}).get("rev",0)
+ elif page=="inventions":
+  changed=old.get("clock",{}).get("rev",0)!=data.get("clock",{}).get("rev",0)
+  for key in data.stats:
+   if (key.begins_with("invention_") or key.begins_with("automaton_")) and old.stats.get(key)!=data.stats[key]:
+    changed=true
+    break
+ elif page in ["airship","district","guild","expedition","kitchen","journey","theatre","apiary","voyage"]:
+  changed=old.get(page,{})!=data.get(page,{}) or (page=="journey" and old.stats!=data.stats)
+ if (changed or (old.day!=data.day and page in ["airship","inventions","rail","district","guild","expedition","kitchen","journey","theatre","apiary","voyage"])) and not has_prompt():
   refresh()
  var removed=page=="machine" and not data.machines.has(machine_key)
  if removed:close()
@@ -360,7 +373,7 @@ func replica(data):
    guest_nonce=int(serial)
    feedback=str(reply.get("text","")).left(180)
    toast(feedback)
-   if not removed and page in ["guild","kitchen","expedition","apiary","theatre","voyage","journey","friends","book","craft","bag","market","tech","machine","breed","seeds","animal","renovate","almanac"]:refresh()
+   if not removed and page in ["airship","inventions","rail","district","guild","kitchen","expedition","apiary","theatre","voyage","journey","friends","book","craft","bag","market","tech","machine","breed","seeds","animal","renovate","almanac"]:refresh()
 
 func visual_key(kind,obj):
  if kind=="plots":return [obj.id,int(obj.growth*3),obj.wet>0]
@@ -376,7 +389,7 @@ func from_peer(who,command):
  var host_seed=farm.s.seed
  var answer=execute(op,args,who)
  farm.s.seed=host_seed
- if page in ["guild","kitchen","expedition"] and not has_prompt():refresh()
+ if not has_prompt() and (page in ["airship","district","guild","kitchen","expedition"] or (page=="rail" and op=="tram") or (page=="inventions" and op in ["clock","exhibit","automata","tram"])):refresh()
  if page=="machine" and not farm.s.machines.has(machine_key):close()
  guest_nonce+=1
  net.publish(farm.s,{who:{"text":answer,"n":guest_nonce}})
@@ -390,15 +403,15 @@ func do(op,args=[]):
  if feedback:toast(feedback)
  if net.is_host:net.publish(farm.s)
  if page=="machine" and not farm.s.machines.has(machine_key):close()
- elif page and page!="fish":refresh()
+ elif page and page not in ["fish","bench"]:refresh()
  hud_update()
 
-func command_ok(args,signature):
+func command_ok(args,signature,allow_code=false):
  if args.size()!=signature.length():return false
  for i in args.size():
   var v=args[i]
   if signature[i]=="s":
-   if not v is String or v.length()>128:return false
+   if not v is String or v.length()>(400 if allow_code and i==1 else 128):return false
   elif not (v is int or v is float) or not is_finite(v) or abs(v)>1100000 or int(v)!=v:return false
  return true
 
@@ -413,8 +426,10 @@ func tile_signature(k):
 
 func execute(op,args,who):
  var s=farm.s
- var pattern={"apiary":"ssii","theatre":"ssii","voyage":"ssii","parcel":"i","kitchen":"ssii","guild":"ssii","expedition":"siii","field":"iiiisssi","place":"iissis","cast":"iii","act":"iissis","trade":"sii","craft":"s","eat":"s","research":"","breed":"sii","claim":"s","track":"s","talk":"s","gift":"ss","feed":"ssi","take":"si","recipe":"ss","turn":"s","dismantle":"s","sleep":"","travel":"i","pet":"s","fish":"iii","upgrade":"s"}
- if not pattern.has(op) or not command_ok(args,pattern[op]):return "操作无效"
+ var pattern={"automata":"iii","airship":"ssii","exhibit":"i","clock":"ssiiii","district":"ssii","tram":"ssiii","apiary":"ssii","theatre":"ssii","voyage":"ssii","parcel":"i","kitchen":"ssii","guild":"ssii","expedition":"siii","field":"iiiisssi","place":"iissis","cast":"iii","act":"iissis","trade":"sii","craft":"s","eat":"s","research":"","breed":"sii","claim":"s","track":"s","talk":"s","gift":"ss","feed":"ssi","take":"si","recipe":"ss","turn":"s","dismantle":"s","sleep":"","travel":"i","pet":"s","fish":"iii","upgrade":"s"}
+ var importing=op=="clock" and args.size()>0 and args[0]=="import"
+ if importing and who:return "请让房主导入图纸"
+ if not pattern.has(op) or not command_ok(args,pattern[op],importing):return "操作无效"
  var source=net.peers.get(who,{}) if who else s.player
  if who and (source.is_empty() or int(source.get("planet",0))!=s.planet):return "请等队伍到达"
  var a=args[0] if args else ""
@@ -480,6 +495,12 @@ func execute(op,args,who):
   return "没有该配方"
  if op in ["sleep","travel"] and who:return "请让房主安排全队的行程"
  match op:
+  "airship":return airship.perform(self,args)
+  "automata":return preload("res://src/automata.gd").claim(farm,int(a),int(b),int(c))
+  "exhibit":return preload("res://src/inventions.gd").claim(farm,int(a))
+  "clock":return farm.clockwork.execute(farm,args)
+  "tram":return farm.tram.execute(farm,args)
+  "district":return district.perform(self,args)
   "apiary":return apiary.execute(farm,args)
   "theatre":return theatre.execute(farm,args)
   "voyage":return voyage.execute(farm,args)

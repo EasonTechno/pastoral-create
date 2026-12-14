@@ -1,6 +1,8 @@
 extends "res://src/session.gd"
 ## Screen stack. Main menus never own simulation state.
 const PAGES={
+ "airship":["rocket","云梭船坞"],
+ "bench":["gear","机械工坊"],"district":["map","河畔小镇"],"inventions":["book","发明图鉴"],"rail":["iron","田间轨道"],
  "journey":["map","田园旅程"],"apiary":["leaf","花房与蜂场"],"voyage":["rocket","星海航运"],"theatre":["heart","山谷剧场"],
  "guild":["coin","星穗商会"],"kitchen":["stew","风车餐厅"],"expedition":["map","野外考察"],"more":["home","农庄总览"],
  "renovate":["hammer","农庄升级"],"almanac":["leaf","农事年鉴"],
@@ -14,6 +16,7 @@ const PAGES={
 const LOOK_NAMES=["麦穗金","松针绿","莓果红","鸢尾紫","海盐蓝"]
 const Fit=preload("res://src/screen_fit.gd")
 var safe_area=Rect2()
+var cover=preload("res://src/frontispiece.gd").new()
 var title_shade=TextureRect.new()
 var layer=CanvasLayer.new()
 var base=Control.new()
@@ -50,6 +53,8 @@ var hit_point=Vector2.ZERO
 
 func interface():
  add_child(layer)
+ layer.add_child(cover)
+ Fit.cover(cover)
  layer.add_child(title_shade)
  title_shade.mouse_filter=Control.MOUSE_FILTER_IGNORE
  title_shade.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
@@ -67,6 +72,10 @@ func interface():
  panels.voyage=voyage
  ui.reduced=settings.reduced
  panels.renovate=renovate
+ panels.airship=airship
+ panels.district=district
+ panels.inventions=preload("res://src/inventions.gd").new()
+ panels.rail=preload("res://src/rail_desk.gd").new()
  panels.guild=guild
  panels.kitchen=kitchen
  panels.expedition=expedition
@@ -105,7 +114,7 @@ func toast(message):
 func place_toast():
  var size=toast_box.get_combined_minimum_size()
  var area=notices.size
- var y=area.y-size.y-10. if page else (area.y-226. if playing else 32.)
+ var y=area.y-size.y-88. if page=="bench" else area.y-size.y-10. if page else (area.y-226. if playing else 32.)
  toast_box.size=size
  toast_box.position=Vector2((area.x-size.x)*.5,y)
  toast_box.modulate.a=1.
@@ -148,6 +157,7 @@ func accept_ask():
 
 func back():
  if confirm.get_child_count():cancel_ask()
+ elif page=="bench" and modal.get_child_count() and modal.get_child(-1).back_step():return
  elif page:close()
  elif playing:open("settings")
  else:ask("要离开星穗谷吗？",get_tree().quit)
@@ -175,6 +185,11 @@ func open(id):
  title_shade.hide()
  page=id
  feedback=""
+ if id=="bench":
+  body=null
+  preload("res://src/bench.gd").new().mount(self)
+  audio.sound("open")
+  return
  if id=="new":
   new_look=look
   new_survey=settings.survey
@@ -250,6 +265,9 @@ func build_screen():
  if playing:build_hud()
  else:welcome()
  base.visible=page==""
+ cover.visible=not playing
+ cover.reduced=settings.reduced
+ world.visible=playing
  title_shade.visible=not playing and not page
  ui.fade(base)
 
@@ -313,8 +331,8 @@ func welcome():
    var hover=front.duplicate()
    hover.bg_color=front.bg_color.lightened(.09) if state=="hover" else front.bg_color.darkened(.09)
    button.add_theme_stylebox_override(state,hover)
- var ver=outline(ui.label(base,"星穗谷   ·   v"+ProjectSettings.get_setting("application/config/version",""),16,"fff1ca"),5,"293637")
- ui.anchor(ver,1,1,1,1,-175,-44,-20,-14)
+ var ver=outline(ui.label(base,"机械童话   ·   v"+ProjectSettings.get_setting("application/config/version",""),16,"fff1ca"),5,"293637")
+ ui.anchor(ver,1,1,1,1,-242,-44,-20,-14)
  ver.horizontal_alignment=HORIZONTAL_ALIGNMENT_RIGHT
 
 func quick_start():
@@ -384,7 +402,7 @@ func creation():
  var mods=[]
  for item in packs.active():mods.append(item.name)
  ui.label(info,"已启用模组   ·   "+("、".join(mods) if mods else "原版世界"),18,"396856",true)
- ui.label(info,"山谷里有座停摆的钟楼。收下第一捧麦子，翻开手记，和伙伴们一起让它重新报时。",19,"795039",true)
+ ui.label(info,"点风车进入机械工坊。试着接通第一组齿轮，让自己的发明在山谷里跑起来。",19,"795039",true)
  ui.btn(body,"定居星穗谷",confirm_start.bind(field),"leaf","green",0,64)
 
 func confirm_start(field):
@@ -506,11 +524,11 @@ func manage():
  ui.space(info)
  ui.label(info,"正交经营" if world.survey else "角色漫游",18,"895f38")
  ui.btn(info,"切换模式",change_mode,"map","green",146,48)
- for group in [["journey","apiary","theatre","voyage"],["guild","kitchen","expedition","renovate"],["market","tech","breed","almanac"],["home","friends","map","book"],["room" if net.room else "online","saves","help","settings"]]:
+ for group in [["bench","rail","inventions","district"],["journey","apiary","theatre","voyage","airship"],["guild","kitchen","expedition","renovate"],["market","tech","breed","almanac"],["home","friends","map","book"],["room" if net.room else "online","saves","help","settings"]]:
   var line=ui.h(body,12)
   for id in group:
    var unlocked=journey.available(farm.s,id)
-   var accent="green" if id=="journey" else ("gold" if id in ["apiary","theatre","voyage"] else "cream")
+   var accent="green" if id in ["journey","bench","airship"] else ("gold" if id in ["rail","inventions","district"] else "cream")
    var caption=PAGES[id][1] if unlocked else "%d站 · %s"%[journey.PAGE[id],PAGES[id][1]]
    var b=ui.fill(ui.btn(line,caption,open.bind(id),PAGES[id][0] if unlocked else "clock",accent if unlocked else "plain",0,57))
    if not unlocked:b.modulate=Color("d0cebc")

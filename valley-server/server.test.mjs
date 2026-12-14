@@ -188,7 +188,6 @@ test('private rooms, identity, guest restrictions, snapshots, kick, abrupt host 
   for (const member of [host, guest]) await member.next('peers');
   await fourth.request(joinRoom, 'room');
   for (const member of [host, guest, third]) await member.next('peers');
-  await fifth.request(joinRoom, 'error');
   host.send({ t: 'kick', who: '小白' });
   assert.match((await guest.next('left')).reason, /移出/);
   for (const member of [host, third, fourth]) await member.next('peers');
@@ -204,7 +203,63 @@ test('private rooms, identity, guest restrictions, snapshots, kick, abrupt host 
   await third.request({ t: 'leave' }, 'left');
 });
 
-test('3.3 guest actions reach the host in order and unknown operations stay out of the room', async (t) => {
+test('a full room can register and sign back in together', async (t) => {
+  const f = await fixture(t);
+  const names = Array.from({ length: 8 }, (_, i) => '同车旅客' + i);
+  for (const register of [true, false]) {
+    const group = await Promise.all(names.map(() => f.connect()));
+    const replies = await Promise.all(group.map((c, i) => c.request(auth(names[i], register), 'welcome')));
+    assert.deepEqual(replies.map((p) => p.username), names);
+    for (const c of group) c.ws.close();
+  }
+});
+
+test('eight builders share one room, replace a visitor and leave with the host', async (t) => {
+  const f = await fixture(t);
+  const host = await f.player('发明家');
+  const { code } = await host.request({ t: 'create', blob }, 'room');
+  const join = { t: 'join', code };
+  const members = [host];
+  async function add(visitor, expectedBlob) {
+    const room = await visitor.request(join, 'room');
+    assert.equal(room.host, false);
+    assert.equal(room.blob, expectedBlob);
+    const expected = [...members, visitor].map((m) => m.welcome.username);
+    assert.deepEqual(Object.keys(room.peers), expected);
+    for (const m of members) assert.deepEqual((await m.next('peers')).peers, room.peers);
+    members.push(visitor);
+  }
+  for (let i = 1; i <= 7; i++) await add(await f.player('技师' + i), blob);
+  const ninth = await f.player('候补');
+  assert.match((await ninth.request(join, 'error')).message, /房间已满/);
+
+  // Commands arrive in any order across sockets. Verify each is delivered
+  // once with the identity of the sending connection, not the supplied name.
+  const expected = new Map();
+  for (const [i, guest] of members.entries()) {
+    if (!i) continue;
+    const command = { op: 'clock', args: ['put', 'shaft', i, 3, 0, 0] };
+    expected.set(guest.welcome.username, command);
+    guest.send({ t: 'action', who: '发明家', command });
+  }
+  for (let i = 0; i < 7; i++) {
+    const event = await host.next('action');
+    assert.deepEqual(event.command, expected.get(event.who));
+    assert.ok(expected.delete(event.who));
+  }
+  const latest = pack({ ...farm, clock: { rev: 1 } });
+  host.send({ t: 'state', blob: latest });
+  for (const guest of members.slice(1)) assert.equal((await guest.next('state')).blob, latest);
+  const departed = members.pop();
+  await departed.request({ t: 'leave' }, 'left');
+  for (const m of members) assert.equal(Object.keys((await m.next('peers')).peers).length, 7);
+  await add(ninth, latest);
+  await host.request({ t: 'leave' }, 'left');
+  for (const guest of members.slice(1)) assert.match((await guest.next('left')).reason, /关闭/);
+  assert.match((await departed.request(join, 'error')).message, /房间不存在/);
+});
+
+test('5.0 guest actions reach the host in order and unknown operations stay out of the room', async (t) => {
   const f = await fixture(t);
   const host = await f.player('谷主');
   const guest = await f.player('春芽');
@@ -217,6 +272,12 @@ test('3.3 guest actions reach the host in order and unknown operations stay out 
     { op: 'apiary', args: ['cut', 'flower', 0, 6] },
     { op: 'theatre', args: ['choose', 'su', 1, 786] },
     { op: 'voyage', args: ['launch', '6', 0, 0] },
+    { op: 'clock', args: ['put', 'water', 2, 3, 0, 0] },
+    { op: 'district', args: ['build', 'station', 0, 0] },
+    { op: 'tram', args: ['job', 'water', 0, 0, 1] },
+    { op: 'exhibit', args: [0] },
+    { op: 'automata', args: [1,1,6] },
+    { op: 'airship', args: ['fit', '0d',0,6] },
   ];
   // Use a valid payload so only the unrecognized operation can cause rejection.
   const rejected = await guest.request(

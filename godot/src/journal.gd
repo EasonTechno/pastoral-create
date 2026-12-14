@@ -213,6 +213,13 @@ func _friends(a, body) -> void:
 	var talk_text := "再聊聊" if p.talked else ("聊聊" if p.hearts == 5 else "聊聊 +1")
 	ui.btn(head, talk_text, _send.bind(a, "talk", [selected]), "book", "plain" if p.talked else "green", 158, 50)
 	ui.label(box, p.desc, 18, QUIET, true)
+	if s.planet == 0 and a.has_method("survey_to"):
+		var routine = a.district.schedule(s, selected, a.farm.weather())
+		var line = ui.h(box)
+		ui.label(line, "%s  ·  %s" % [a.district.PLACES[routine[0]], routine[1]], 18, GREEN)
+		ui.space(line)
+		var pos = a.world.people[selected].position
+		ui.btn(line, "去看看", a.survey_to.bind(pos.x,pos.z), "map", "green", 138, 46)
 	_feedback(a, body)
 	_gifts(a, body, p)
 	var bar = ui.h(body)

@@ -1,4 +1,5 @@
 shader_type spatial;
+#include "res://assets/paper.gdshaderinc"
 render_mode cull_disabled, ambient_light_disabled, specular_disabled;
 
 // The card is anchored at the plot centre like the pick ray. Keeping the
@@ -39,10 +40,11 @@ void fragment(){
  ink*=1.-.095*smoothstep(.62,.94,UV.y);
  ALBEDO=ink;
  EMISSION=fill*ink+vec3(.034,.038,.078)*(1.-day);
+ EMISSION+=vec3(.045,.044,.042)*paper_tooth(FRAGCOORD.xy);
 }
 void light(){
  if (LIGHT_IS_DIRECTIONAL) {
-  DIFFUSE_LIGHT+=ALBEDO*LIGHT_COLOR*vec3(.268,.231,.16)*smoothstep(.12,.6,ATTENUATION);
+  DIFFUSE_LIGHT+=ALBEDO*LIGHT_COLOR*vec3(.209,.177,.115)*smoothstep(.12,.6,ATTENUATION);
  } else {
   DIFFUSE_LIGHT+=ALBEDO*LIGHT_COLOR*vec3(.355,.314,.265)*min(.92,ATTENUATION);
  }

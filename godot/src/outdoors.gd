@@ -477,6 +477,7 @@ func _map(a, body) -> void:
 	var header = ui.h(departures, 6)
 	ui.sprite(header, "rocket", 35)
 	ui.label(header, "星际航线", 22, INK)
+	ui.btn(departures, "云梭船坞", a.open.bind("airship"), "gear", "gold", 0, 48)
 	var can_fly: bool = s.inv.get("rocket", 0) > 0
 	for i in f.regions.size():
 		var here: bool = i == planet
