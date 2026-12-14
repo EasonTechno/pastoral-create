@@ -1,8 +1,8 @@
-# 发条农庄 · 星穗谷 5.0.0
+# 发条农庄 · 星穗谷 6.0 万象工坊
 
-[下载 5.0.0](https://github.com/EasonTechno/pastoral-create/releases/tag/v5.0.0) · [旧档迁移](#旧档迁移) · [第一台机器](#第一台机器) · [八人联机](#八人联机) · [从源码运行](#从源码运行)
+[下载 6.0 候选版](https://github.com/EasonTechno/pastoral-create/releases/tag/v6.0.0-rc.1) · [旧档迁移](#旧档迁移) · [第一台机器](#第一台机器) · [八人联机](#八人联机) · [从源码运行](#从源码运行)
 
-![星穗谷 5.0 主菜单](../docs/v5/cover.png)
+![星穗谷 6.0 主菜单](../docs/v6/cover.png)
 
 收一垄麦子，给河畔水轮接上磨粉机。想把面粉留给夜班的面包师，就在烤炉前装一只感应箱。等到谷地有了铁路，还可以让这套传动装置牵着小车巡田。
 
@@ -10,35 +10,35 @@
 
 ## 下载与安装
 
-打开 [GitHub Releases 的 v5.0.0 页面](https://github.com/EasonTechno/pastoral-create/releases/tag/v5.0.0)，展开 **Assets**，按下表选择成品。直接游玩无需安装 Godot。页面底部的 Source code 压缩包供开发使用。
+打开 [GitHub Releases 的 v6.0.0-rc.1 页面](https://github.com/EasonTechno/pastoral-create/releases/tag/v6.0.0-rc.1)，展开 **Assets**，按下表选择成品。直接游玩无需安装 Godot。页面底部的 Source code 压缩包供开发使用。
 
 | 平台 | 如何启动 |
 | --- | --- |
-| Android | 安装 APK，在桌面打开「发条农庄 5」，横屏游玩。支持 ARM64、ARMv7 和 x86-64。 |
+| Android | 安装 APK，在桌面打开「发条农庄 6」，横屏游玩。支持 ARM64、ARMv7 和 x86-64。 |
 | Windows x86-64 | 解压到单独的目录，双击其中的 `.exe`。Windows 导出预设未启用代码签名。 |
 | Linux x86-64 | 解压后运行其中的 `.x86_64` 文件。如果执行权限丢失，先在解压目录执行 `chmod +x ./*.x86_64`。 |
 | macOS Intel 和 Apple Silicon | 解压后打开通用版 `.app`。导出预设使用临时签名，未经 Apple 公证，系统可能阻止启动。 |
 
-Android 5.0 的包名为 `com.clockwork.farm5`。可用 Android SDK 的 `apksigner verify --print-certs 文件名.apk` 查看签名证书。5.0.0 的证书 SHA-256 为 `6d41b6bc7c53ba524b18f940634f76fd7754e3b0285560d9e0424845fc7cac5f`。这是证书指纹，APK 文件本身有单独的校验值。
+安卓 6.0 沿用 5.0 的包名为 `com.clockwork.farm5`。可用 Android SDK 的 `apksigner verify --print-certs 文件名.apk` 查看签名证书。6.0.0 的证书 SHA-256 为 `6d41b6bc7c53ba524b18f940634f76fd7754e3b0285560d9e0424845fc7cac5f`。这是证书指纹，APK 文件本身有单独的校验值。
 
 ## 旧档迁移
 
-**安卓用户先保留旧版，电脑用户先关闭游戏并备份存档目录。** 以下说明适用于原生版 3.x 的农庄。网页版的存档格式不同。初始地块扩建只会在新建农庄时执行，原有地形和建筑会保留。
+**安卓用户先保留旧版，电脑用户先关闭游戏并备份存档目录。** 从 5.0 升级直接安装 6.0，保留旧存档。首次打开前请把重要农庄备份至独立槽位。以下跨应用迁移适用于原生版 3.x。网页版的存档格式不同。初始地块扩建只会在新建农庄时执行，原有地形和建筑会保留。
 
 ### 安卓与跨设备迁移
 
-5.0 使用了独立包名，可以和旧版同时安装。两款应用的本机数据彼此独立。卸载旧版可能一并删除其中的存档。
+6.0 与 5.0 使用同一包名，相对 3.x 使用了独立包名，可以和旧版同时安装。两款应用的本机数据彼此独立。卸载旧版可能一并删除其中的存档。
 
 1. 启动[同一台自建服务器](../valley-server/README.zh.md)。使用旧版打开要保留的农庄，进入「联机大厅」，注册或登录自己的账号。
 2. 进入「云存档」，选一个空位点「上传」。等到提示已同步，核对农庄名、版本和时间，记下槽位编号，退出旧版账号。
-3. 在 5.0 的「联机大厅」连接同一台服务器，登录同一个账号。在「云存档」找到刚才的记录，点「读取」。
+3. 在 6.0 的「联机大厅」连接同一台服务器，登录同一个账号。在「云存档」找到刚才的记录，点「读取」。
 4. **云档会写入本机同编号的槽位。** 如果那里已有农庄，先在「存档管理 → 管理」复制到空位，再确认写入。进游戏后核对日期、背包和地块，返回主页再读档一次。确认所有农庄都迁移成功后再考虑清理旧应用。
 
-云存档有三个槽位，按服务器和账号分别保存。每份存档上传前的 JSON 大小上限为 2 MiB。上传、覆盖和读取都需要手动操作。云档时间以 UTC 显示，列表有变化时先刷新再操作。
+云存档有三个槽位，按服务器和账号分别保存。每份存档上传前的 JSON 大小上限为 8 MiB，gzip 压缩后上限为 2 MiB。上传、覆盖和读取都需要手动操作。云档时间以 UTC 显示，列表有变化时先刷新再操作。
 
 ### 桌面版
 
-原生桌面版沿用 `PastoralValley` 目录。首次运行 5.0 前，把整个目录复制到另一个位置。请避免两个版本同时写入同一份存档。
+原生桌面版沿用 `PastoralValley` 目录。首次运行 6.0 前，把整个目录复制到另一个位置。请避免两个版本同时写入同一份存档。
 
 | 系统 | 默认数据目录 |
 | --- | --- |
@@ -49,6 +49,9 @@ Android 5.0 的包名为 `com.clockwork.farm5`。可用 Android SDK 的 `apksign
 本机三个槽位对应 `farm-1.json` 到 `farm-3.json`。游戏约每 12 秒自动保存一次，切到后台及正常退出时也会尝试保存。「存档管理 → 管理」可复制、恢复备份或删除。每个槽位只有一份轮换的 `.bak`，长期保留的进度请另存一份。
 
 ## 第一台机器
+
+从地图上的「建造」或 X 进入[大地机械](../docs/v6/works.md)，第一条生产线推荐用「风力面包房」。按 K 打开的工坊可以单独试验紧凑设计。以下操作适用于工坊图板。
+
 
 ![河岸面包房的水轮、齿轮、发条与烤炉](../docs/v5/mill.png)
 
@@ -121,6 +124,7 @@ Android 5.0 的包名为 `com.clockwork.farm5`。可用 Android SDK 的 `apksign
 
 | 用途 | 快捷键 |
 | --- | --- |
+| 万象工坊 | X 大地机械，Z 四季农事，C 河谷邻里，O 星际聚落，F6 发条谱，F7 山谷共建 |
 | 机械与小镇 | K 机械工坊，P 发明图鉴，Y 田间轨道，N 河畔小镇 |
 | 经营 | I 或 Tab 背包，M 集市，T 制作工坊，B 育种，U 科技研究 |
 | 记录与探索 | J 农庄手记，L 农事年鉴，G 探索星图，H 谷中指南 |
@@ -129,7 +133,11 @@ Android 5.0 的包名为 `com.clockwork.farm5`。可用 Android SDK 的 `apksign
 
 ## 八人联机
 
-房主、访客和服务端都使用 5.0，旧版服务端无法转发新增机械操作。升级服务端前先停止服务并备份数据目录。详细部署、账号和网络设置见[联机服务说明](../valley-server/README.zh.md)。
+房主、访客和服务端都使用 6.0，旧版服务端无法转发新增机械操作。升级服务端前先停止服务并备份数据目录。详细部署、账号和网络设置见[联机服务说明](../valley-server/README.zh.md)。
+
+**常驻农庄**由服务器统一推进，所有人离开也继续运转。解压服务端包，用 Node.js 22+ 在 Linux 上运行 `sh valley-server/start.sh`。进入联机大厅，创建独立的常驻农庄。房主可以把常驻进度复制到个人云档。服务端不会自动接管本机存档。
+
+**临时房间**按下面的步骤使用本机农庄。
 
 1. 用 Node.js 22 或更新版本在仓库根目录运行 `node valley-server/server.mjs`，默认仅监听本机。电脑本机连接地址为 `ws://127.0.0.1:8787`。手机连接电脑时，需先按部署说明开放局域网监听，再填写电脑的局域网地址。公网请使用可信的 `wss://` 服务。
 2. 每人用独立账号登录同一台服务器。房主先进入自己的农庄，在「联机大厅」点「创建房间」，把六位房间码交给朋友。朋友在「拜访朋友」中输入房间码并加入。
@@ -140,6 +148,9 @@ Android 5.0 的包名为 `com.clockwork.farm5`。可用 Android SDK 的 `apksign
 农庄由房主的客户端运行。访客的操作会改变房主的存档，访客自己的本机农庄保持原样。房主退出或断线后房间解散。联机期间房主可以上传云档，读取其他农庄前请先关闭房间。
 
 ## 模组
+
+在农庄内打开[发条谱](../docs/v6/rivet.md)，能用当前库存试运行、编辑并安装一份手稿。通过主页安装的脚本模组随新存档保存。脚本可扣除物资或星币，只运行信任的内容。
+
 
 从主页进入「模组」，导入 [黄昏果园示例](../docs/valley/mods/orchard.json) 的完整 JSON，检查、安装并启用后新建农庄。可以调整作物、配方、配色和委托。启用的定义随新农庄一起保存，朋友来访时无需单独安装。格式与限制见[模组指南](../docs/valley/mods/README.md)。
 
@@ -154,16 +165,16 @@ godot --path godot
 
 ### 测试与截图
 
-完整测试需要 Node.js 22 或更新版本和可执行的 Godot。脚本使用临时用户目录，依次运行玩法、存储、界面和服务器测试。联机集成测试在本机随机端口启动服务端及两个 Godot 进程。
+完整测试需要 Node.js 22 或更新版本和可执行的 Godot。脚本使用临时用户目录，依次运行玩法、存储、界面和服务器测试。联机集成测试在本机随机端口启动服务端及多个 Godot 进程。
 
 ```sh
 GODOT=/path/to/godot sh tools/test-valley.sh
 ```
 
-单独检查 5.0 跨系统流程，或拿一份真实的 3.x 存档副本验证迁移。第二条命令中的路径要替换为副本的绝对路径。
+单独检查 6.0 跨系统流程，或拿一份真实的 3.x 存档副本验证迁移。第二条命令中的路径要替换为副本的绝对路径。
 
 ```sh
-godot --headless --path godot --script res://tests/launch5.gd
+godot --headless --path godot --script res://tests/launch6.gd
 godot --headless --path godot --script res://tests/migrate.gd -- /absolute/path/farm-1.json
 ```
 
@@ -171,7 +182,7 @@ godot --headless --path godot --script res://tests/migrate.gd -- /absolute/path/
 
 ```sh
 mkdir -p /tmp/valley
-PRINTS=/tmp/valley/ godot --path godot --script res://tests/launch5.gd
+PRINTS=/tmp/valley/ godot --path godot --script res://tests/launch6.gd
 SCREEN=/tmp/valley/ui- godot --path godot --script res://tests/preview.gd
 SCREEN=/tmp/valley/camera- godot --path godot --script res://tests/cameras.gd
 OVERTURE=/tmp/valley/intro- godot --path godot --fixed-fps 30 --script res://tests/opening.gd

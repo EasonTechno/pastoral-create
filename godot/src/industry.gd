@@ -17,6 +17,8 @@ const ITEMS := [
 	"corn", "tomato", "melon", "grape", "rice", "cotton",
 	"rare_wheat", "rare_carrot", "rare_beet", "rare_potato", "rare_pumpkin", "rare_berry",
 	"rare_corn", "rare_tomato", "rare_melon", "rare_grape", "rare_rice", "rare_cotton",
+	"pea", "flax", "sunflower", "pepper", "buckwheat", "soy", "kale", "radish",
+	"rare_pea", "rare_flax", "rare_sunflower", "rare_pepper", "rare_buckwheat", "rare_soy", "rare_kale", "rare_radish",
 	"stew", "juice", "fish", "trout", "koi", "milk", "egg", "wool",
 ]
 const JOBS := {

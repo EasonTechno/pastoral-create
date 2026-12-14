@@ -21,6 +21,8 @@ var ambient := false
 var roost := Vector3.ZERO
 var flock_path := Vector3.ZERO
 var flock_id := -1
+var skimmer=preload("res://src/art_wind.gd").new()
+var petal=PackedVector2Array([Vector2(-3,0),Vector2(-1,-2),Vector2(2,-2),Vector2(5,0),Vector2(2,2),Vector2(-1,2)])
 var cam: Camera3D
 var mobile := false
 var banks: Dictionary = {}
@@ -105,7 +107,7 @@ func animate(dt):
   var b := bursts[i]
   b.age += dt
   if b.age >= b.end: bursts.remove_at(i)
- var wild: bool = last_view and app.farm.s.planet != 2
+ var wild: bool = last_view
  if active or ambient != wild or (wild and paint_time <= .001):
   paint_time = (1./24. if mobile else 1./40.)
   ambient = wild
@@ -308,6 +310,8 @@ func _wildlife():
  var nocturnal := daylight<.34
  if not wet and not nocturnal and weather!="snow":
   _swifts(daylight,season)
+ if app.farm.s.planet==2:return
+ if app.farm.s.planet==1 and not winter and not wet:_petals(daylight)
  if winter: return
  var region := 4 if wet else 5 if nocturnal else season
  if region != habitat:
@@ -399,11 +403,30 @@ func _butterfly(p:Vector2,wave:float,phase:float,k:float,a:float,s:int):
  draw_line(Vector2(0,-4),Vector2(0,4),rim,2.2,true)
  draw_set_transform(Vector2.ZERO)
 
+func _petals(daylight):
+ # Falling blossoms share their logical cells across camera turns.
+ var grid:=Vector2i((app.world.survey_center/7.).round())
+ var k:=clampf(19./cam.size,.71,1.41)
+ var tint=Color("ffb4b8").lerp(Color("ffefdd"),daylight*.49)
+ for i in (20 if mobile else 35):
+  var id=grid+Vector2i(i%7-3,i/7-2)
+  var seed=W.rand_at(id.x,id.y,121)
+  var t=fposmod(clock*(.145+.07*seed)+seed,1.)
+  var phase=TAU*(seed+t)
+  var at=Vector3(id.x*7.+4.*t+cos(phase),4.1-4.*t,id.y*7.+sin(phase*1.72)+seed*4.)
+  var point=cam.unproject_position(at)
+  var alpha=_edge(point)*smoothstep(0.,.12,t)*(1.-smoothstep(.76,1.,t))
+  if alpha<.045:continue
+  draw_set_transform(point,1.78*phase,Vector2(1.,.46+.42*sin(phase*3.))*k)
+  draw_colored_polygon(petal,Color(tint,alpha))
+ draw_set_transform(Vector2.ZERO)
+
 func _swifts(daylight:float,season:int):
  var cycle := 16. if season==2 else 23.
- var elapsed := clock+(.86 if not app.playing else 0.)
+ var sand: bool = app.farm.s.planet==2
+ var elapsed := clock+(1.84 if sand else .86 if not app.playing else 0.)
  var step := floori(elapsed/cycle)
- var q := fposmod(elapsed,cycle)/6.2
+ var q := fposmod(elapsed,cycle)/(9.6 if sand else 6.2)
  if q>=1.: return
  # A flock keeps the heading of its takeoff even while the player rotates.
  if step != flock_id:
@@ -415,7 +438,7 @@ func _swifts(daylight:float,season:int):
   flock_path = cam.global_basis.x*(left*1.27*size.x*app.world.survey_size/size.y)
   flock_path += cam.global_basis.z.cross(cam.global_basis.x).slide(Vector3.UP).normalized()*2.5
  var angle := (cam.unproject_position(roost+flock_path)-cam.unproject_position(roost)).angle()
- var n := (3 if mobile else 5) if season==2 else (2 if mobile else 3)
+ var n := 1 if sand else (3 if mobile else 5) if season==2 else (2 if mobile else 3)
  var brightness := smoothstep(.34,.66,daylight)
  var scale0 := clampf(19./app.world.survey_size,.78,1.46)
  var ortho := flock_path.normalized().cross(Vector3.UP)
@@ -432,6 +455,9 @@ func _swifts(daylight:float,season:int):
   var k := scale0*(1.-i*.048)
   var turn := angle+PI*.5+sin(wave)*.05
   var shadow := cam.unproject_position(Vector3(world.x+.3,0.,world.z+.12))
+  if sand:
+   skimmer.draw(self,p,shadow,turn,k,wave*.37,a*.94)
+   return
   if _edge(shadow)>.0:
    draw_set_transform(shadow,turn,Vector2(k,k*.37))
    draw_circle(Vector2.ZERO,9.,Color(INK,.14*a*_edge(shadow)))

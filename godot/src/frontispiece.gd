@@ -34,5 +34,5 @@ func _draw():
 			draw_line(pos-Vector2(0,7)*a,pos+Vector2(0,7)*a,Color(1.,.97,.72,a),1.5,true)
 	for i in 16:
 		var t=fposmod(age*.35+i*.31,1.)
-		var pos=top+dim*scale_*Vector2(.552+.046*t+.004*sin(8.*t+i),.215-.18*t)
+		var pos=top+dim*scale_*Vector2(.493-.031*t+.004*sin(8.*t+i),.117-.115*t)
 		draw_circle(pos,scale_*(4.+t*16.),Color(1.,.94,.79,(1.-t)*.28),true,-1.,true)

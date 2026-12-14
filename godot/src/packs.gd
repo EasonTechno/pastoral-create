@@ -1,5 +1,5 @@
 extends RefCounted
-## Declarative extensions. Only known data fields are read. A save carries a
+## Pack definitions and bounded farm event scripts. Only known data fields are read. A save carries a
 ## copy of the selected definitions, so it never depends on local installs.
 
 const Farm = preload("res://src/farm.gd")
@@ -9,7 +9,7 @@ const MAX_PACKS = 16
 const MAX_ENABLED = 8
 const MAX_LIBRARY = MAX_BYTES * MAX_PACKS + 4096
 const HEADERS = ["id", "name", "version", "author", "desc", "depends", "conflicts"]
-const SECTIONS = ["colors", "crops", "crafts", "quests"]
+const SECTIONS = ["colors", "crops", "crafts", "quests", "script", "buttons"]
 const PALETTE = ["grass", "water", "wood"]
 const QUEST_KEYS = ["id", "title", "desc", "item", "count", "coins"]
 const BUILTINS = {
@@ -214,7 +214,10 @@ func check_pack(pack: Variant) -> String:
 		if not _check_quest(q) or q.id in names:
 			return "委托字段错误或委托 ID 重复"
 		names.append(q.id)
-	if palette.is_empty() and crops.is_empty() and crafts.is_empty() and quests.is_empty():
+	if pack.has("script") or pack.has("buttons"):
+		var program = _base.program.compile(pack.get("script"),pack.get("buttons",{}),_base.items)
+		if program.error: return "发条谱 · "+program.error
+	elif palette.is_empty() and crops.is_empty() and crafts.is_empty() and quests.is_empty():
 		return "扩展包没有可用内容"
 	if JSON.stringify(pack).to_utf8_buffer().size() > MAX_BYTES:
 		return "单个扩展包不能超过 64 KiB"

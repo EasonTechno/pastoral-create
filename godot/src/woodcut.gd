@@ -13,6 +13,9 @@ const PALETTE={
  "lemon":["5e392a","864932","bf7424","e79f31","ffc746","ffe478","fff6bb"],
  "spruce":["1e3346","1f4950","396959","538751","90ac58","aec768","e7db83"],
  "red":["5b2835","842536","b03b31","e34b2e","fd7632","ffae4a","ffe88d"],
+ "lilac":["392c56","593e7a","89538f","b368af","de94c2","ffbdcf","ffe8d7"],
+ "dawn":["563048","963554","c05876","e685a1","f7acb0","ffd4bc","fff8ee"],
+ "peach":["643141","9f3e50","cc4f54","ec7369","ff976e","ffd499","fff6cf"],
  "snow":["2d4258","336076","548493","82a8ba","aacfe0","d8edf2","fffef1"]
 }
 const THEMES={
@@ -153,14 +156,20 @@ func plant(v,g,id,x,y,z,t):
  var wild=abs(x)>11 or z< -15 or z>11
  var variant=wild and t<.56 and v.old_season!=3
  var key=id+str(v.old_season)+("wild" if variant else "")
+ var post_tree=v.s.planet==1 and id=="pink"
+ var shape=int(t*3.)%3
+ if post_tree:
+  theme=["lilac","dawn","peach"][shape] if v.old_season!=3 else "snow"
+  key="post"+theme+str(shape)
  if not cache.has(key):
   p=PALETTE[theme]
-  cache[key]=_print(_art(id,v.old_season,variant))
+  cache[key]=_print(_orchard(shape) if post_tree else _art(id,v.old_season,variant))
+  if post_tree:cache[key].surface_get_material(0).set_shader_parameter("chimes",true)
  var tree=MeshInstance3D.new()
  tree.mesh=cache[key]
  tree.position=Vector3(x,y,z)
  tree.extra_cull_margin=4.
- var size=.72+.365*t
+ var size=.71+.365*t if not post_tree else .71+.37*fposmod(t*6.48,1.)
  if v.s.planet==0:
   if abs(x)<10 and z>=0 and z<=5:size*=.614
   elif abs(x)<10 and abs(z)<10:size*=.79
@@ -302,3 +311,58 @@ func _art(id,season,variant):
   else:
    crown='<g transform="translate(1 27) skewX(-3) scale(1.03 .83)">'+crown+'</g>'
  return _trunk()+crown
+
+# The chime orchard has three silhouettes, each with a different kind of
+# suspended airmail. Cut glass, a brass bell and a lacquered letter box.
+func _charm(x,y,size,kind):
+ var out=_group(x,y,size)
+ out+=_path("b9743a","M-1 -31 H1 V0 H-1Z","693a43",1.9)
+ if kind==0:
+  out+=_path("ff9529","M-11 3 Q0 -10 11 3 Q21 17 10 30 H-10 Q-21 19 -11 3Z","48254c",3.3)
+  out+=_path("ffdf47","M-12 9 Q-2 3 12 9 L12 24 Q-3 19 -12 24Z")
+  out+=_path("fffa99","M0 5 L3 12 L12 16 L3 17 L0 25 L-3 18 L-10 16 L-3 12Z")
+  out+=_path("483467","M-9 -1 H9 V4 H-9Z M-10 28 H10 V33 H-10Z")
+  out+=_path("fc5163","M-3 34 H3 L7 48 L1 45 L-4 50Z","71384a",1.9)
+ elif kind==1:
+  out+=_path("ed9a35","M-14 23 Q-10 21 -10 9 Q-8 -2 0 0 Q11 -1 11 13 L15 23 L6 25 Q1 36 -4 25Z","53314f",3.6)
+  out+=_path("ffdc42","M-10 21 Q-8 3 -1 3 Q8 3 8 11 L4 16 L4 21Z")
+  out+=_path("fffa9c","M-8 17 Q-5 2 -1 5 L0 11 H-3 L-4 17Z M-12 23 H12 L8 25 H-8Z")
+ else:
+  out+=_path("823C69","M-16 10 L0 -3 L16 10 L16 31 H-16Z","48254c",3.7)
+  out+=_path("fff5c7","M-12 9 H12 V26 H-12Z")
+  out+=_path("ffbf48","M-13 8 H13 L0 21Z","743f42",1.9)
+  out+=_path("f33d4c","M-4 18 L0 14 L4 18 L0 22Z")
+ return out+"</g>"
+
+func _orchard(shape):
+ var out=_trunk()
+ # Knotted limb visible in the gap between clouds of blossom.
+ out+=_path("713a42","M87 197 Q96 149 49 123 L29 96 L44 99 Q44 114 80 124 L68 74 L86 65 L100 119 Q145 125 151 77 L162 85 Q155 138 113 147 Q99 158 110 189 L99 180Z","4c2841",3.1)
+ out+=_path("dc7340","M85 166 L78 138 L53 120 L81 130 L78 99 L90 136Z M107 140 L152 106 L138 129Z")
+ out+=_path("da413b","M76 157 L106 151 L109 160 L81 167Z M93 159 Q68 198 31 171 L47 172 L49 164 Q58 180 84 157Z","712a41",2.6)
+ out+=_path("ffcb47","M81 160 L107 155 L107 158 L82 163Z M94 152 L102 157 L96 166 L89 160Z")
+ var branches=[
+  [[45,105,.78,16,1],[131,95,.82,-8,1],[149,121,.69,-17,1],[102,110,.83,-26,2],[56,77,1.,-8,2],[106,68,1.13,16,3],[137,43,.78,14,3]],
+  [[81,114,.95,-7,0],[139,104,.99,-11,1],[43,94,.871,18,1],[100,94,.93,8,2],[142,74,.804,-14,2],[95,54,1.01,-9,2],[58,47,.858,5,3]],
+  [[60,89,1.08,13,1],[118,119,1.02,-7,1],[149,92,.744,-23,2],[75,111,.85,6,2],[110,71,.964,13,2],[51,65,.85,-18,3],[83,40,.802,7,3]]
+ ]
+ if shape==0:
+  out+=_charm(52,139,.93,0)+_charm(148,149,.73,1)
+ elif shape==1:
+  out+=_charm(36,124,.78,1)+_charm(153,136,.93,2)
+ else:
+  out+=_charm(39,120,.79,0)+_charm(133,153,.81,0)
+ for a in branches[shape]:
+  out+=_bough(a[0],a[1],a[2],a[3],a[4])
+  out+=_flower(a[0]-13,a[1]+3,.686,a[3])
+  out+=_flower(a[0],a[1]+16,.453,-a[3])
+ # Petals follow the branches down to the brasswork.
+ for i in 3:
+  var group=branches[shape][i]
+  for j in 4:
+   var x=group[0]-21.+7.*j
+   var y=group[1]+24.+j*2.4
+   out+=_group(x,y,.74,14-j*9.)
+   out+=_path(p[4],"M-2 -2 Q-5 8 1 14 Q9 8 3 -1Z",p[1],2.4)
+   out+=_path(p[6],"M1 1 L2 7 L0 10 L-1 4Z")+"</g>"
+ return out

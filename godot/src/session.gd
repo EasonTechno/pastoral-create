@@ -8,6 +8,10 @@ const ANIMAL_NAMES={"chick":"奶糖","chick2":"布丁","sheep":"毛球","cow":"�
 const ITEM_COST={"chick":"wheat","chick2":"wheat","cow":"corn","sheep":"wheat","cat":"fish"}
 const PRODUCT={"chick":"egg","chick2":"egg","cow":"milk","sheep":"wool","cat":"berry"}
 var farm=Farm.new()
+var neighbors=Farm.Neighbors.new()
+var cosmos=Farm.Cosmos.new()
+var agronomy=Farm.Seasons.new()
+var works=preload("res://src/works.gd").new()
 var renovate=preload("res://src/renovate.gd").new()
 var airship=preload("res://src/airship.gd").new()
 var district=preload("res://src/district.gd").new()
@@ -119,6 +123,7 @@ func summary(d):
  return "%s  ·  %s %d 日  ·  Lv.%d  ·  %d 星币"%[d.farm_name,farm.seasons[int((d.day-1)/7)%4],int(d.day-1)%7+1,d.level,d.money]
 
 func start_play():
+ works.reset()
  journey.begin(farm.s)
  playing=true
  timer=0.
@@ -197,6 +202,7 @@ func title_lens():
  world.survey_size=21.8
 
 func remember_view():
+ if page=="works":return
  if world.survey and not guest:
   farm.s["view"]=[int(farm.s.planet),world.survey_center.x,world.survey_center.y,world.survey_size,world.survey_yaw,world.survey_pitch]
 
@@ -352,7 +358,10 @@ func replica(data):
    for k in data[collection]:
     if not old[collection].has(k) or visual_key(collection,old[collection][k])!=visual_key(collection,data[collection][k]):world.dirty(k)
  var changed=false
- if page=="rail":
+ if page in ["neighbors","cosmos","seasons","chronicle","program"]:
+  changed=old.get(page,{}).get("rev",0)!=data.get(page,{}).get("rev",0) or old.day!=data.day
+  if page=="program" and panels_for_edit():changed=false
+ elif page=="rail":
   changed=old.get("tram",{}).get("rev",0)!=data.get("tram",{}).get("rev",0)
  elif page=="inventions":
   changed=old.get("clock",{}).get("rev",0)!=data.get("clock",{}).get("rev",0)
@@ -373,7 +382,7 @@ func replica(data):
    guest_nonce=int(serial)
    feedback=str(reply.get("text","")).left(180)
    toast(feedback)
-   if not removed and page in ["airship","inventions","rail","district","guild","kitchen","expedition","apiary","theatre","voyage","journey","friends","book","craft","bag","market","tech","machine","breed","seeds","animal","renovate","almanac"]:refresh()
+   if not removed and page in ["neighbors","cosmos","seasons","chronicle","program","airship","inventions","rail","district","guild","kitchen","expedition","apiary","theatre","voyage","journey","friends","book","craft","bag","market","tech","machine","breed","seeds","animal","renovate","almanac"]:refresh()
 
 func visual_key(kind,obj):
  if kind=="plots":return [obj.id,int(obj.growth*3),obj.wet>0]
@@ -389,7 +398,7 @@ func from_peer(who,command):
  var host_seed=farm.s.seed
  var answer=execute(op,args,who)
  farm.s.seed=host_seed
- if not has_prompt() and (page in ["airship","district","guild","kitchen","expedition"] or (page=="rail" and op=="tram") or (page=="inventions" and op in ["clock","exhibit","automata","tram"])):refresh()
+ if not has_prompt() and (page in ["neighbors","cosmos","seasons","chronicle","airship","district","guild","kitchen","expedition"] or (page=="rail" and op=="tram") or (page=="inventions" and op in ["clock","exhibit","automata","tram"])):refresh()
  if page=="machine" and not farm.s.machines.has(machine_key):close()
  guest_nonce+=1
  net.publish(farm.s,{who:{"text":answer,"n":guest_nonce}})
@@ -403,8 +412,10 @@ func do(op,args=[]):
  if feedback:toast(feedback)
  if net.is_host:net.publish(farm.s)
  if page=="machine" and not farm.s.machines.has(machine_key):close()
- elif page and page not in ["fish","bench"]:refresh()
+ elif page and page not in ["fish","bench","works"]:refresh()
  hud_update()
+
+func panels_for_edit():return false
 
 func command_ok(args,signature,allow_code=false):
  if args.size()!=signature.length():return false
@@ -426,8 +437,9 @@ func tile_signature(k):
 
 func execute(op,args,who):
  var s=farm.s
- var pattern={"automata":"iii","airship":"ssii","exhibit":"i","clock":"ssiiii","district":"ssii","tram":"ssiii","apiary":"ssii","theatre":"ssii","voyage":"ssii","parcel":"i","kitchen":"ssii","guild":"ssii","expedition":"siii","field":"iiiisssi","place":"iissis","cast":"iii","act":"iissis","trade":"sii","craft":"s","eat":"s","research":"","breed":"sii","claim":"s","track":"s","talk":"s","gift":"ss","feed":"ssi","take":"si","recipe":"ss","turn":"s","dismantle":"s","sleep":"","travel":"i","pet":"s","fish":"iii","upgrade":"s"}
+ var pattern={"works":"ssiiiiii","cosmos":"siii","neighbors":"sssii","seasons":"sssiii","chronicle":"siii","program":"sssi","automata":"iii","airship":"ssii","exhibit":"i","clock":"ssiiii","district":"ssii","tram":"ssiii","apiary":"ssii","theatre":"ssii","voyage":"ssii","parcel":"i","kitchen":"ssii","guild":"ssii","expedition":"siii","field":"iiiisssi","place":"iissis","cast":"iii","act":"iissis","trade":"sii","craft":"s","eat":"s","research":"","breed":"sii","claim":"s","track":"s","talk":"s","gift":"ss","feed":"ssi","take":"si","recipe":"ss","turn":"s","dismantle":"s","sleep":"","travel":"i","pet":"s","fish":"iii","upgrade":"s"}
  var importing=op=="clock" and args.size()>0 and args[0]=="import"
+ if op=="program" and who:return "请房主运行脚本"
  if importing and who:return "请让房主导入图纸"
  if not pattern.has(op) or not command_ok(args,pattern[op],importing):return "操作无效"
  var source=net.peers.get(who,{}) if who else s.player
@@ -497,6 +509,12 @@ func execute(op,args,who):
  match op:
   "airship":return airship.perform(self,args)
   "automata":return preload("res://src/automata.gd").claim(farm,int(a),int(b),int(c))
+  "works":return Farm.Works.execute(farm,args)
+  "neighbors":return Farm.Neighbors.execute(farm,args)
+  "seasons":return Farm.Seasons.execute(farm,args)
+  "cosmos":return Farm.Cosmos.execute(farm,args)
+  "chronicle":return Farm.Chronicle.execute(farm,args)
+  "program":return farm.program.execute(farm,args)
   "exhibit":return preload("res://src/inventions.gd").claim(farm,int(a))
   "clock":return farm.clockwork.execute(farm,args)
   "tram":return farm.tram.execute(farm,args)

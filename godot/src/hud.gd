@@ -4,8 +4,8 @@ extends "res://src/frontend.gd"
 const Ornament=preload("res://src/hud_art.gd")
 const KEYS=["1","2","3","4","5","6","7","8"]
 const DIRECTION=["南","东","北","西"]
-const SHORTCUT={"bench":"K","district":"N","rail":"Y","inventions":"P","bag":"I","market":"M","craft":"T","map":"G","help":"H","book":"J","settings":"Esc","breed":"B"}
-const NAV_TITLE={"bench":"机械","more":"总览","guild":"商会","kitchen":"餐厅","expedition":"考察","bag":"背包","craft":"制作","market":"集市","friends":"伙伴","book":"手记","map":"地图","online":"联机","settings":"设置","room":"房间"}
+const SHORTCUT={"works":"X","bench":"K","district":"N","rail":"Y","inventions":"P","bag":"I","market":"M","craft":"T","map":"G","help":"H","book":"J","settings":"Esc","breed":"B"}
+const NAV_TITLE={"works":"建造","bench":"机械","more":"总览","guild":"商会","kitchen":"餐厅","expedition":"考察","bag":"背包","craft":"制作","market":"集市","friends":"伙伴","book":"手记","map":"地图","online":"联机","settings":"设置","room":"房间"}
 const INK="203f43"
 const PAPER="fff5d9"
 const PALE="fffbe9"
@@ -137,8 +137,8 @@ func _quest():
   l.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
 
 func _navigation():
- var order=["bag","bench","craft","market","book","friends","map","room" if net.room else "online","settings"]
- if world.survey:order=["bag","bench","craft","market","book","map","more"]
+ var order=["bag","works","bench","more","book","friends","map","room" if net.room else "online","settings"]
+ if world.survey:order=["bag","works","bench","craft","market","book","map","more"]
  for id in order.duplicate():
   if not journey.available(farm.s,id):order.erase(id)
  for i in order.size():

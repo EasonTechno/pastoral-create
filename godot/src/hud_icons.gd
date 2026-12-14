@@ -5,6 +5,12 @@ extends RefCounted
 const HEAD='<svg xmlns="http://www.w3.org/2000/svg" width="48" height="48" viewBox="0 0 48 48"><g stroke="#39383b" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">'
 const FOOT='</g></svg>'
 const ART={
+ "works":"""
+ <path d="M4 39V19L16 26V16L28 23V11H37L41 39Z" fill="#c67339"/>
+ <path d="M30 10H37V6H30ZM3 39H44V43H3Z" fill="#ffc954"/>
+ <circle cx="23" cy="30" r="10" fill="#ffdd7c"/><circle cx="23" cy="30" r="5" fill="#287a72"/>
+ <path d="M23 17V23M23 37V42M10 30H16M30 30H36M13 20L18 25M28 35L33 40M13 40L18 35M28 25L32 21" stroke="#75432c"/>
+ <path d="M32 4Q27 0 25 5Q18 0 14 7" fill="none" stroke="#f3edc5" stroke-width="3"/>""",
  "bench":"""
  <path d="M20 2H28L30 8L36 10L42 8L46 16L41 21V27L46 32L42 40L36 38L30 40L28 46H20L18 40L12 38L6 40L2 32L7 27V21L2 16L6 8L12 10L18 8Z" fill="#e38d42"/>
  <circle cx="24" cy="24" r="15" fill="#ffd565"/><circle cx="24" cy="24" r="10" fill="#257272"/>

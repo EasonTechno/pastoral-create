@@ -6,6 +6,7 @@ uniform sampler2D sheet : source_color, filter_linear_mipmap, repeat_disable;
 uniform float daylight=1.;
 uniform float overcast=0.;
 uniform float clock=0.;
+uniform bool chimes=false;
 varying float tint;
 
 void vertex(){
@@ -35,7 +36,11 @@ void fragment(){
  vec3 fill=mix(vec3(.331,.398,.652),vec3(.755,.795,.839),daylight);
  ALBEDO=tone;
  EMISSION=tone*(fill+vec3(.109,.013,-.056)*dusk)+vec3(.044,.058,.092)*(1.-tone);
- EMISSION+=vec3(.045,.044,.042)*paper_tooth(FRAGCOORD.xy);
+ if(chimes){
+  float gold=smoothstep(.31,.58,pigment.g-pigment.b)*smoothstep(.81,.997,pigment.r);
+  EMISSION+=vec3(.922,.559,.06)*gold*(1.-daylight)*(.946+.083*sin(clock*3.61+tint*8.2));
+ }
+ EMISSION+=vec3(.037,.036,.035)*paper_tooth(FRAGCOORD.xy);
 }
 
 void light(){

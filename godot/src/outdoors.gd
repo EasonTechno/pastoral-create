@@ -121,7 +121,7 @@ func _night_scene(c: Control, hour: float, season: int) -> void:
 
 func _rest(a, confirm: bool) -> void:
 	if confirm:
-		if a.guest:
+		if (a.guest and not a.net.is_owner):
 			a.toast("请让房主安排休息。")
 			return
 		a.do("sleep", [])
@@ -173,9 +173,9 @@ func _home(a, body) -> void:
 		ui.btn(actions, "再等等", _rest.bind(a, false), "", "plain", 172, 45)
 	else:
 		var title := "明早 6 点起" if tomorrow else "睡到 6 点"
-		if a.guest:
+		if (a.guest and not a.net.is_owner):
 			title = "由房主安排"
-		ui.btn(actions, title, _rest.bind(a, false), "moon", "green", 172, 54).disabled = a.guest
+		ui.btn(actions, title, _rest.bind(a, false), "moon", "green", 172, 54).disabled = (a.guest and not a.net.is_owner)
 	if resting:
 		ui.label(box, "要休息了吗？休息时机器暂停运转，其他星球上的田地不受影响。", 18, RED, true)
 	var columns = ui.h(body, 12)
@@ -483,8 +483,8 @@ func _map(a, body) -> void:
 		var here: bool = i == planet
 		var text: String = f.regions[i] + (" · 所在地" if here else " · 启航")
 		var button = ui.btn(departures, text, _travel.bind(a, i), PLANETS[i], "gold" if here else "green", 0, 50)
-		button.disabled = here or a.guest or (not can_fly and i != 0)
-	if a.guest:
+		button.disabled = here or (a.guest and not a.net.is_owner) or (not can_fly and i != 0)
+	if (a.guest and not a.net.is_owner):
 		ui.label(departures, "由房主选择全队的目的地。", 17, QUIET, true)
 	elif not can_fly:
 		ui.label(departures, "研究恒星能源，再去工坊造一艘星际飞船。", 17, QUIET, true)
@@ -505,7 +505,7 @@ func _map(a, body) -> void:
 		ui.label(key, "菱形为矿点，蓝色为水面，白色箭头指向你的朝向。", 17, QUIET, true)
 
 func _travel(a, i: int) -> void:
-	if a.guest or i == int(a.farm.s.planet):
+	if (a.guest and not a.net.is_owner) or i == int(a.farm.s.planet):
 		return
 	a.do("travel", [i])
 	if i == int(a.farm.s.planet):

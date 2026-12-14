@@ -148,7 +148,7 @@ func render(a,_page,body):
 	var slots=u.h(right) if preview else null
 	if preview:
 		for i in 3:
-			u.fill(u.btn(slots,"存入图纸 %d"%(i+1),_store.bind(a,i),"","cream",0,46)).disabled=a.guest
+			u.fill(u.btn(slots,"存入图纸 %d"%(i+1),_store.bind(a,i),"","cream",0,46)).disabled=a.guest and not a.net.is_owner
 	else:
 		var ids=u.h(right)
 		for i in 3:
@@ -156,7 +156,7 @@ func render(a,_page,body):
 	var panel=u.card(body)
 	var bar=u.h(panel)
 	u.label(bar,"导入图纸",20,"215353")
-	u.label(bar,"由房主导入，进工坊点「图纸」装配。" if a.guest else "保存后进工坊，点「图纸」装配。",17,"754726")
+	u.label(bar,"由房主导入，进工坊点「图纸」装配。" if a.guest and not a.net.is_owner else "保存后进工坊，点「图纸」装配。",17,"754726")
 	u.space(bar)
 	var input=u.field(panel,"粘贴 PC5- 开头的完整代码",text)
 	input.max_length=400

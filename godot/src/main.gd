@@ -1,6 +1,6 @@
 extends "res://src/hud.gd"
 ## The scene owns input and frame pacing, while Session is the single authority for commands.
-const SHORTCUTS={KEY_K:"bench",KEY_N:"district",KEY_P:"inventions",KEY_Y:"rail",KEY_L:"almanac",KEY_TAB:"bag",KEY_I:"bag",KEY_T:"craft",KEY_B:"breed",KEY_U:"tech",KEY_M:"market",KEY_J:"book",KEY_G:"map",KEY_H:"help"}
+const SHORTCUTS={KEY_X:"works",KEY_O:"cosmos",KEY_F6:"program",KEY_F7:"chronicle",KEY_Z:"seasons",KEY_C:"neighbors",KEY_K:"bench",KEY_N:"district",KEY_P:"inventions",KEY_Y:"rail",KEY_L:"almanac",KEY_TAB:"bag",KEY_I:"bag",KEY_T:"craft",KEY_B:"breed",KEY_U:"tech",KEY_M:"market",KEY_J:"book",KEY_G:"map",KEY_H:"help"}
 
 var thumbs=preload("res://src/touch.gd").new()
 var reticle
@@ -11,6 +11,7 @@ func _ready():
  if OS.has_feature("mobile"):settings.detail=0
  begin()
  interface()
+ works.install(self)
  var print_layer=ColorRect.new()
  print_layer.mouse_filter=Control.MOUSE_FILTER_IGNORE
  print_layer.material=ShaderMaterial.new()
@@ -72,7 +73,7 @@ func _process(delta):
     if get_viewport().gui_get_hovered_control()==null:world.focus=world.pick(last_pointer)
     else:world.focus={}
   if not guest:
-   if page in ["","machine","bench","rail"] or net.room:farm.tick(dt)
+   if page in ["","machine","bench","rail","cosmos","works","program"] or net.room:farm.tick(dt)
    timer+=delta
    if timer>=12.:
     save_now()
@@ -111,7 +112,10 @@ func act_on(t):
  var x=t.x
  var z=t.z
  if not world.survey:s.player.face=atan2(x-s.player.x,z-s.player.z)
- if t.who in Valley.NPC:
+ if t.who in Farm.Neighbors.PEOPLE:
+  neighbors.requested=t.who
+  open("neighbors")
+ elif t.who in Valley.NPC:
   npc=t.who
   open("friends")
  elif t.who in ANIMAL_NAMES:

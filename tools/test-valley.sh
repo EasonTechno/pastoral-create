@@ -15,7 +15,7 @@ run() {
 run --import
 export PACKS_UI=1
 run --fixed-fps 30 --script res://tests/boot.gd
-for suite in farm clockwork rail_logic automata blueprints district airship astrarium bench launch5 story packs storage industry guild kitchen expedition apiary theatre voyage streaming frustum touch survey journey edges network_lobby controls preview; do
+for suite in farm clockwork rail_logic automata blueprints district airship astrarium bench launch5 works works_editor seasons neighbors neighbors_world cosmos rivet chronicle art_dials launch6 campaign story packs storage industry guild kitchen expedition apiary theatre voyage streaming frustum touch survey journey edges network_lobby controls preview; do
     run --script "res://tests/$suite.gd"
 done
 TEST_TOUCH=1 run --script res://tests/controls.gd
@@ -24,3 +24,5 @@ run --fixed-fps 30 --script res://tests/orthographic.gd
 node --test valley-server/server.test.mjs
 node valley-server/test-godot.mjs "$GODOT_BIN"
 node valley-server/test-godot.mjs "$GODOT_BIN" --session
+node valley-server/test-godot.mjs "$GODOT_BIN" --eight
+VALLEY_GAME="$GODOT_BIN" VALLEY_PROJECT="$PWD/godot" node --test valley-server/keeper.test.mjs

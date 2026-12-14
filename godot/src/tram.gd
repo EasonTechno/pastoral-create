@@ -142,6 +142,7 @@ static func _service(f,d,k):
 				if plot.id or s.inv.get("seed_"+s.seed,0)<1:continue
 				f._gain("seed_"+s.seed,-1)
 				s.plots[k]=f._plot(s.seed,0.,f._wild(),plot.wet)
+				preload("res://src/seasons.gd").carry(plot,s.plots[k])
 				f.stat("plant",1,0)
 				f.dirty.emit(k)
 		d.worked=mini(LIMIT,int(d.worked)+1)

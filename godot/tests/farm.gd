@@ -40,7 +40,7 @@ func _initial() -> bool:
 	var f = _new()
 	var s = f.s
 	_check(f.validate(s), "Validate fresh")
-	_check(f.crops.size() == 12 and s.plots.size() == 54, "Crop and plot count")
+	_check(f.crops.size() == 20 and s.plots.size() == 54, "Crop and plot count")
 	_check(s.player.x == 0 and s.player.z == 1, "Spawn")
 	for k in s.plots:
 		var x = k.get_slice(",", 0).to_int()

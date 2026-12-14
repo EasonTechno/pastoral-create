@@ -26,6 +26,11 @@ var phase=0.
 var last=0.
 var screw
 var blades
+var glaze=ShaderMaterial.new()
+var egret
+var feathers=[]
+var pendulums=[]
+var bezel
 
 func _mount(d, v, parent, at, facing=Basis.IDENTITY, shadow=false):
  var part=MeshInstance3D.new()
@@ -201,6 +206,9 @@ func install(d,v):
  _dome(d,v)
  _market(d,v)
  _bridge(d,v)
+ _enamel(d,v)
+ _aviary(d,v)
+ _escapement(d,v)
 
 func animate(d,v,rank):
  _voyage(d,v)
@@ -215,6 +223,20 @@ func animate(d,v,rank):
   drive[0].basis=drive[1]*Basis(Z,phase*drive[2])
  v.fields.material.set_shader_parameter("paddle",phase*3.5)
  var sun=v.game.farm.daylight()
+ glaze.set_shader_parameter("sunlight",sun)
+ glaze.set_shader_parameter("snow",float(d._winter))
+ glaze.set_shader_parameter("cloud",0. if v.game.farm.weather()=="sun" else .91)
+ glaze.set_shader_parameter("clock",v.time)
+ # Clockwork egret at the old river lamp. Folding the two wings
+ # leaves the runner and the cast bird's feet on the same pivot.
+ var still="settings" in v.game and v.game.settings.get("reduced",false)
+ var flutter=0. if still else smoothstep(.52,.92,cos(.473*v.time))
+ var flap=.209+(.25+.65*sin(v.time*7.46))*flutter
+ for i in 2:feathers[i].rotation.z=(1.-i*2.)*flap
+ egret.rotation.y=-.94 if still else -.94+.32*sin(.76*v.time)
+ var repaired=int(v.s.get("story",{}).get("chapter",0))>=8
+ for bob in pendulums:bob.rotation.z=.357*sin(v.time*3.14159) if repaired else .11
+ bezel.rotation.z=phase*.8
  wing_material.set_shader_parameter("daylight",sun)
  wing_material.set_shader_parameter("evening",4.*sun*(1.-sun))
  wing_material.set_shader_parameter("rank",float(rank))
@@ -507,3 +529,177 @@ func finish_tools(shapes):
   _part(shapes.furnace,c,Vector3(.119,.325,.121),TEAL)
   _part(shapes.furnace,c+Y*.156,Vector3(.183,.065,.179),GILT)
   _part(shapes.furnace,c+Y*.192,Vector3(.113,.027,.113),INK)
+
+func _enamel(d,v):
+ # A separate thin shell catches the light on scalloped tiles. It follows
+ # the same season and is parented to the original visibility controls.
+ glaze.shader=preload("res://assets/art_glaze.gdshader")
+ var house=v.houses.cottage
+ for direction in [-1.,1.]:
+  var side=direction*X
+  var slope=(side-.817*Y).normalized()
+  var n=(Y+.817*side).normalized()
+  var peak=5.455*Y+n*.142
+  var foot=peak+slope*4.116
+  d._rect((peak+foot)*.5,(foot-peak)*.5,Z*2.339,n,"217e81")
+ _mount(d,v,house,O).material_override=glaze
+ for pick in 2:
+  var parent=v.houses.mill if pick==0 else v.houses.tower
+  var sides=8 if pick==0 else 4
+  var apex=7.405 if pick==0 else 8.288
+  var drop=1.7 if pick==0 else 2.074
+  var radius=2.003 if pick==0 else 1.924
+  for j in sides:
+   var f=Z.rotated(Y,j*TAU/sides)
+   var r=X.rotated(Y,j*TAU/sides)
+   var n=(f+Y*radius/drop).normalized()
+   var foot=f*radius+Y*(apex-drop)
+   var span=r*radius*tan(PI/sides)
+   d._tri(apex*Y,foot+span,foot-span,n,"dd5732" if pick==0 else "196b79")
+  _mount(d,v,parent,O).material_override=glaze
+  # Rolled copper hems and small flared endcaps under the finial.
+  for j in sides:
+   var f=Z.rotated(Y,j*TAU/sides)
+   var r=X.rotated(Y,j*TAU/sides)
+   var foot=f*radius+Y*(apex-drop)
+   var span=r*radius*tan(PI/sides)
+   var edge=span+foot
+   var high=edge.lerp(apex*Y,.88)
+   _pipe(d,edge,high,.047,BRONZE,6)
+   _pipe(d,edge+Y*.031,high+Y*.034,.028,GILT,5)
+   d._block(foot+f*.051-Y*.011,span,Y*.032,f*.038,BRONZE)
+   d._block(foot+f*.061+Y*.029,span,Y*.027,f*.033,LIGHT)
+   d._diamond(foot+f*.113-.12*Y,r*.131,Y*.177,f,INK)
+   d._diamond(foot+f*.127-.12*Y,r*.083,Y*.129,f,GILT)
+  _mount(d,v,parent,O)
+ # Copper accents and cut brass ornament on the dormer's gable. A narrow
+ # inlaid band and gutter lead into a pair of curved run-off pipes.
+ for sign_ in [-1.,1.]:
+  var side=X*sign_
+  var slope=(side-.817*Y).normalized()
+  var n=(Y+.817*side).normalized()
+  var peak=5.455*Y+n*.159
+  var foot=peak+slope*4.115
+  _pipe(d,foot-2.469*Z,foot+2.469*Z,.081,BRONZE)
+  _pipe(d,foot-2.49*Z+Y*.056,foot+2.49*Z+Y*.056,.047,LIGHT)
+  for edge in [-1.,1.]:
+   var end=peak+edge*2.39*Z
+   d._block(end+2.066*slope,2.133*slope,.055*Z,.041*n,GILT)
+   var beam=peak+edge*2.573*Z-.176*n
+   for j in 7:
+    var cap=beam+slope*(.591+.557*j)
+    d._diamond(cap,.134*slope,.089*n,edge*Z,GILT if j%2 else LIGHT)
+   _tube(d,foot+edge*1.581*Z,foot+edge*1.581*Z-side*.516-Y*.481,.061)
+   var pipe=foot+edge*1.581*Z-side*.516-Y*.481
+   _tube(d,pipe,pipe-1.692*Y,.074)
+   _pipe(d,pipe-.8*Y,pipe-.669*Y,.105,GILT)
+   # A little turned pendant makes the eaves visible from above.
+   var endcap=foot+Z*edge*2.482-Y*.123
+   _pipe(d,endcap-.31*Y,endcap,.047,INK)
+   _ball(d,endcap-.338*Y,.147,[WOOD,BRONZE,GILT,LIGHT,CREAM],8)
+ # A two-storey trumpet and copper ventilation coil behind the globe.
+ var vent=Vector3(.95,4.88,-1.525)
+ _tube(d,vent-.797*Y,vent+1.084*Y,.174)
+ for j in 3:
+  var at=vent+Y*(j*.253+.224)
+  _pipe(d,at,at+.083*Y,.248,BRONZE,12)
+  _circle(d,at+Y*.084,Z,X,.154,.248,LIGHT,12)
+ var valve=vent+Y*1.121
+ _pipe(d,valve-.175*Y,valve,.282,TEAL,12)
+ _circle(d,valve,Z,X,.176,.295,GILT,12)
+ d._disc(valve-Y*.036,X*.189,Z*.189,Y,INK,12)
+ _mount(d,v,house,O)
+ # The winding bezel around the enamelled star is geared to the mill.
+ _circle(d,O,X,Y,.625,.783,BRONZE,28)
+ _circle(d,Z*.01,X,Y,.662,.733,LIGHT,28)
+ for i in 18:
+  var r=Y.rotated(Z,i*TAU/18.)
+  var u=X.rotated(Z,i*TAU/18.)
+  d._rect(.782*r,r*.098,u*.074,Z,BRONZE)
+  d._rect(.796*r+.008*Z,r*.062,u*.062,Z,GILT)
+  d._diamond(.69*r+.019*Z,r*.057,u*.051,Z,TEAL)
+ bezel=_mount(d,v,house,Vector3(0.,4.042,2.327))
+
+func _aviary(d,v):
+ # Brass and enamel egret from the first expedition stamp. The crank is
+ # fixed to the parapet, the wing roots hinge on either side of the shaft.
+ var rail=Vector3(8.066,1.158,-2.638)
+ _pipe(d,-.05*Y,.092*Y,.166,INK,10)
+ _circle(d,.093*Y,Z,X,.072,.163,LIGHT,10)
+ for sign_ in [-1.,1.]:
+  var base=X*sign_*.087+Y*.087
+  _pipe(d,base,base+Y*.341,.027,WOOD,5)
+  _pipe(d,base+Y*.114,base+Y*.219,.046,GILT,6)
+ var body=Vector3(0.,.579,0.)
+ _ball(d,body,.269,[INK,TEAL,"c8ded6",CREAM,"fffce4"],10)
+ var neck=body+.138*Z
+ var bend=neck+Y*.264+Z*.105
+ var head=neck+Y*.451+Z*.073
+ _pipe(d,neck,bend,.092,LIGHT)
+ _pipe(d,bend,head,.078,CREAM)
+ _pipe(d,head-.054*Y,head,.094,GILT)
+ _ball(d,head,.146,[BRONZE,LIGHT,CREAM,"fffef3",CREAM],10)
+ for s in [-1.,1.]:
+  var side=s*X
+  d._tri(head-.046*Y+side*.095,head+.044*Y+side*.106,head+.548*Z-Y*.093,side,GILT)
+  d._tri(head+.011*Y+side*.107,head-.042*Y+side*.107,head+.552*Z-Y*.102,side,WOOD)
+  d._tri(head+.092*Y,head+.023*Y,head-.376*Z-.039*Y,side,CREAM)
+  d._disc(head+side*.157,.047*Z,.049*Y,side,INK,8)
+  d._disc(body+side*.277,.145*Z,.146*Y,side,BRONZE,12)
+  d._disc(body+side*.281,.104*Z,.109*Y,side,GILT,12)
+ egret=_mount(d,v,v.home,rail)
+ for sign_ in [1.,-1.]:
+  var out=X*sign_
+  for i in 5:
+   var pivot=Z*(.157-.075*i)
+   var tip=pivot+out*(.58-.046*i)-Z*(.176+.094*i)
+   var mid=pivot+out*.243
+   var width=Z*.067
+   for n in [-Y,Y]:
+    d._tri(pivot+width,pivot-width,tip,n,TEAL)
+    d._tri(pivot+width,mid+width,tip,n,CREAM)
+    d._tri(pivot+width+n*.009,mid+n*.009,tip+n*.009,n,GILT if i%2==0 else "e2eae2")
+  _pipe(d,Z*.21,Z*-.206,.036,BRONZE,5)
+  feathers.append(_mount(d,v,egret,body+out*.214+Y*.082))
+ # Metal strapwork and the engraved keel of the footbridge.
+ for s in [-1.,1.]:
+  var f=s*Z
+  var edge=f*1.069
+  d._rect(edge+.016*Y,2.976*X,f*.074,Y,WOOD)
+  d._rect(edge+.022*Y,2.976*X,f*.027,Y,GILT)
+  for i in range(-5,6):
+   var p=edge+X*i*.569
+   d._diamond(p+.028*Y,X*.088,f*.136,Y,TEAL)
+   d._diamond(p+.032*Y,X*.048,f*.075,Y,LIGHT)
+  for i in range(-4,5):
+   if i==0:continue
+   var p=X*i*.534+Y*.078+f*1.471
+   d._tri(p-X*.174,p+X*.174,p-.259*Y,f,INK)
+   d._tri(p-X*.121+f*.019,p+X*.121+f*.019,p-.179*Y+f*.019,f,GILT)
+ _mount(d,v,v.home,Vector3(9.5,0.,-4.))
+
+func _escapement(d,v):
+ var tower=v.houses.tower
+ for k in 4:
+  var pivot=Basis(Y,k*PI*.5)
+  var f=pivot.z
+  var r=pivot.x
+  var pos=f*1.371+Y*2.341
+  d._rect(pos,r*.697,Y*1.085,f,WOOD)
+  d._rect(pos+f*.018,r*.624,Y*.991,f,GILT)
+  d._rect(pos+f*.031,r*.582,Y*.942,f,INK)
+  d._disc(pos+f*.044+Y*.353,r*.514,Y*.54,f,TEAL,16)
+  for j in 7:
+   var radial=r*cos(PI*j/6.)-Y*sin(PI*j/6.)
+   d._diamond(pos+.061*f-Y*.164+radial*.521,r*.037,Y*.054,f,LIGHT)
+  for s in [-1.,1.]:
+   var pipe=pos+r*.771*s
+   _tube(d,pipe-1.034*Y,pipe+1.165*Y,.07)
+   _pipe(d,pipe-.103*Y,pipe+.103*Y,.097,LIGHT)
+  _mount(d,v,tower,O)
+  _pipe(d,O,-Y*1.136,.049,GILT,6)
+  var bob=-1.126*Y
+  d._disc(bob,X*.263,Y*.266,Z,BRONZE,16)
+  _circle(d,bob+.021*Z,X,Y,.154,.248,LIGHT,16)
+  d._star(bob+.031*Z,X*.166,Y*.196,Z,CREAM,WINDOW)
+  pendulums.append(_mount(d,v,tower,pos+f*.142+Y*.832,pivot))

@@ -6,6 +6,11 @@ signal dirty(k: String)
 signal notice(message: String)
 
 const World = preload("res://src/world.gd")
+const Seasons = preload("res://src/seasons.gd")
+const Works = preload("res://src/works_core.gd")
+const Neighbors = preload("res://src/neighbors.gd")
+const Chronicle = preload("res://src/chronicle.gd")
+const Cosmos = preload("res://src/cosmos.gd")
 const STEP = 0.2
 const LIMIT = 1000000
 const LAYERS = ["plots", "machines", "props", "edits"]
@@ -16,6 +21,7 @@ const WEATHER_NAMES = {"sun": "晴朗", "cloud": "多云", "rain": "阵雨", "sn
 const SUNLIGHT = {"sun": 1.0, "cloud": 0.80, "rain": 0.55, "snow": 0.65}
 const TIRED = "体力不足，吃点东西或回农舍休息吧"
 
+var program = preload("res://src/rivet.gd").new()
 var clockwork = preload("res://src/clockwork.gd").new()
 var tram = preload("res://src/tram.gd").new()
 var factory = preload("res://src/industry.gd").new()
@@ -60,6 +66,7 @@ var crafts = {
 }
 
 func _init() -> void:
+	Seasons.extend(self)
 	var goods = {
 		"hoe": ["铜锄", 0], "can": ["洒水壶", 0], "axe": ["伐木斧", 0],
 		"pick": ["矿镐", 0], "hand": ["空手", 0], "wood": ["原木", 4],
@@ -242,6 +249,7 @@ func _step() -> void:
 		s.energy = mini(100, int(s.energy) + 1)
 	var sky = weather()
 	var current = season()
+	var sun_bonus = (1.25 if s.get("cosmos", {}).get("era", 0) >= 3 else 1.0) * (1.12 if Chronicle.active(s, 0) else 1.0)
 	for k in s.plots:
 		var p = s.plots[k]
 		var wet = p.wet > 0.0
@@ -256,12 +264,20 @@ func _step() -> void:
 			rate *= [1.0, 1.24, 1.36][int(p.genes[1])]
 			if crop.season == current:
 				rate *= 1.25
+			rate *= Seasons.rate(self, p, sky)
+			rate *= sun_bonus
 			p.growth = minf(1.0, p.growth + STEP * rate / crop.seconds)
 		if stage != int(p.growth * 3.0) or wet != (p.wet > 0.0):
 			dirty.emit(k)
 	factory.tick(s, STEP, daylight() * SUNLIGHT[sky], _water, _auto_harvest, _mined)
 	clockwork.tick(self)
 	tram.tick(self)
+	Seasons.tick(self)
+	Works.tick(self)
+	Cosmos.tick(self)
+	Neighbors.tick(self)
+	Chronicle.tick(self)
+	program.tick(self)
 
 func stat(id: String, n: int = 1, xp: int = 3) -> void:
 	s.stats[id] = int(s.stats.get(id, 0)) + n
@@ -320,6 +336,7 @@ func _auto_harvest(x: int, z: int) -> Dictionary:
 	if not p or p.id == "" or p.growth < 1.0:
 		return {}
 	var n = _collect(p)
+	Seasons.reap(self, k, p, true)
 	p.growth = 0.0
 	dirty.emit(k)
 	return {p.id: n}
@@ -328,7 +345,8 @@ func _harvest(k: String, p: Dictionary) -> String:
 	if not _spend(1):
 		return TIRED
 	var id = p.id
-	var n = _collect(p)
+	var bonus = 2 if Chronicle.active(s, 4) and p.get("loam",{}).get("bee",false) else 0
+	var n = _collect(p) + Seasons.reap(self, k, p) + bonus
 	var seeds = 1 + int(_roll() < 0.18)
 	_gain(id, n)
 	_gain("seed_" + id, seeds)
@@ -347,6 +365,7 @@ func _harvest(k: String, p: Dictionary) -> String:
 		stat("rare", 1, 5)
 		msg += " · 精品 +1"
 	s.plots[k] = _plot("", 0.0, [0, 0, 0], p.wet)
+	Seasons.carry(p, s.plots[k])
 	dirty.emit(k)
 	return msg
 
@@ -384,6 +403,7 @@ func _tend(x: int, z: int, k: String, tool: String, crop_id: String) -> String:
 		_gain("seed_" + crop_id, -1)
 		genes = _wild()
 	s.plots[k] = _plot(crop_id, 0.0, genes, p.wet)
+	Seasons.carry(p, s.plots[k])
 	s.seed = crop_id
 	stat("plant")
 	dirty.emit(k)
@@ -408,6 +428,8 @@ func price(id: String, buy: bool = false) -> int:
 	if crops.has(id):
 		var variation = absi(hash("%s/%d" % [id, s.day])) % 36
 		factor = 1.5 if hot(id) else 0.85 + variation * 0.01
+		factor *= Seasons.market(self, id)
+		if Chronicle.active(s,3) and (s.hour>=18 or s.hour<6):factor *= 1.2
 	return maxi(1, roundi(base * factor * (1.7 if buy else 1.0)))
 
 func trade(id: String, count, buy: bool) -> String:
@@ -428,6 +450,7 @@ func trade(id: String, count, buy: bool) -> String:
 		return "库存不足"
 	s.money += total
 	_gain(id, -n)
+	Seasons.sold(self, id, n)
 	stat("sell", n, mini(n, 12))
 	return "售出%s ×%d · +%d 星币" % [items[id].name, n, total]
 
@@ -723,6 +746,7 @@ func validate(data: Variant) -> bool:
 	for id in data.stats:
 		if not id is String or not _integer(data.stats[id]):
 			return false
+	Seasons.migrate(data)
 	for collection in [data.bank, data.strains]:
 		if collection.size() != crops.size():
 			return false
@@ -735,9 +759,9 @@ func validate(data: Variant) -> bool:
 	for id in data.bank:
 		if data.bank[id].size() > 8:
 			return false
-	if not clockwork.valid(data) or not tram.valid(data):
+	if not Chronicle.valid(data) or not program.valid(data, items) or not clockwork.valid(data) or not tram.valid(data):
 		return false
-	if not _valid_landscape(data):
+	if not _valid_landscape(data) or not Seasons.valid(data) or not Works.valid(data) or not Cosmos.valid(data) or not Neighbors.valid(data):
 		return false
 	for id in data.worlds:
 		var world = data.worlds[id]

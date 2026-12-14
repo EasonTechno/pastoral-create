@@ -5,6 +5,8 @@ const SHADER = preload("res://assets/sheaves.gdshader")
 const HEAD = '<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128"><g stroke-linecap="round" stroke-linejoin="round">'
 const TAIL = '</g></svg>'
 const SOIL = '<ellipse cx="65" cy="100" rx="49" ry="16" fill="#6f382d"/>'
+const Botany=preload("res://src/seasons_botany.gd")
+const EXTRA=Botany.EXTRA
 const PLANTS = ["wheat","rice","pumpkin","potato","carrot","beet","berry","tomato","grape","corn","melon","cotton"]
 var sheets = {}
 var sun = 1.
@@ -24,7 +26,7 @@ func _weather(m):
 	m.set_shader_parameter("overcast",mist)
 
 func plant(_v,g,id:String,p:Vector3,t:float)->bool:
-	if id not in PLANTS:return false
+	if id not in PLANTS and id not in EXTRA:return false
 	if not sheets.has(id):
 		sheets[id]=_make(id)
 	if not sheets[id]:return false
@@ -37,7 +39,8 @@ func plant(_v,g,id:String,p:Vector3,t:float)->bool:
 	g.add_child(o)
 	return true
 
-func _make(id):
+func _svg(id):
+	if id in EXTRA:return Botany.art(id)
 	var svg=""
 	match id:
 		"wheat","rice":svg=_grain(id)
@@ -46,7 +49,12 @@ func _make(id):
 		"berry","tomato","cotton","grape":svg=_orchard(id)
 		"melon":svg=_melon()
 		"corn":svg=_corn()
-		_:return null
+		_:return ""
+	return svg
+
+func _make(id):
+	var svg=_svg(id)
+	if not svg:return null
 	var image=Image.new()
 	if not image.has_method("load_svg_from_string") or image.load_svg_from_string(HEAD+SOIL+svg+TAIL,1.5)!=OK:
 		return null
@@ -203,3 +211,30 @@ func _corn():
 	<path fill="#d3eb43" d="M-24 -17Q-5 -9 0 22L-14 5ZM7 29Q21 -7 25 -4L18 13Z"/>
 	"""
 	return _leaves()+'<g transform="translate(76 64) rotate(18)">'+stalk+'</g><g transform="translate(45 71) rotate(-22) scale(.88)">'+stalk+'</g>'
+
+# The eight seasonal species share the survey cutout and illustrated seed bags.
+# Close camera mode uses a solid, wind-responsive mesh at every growth stage.
+var seasonal_meshes={}
+func extra(v,g,bed,p,t):
+	if bed.id not in EXTRA:return false
+	if v.survey and bed.growth>=1. and plant(v,g,bed.id,p,t):return true
+	var step=clampi(floori(bed.growth*3.),0,3)
+	var key=bed.id+str(step)
+	if not seasonal_meshes.has(key):
+		seasonal_meshes[key]=Botany.new().shape(bed.id,step,v.palette.cereal)
+	var plant_mesh=MeshInstance3D.new()
+	plant_mesh.mesh=seasonal_meshes[key]
+	plant_mesh.position=p
+	plant_mesh.rotation.y=t*TAU
+	plant_mesh.scale=Vector3.ONE*(.941+t*.109)
+	g.add_child(plant_mesh)
+	return true
+
+func icon(id):
+	var svg=_svg(id)
+	if not svg:return null
+	var image=Image.new()
+	if image.load_svg_from_string(HEAD+svg+TAIL,1.)!=OK:return null
+	image.fix_alpha_edges()
+	image.generate_mipmaps()
+	return ImageTexture.create_from_image(image)

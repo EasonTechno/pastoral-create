@@ -2,7 +2,7 @@ extends Node3D
 const W=preload("res://src/world.gd")
 const MODELS=preload("res://assets/models.tres")
 const C=8
-const NPC=["qiao","su","lu","yu"]
+const NPC=["qiao","su","lu","yu","he","mo","ting","cen","ma","xia"]
 const STYLES=[["#b84630","#385797","#ffcc52"],["#238073","#663c58","#ef8c50"],["#dd5255","#306759","#fff1c2"],["#75467c","#314169","#66c9c5"],["#4b8875","#854929","#e9ad74"]]
 const LOC={"qiao":Vector3(3,0,-8),"su":Vector3(-4,0,-3),"lu":Vector3(-2,0,-8),"yu":Vector3(6,0,-4)}
 const ANIMALS={"cow":Vector3(-5,0,8),"sheep":Vector3(-3,0,7),"chick":Vector3(1.34,0,2.1),"cat":Vector3(-1.37,0,-.6),"chick2":Vector3(1.25,0,2.85)}
@@ -17,6 +17,7 @@ var palette=preload("res://src/pigments.gd").new()
 var shapes={}
 var shared={}
 var home=Node3D.new()
+var spire=preload("res://src/lantern_spire.gd").new()
 var people={}
 var animals={}
 var peers={}
@@ -157,6 +158,7 @@ func setup(app):
  rays.multimesh.visible_instance_count=0
  rays.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
  rays.extra_cull_margin=9000000
+ spire.install(self)
  reset()
 
 func put(arr,x,y,z,w,h,d,col):
@@ -589,6 +591,7 @@ func tile(a,g,x,z,near):
  if s.plots.has(k):
   var bed=s.plots[k]
   if not bed.get("id","").is_empty():
+   if sheaves.extra(self,g,bed,p,t):return
    if survey and bed.growth>=1. and sheaves.plant(self,g,bed.id,p,t):return
    var obj=model(g,bed.id+str(clampi(floori(bed.growth*3.),0,3)),p)
    obj.rotation.y=round(t*4.)*PI*.5
@@ -609,7 +612,7 @@ func tile(a,g,x,z,near):
   put(a,x+.24,h+.53,z+.2,.23,.29,.25,mineral)
   put(a,x-.17,h+.67,z+.07,.34,.27,.24,mineral)
   put(a,x-.05,h+.28,z+.35,.18,.19,.15,mineral)
- elif type=="grass" and old_season!=3:
+ elif type=="grass" and old_season!=3 and (s.planet!=1 or x*x+z*z>7):
   grove.meadow(a,x,h,z,r,t,n,old_season==2,detail==0)
 
 func screen_delta(delta:Vector2)->Vector2:
@@ -1038,6 +1041,7 @@ func advance(dt):
  players(dt)
  details()
  if home.visible:fair.update(self,[Guild.rank(s,"cottage"),Guild.rank(s,"market"),Guild.rank(s,"mill"),Guild.rank(s,"tower")],dt)
+ spire.update(self,dt)
  environment(dt)
 
 func ground_shadows():

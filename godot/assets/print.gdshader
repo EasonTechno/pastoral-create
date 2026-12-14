@@ -22,18 +22,24 @@ void fragment(){
  float wash=smoothstep(.032,.17,slope);
  vec3 pigment=mix(col,(a+b+c+d)*.25,.29*(1.-wash));
  float v=tone(pigment);
- float lightstep=floor(v*8.+.5)/8.;
- vec3 src=pigment+(lightstep-v)*.62;
- src=mix(vec3(v),src,1.055);
+ // Leave the steps visible in midtones. Retain brush texture instead
+ // of quantising the smooth falloff around lamps and distant trees.
+ float lightstep=floor(v*9.+.5)/9.;
+ vec3 src=pigment+(lightstep-v)*(.269+.147*wash);
+ float highlight=smoothstep(.4,.96,v);
+ src=mix(vec3(v),src,1.118);
+ src+=highlight*vec3(.038,.036,.017);
  vec3 dark=vec3(.098,.135,.201);
  src=mix(dark,src,smoothstep(-.12,.31,v)*.62+.38);
- src=src*vec3(.992,.964,.888)+vec3(.04,.022,.052);
+ src=src*vec3(1.004,.986,.929)+vec3(.036,.027,.047);
  vec3 ink=mix(vec3(.136,.112,.19),pigment*.45,.36);
- src=mix(src,ink,.78*stroke);
+ src=mix(src,ink,.812*stroke);
  vec2 edge=(q-.5)*vec2(1.,.85);
  float mask=smoothstep(.14,.50,dot(edge,edge));
- src=mix(src,src*vec3(.74,.84,.87)+vec3(.007,.026,.052),mask*.74);
+ src=mix(src,src*vec3(.75,.827,.869)+vec3(.007,.024,.052),mask*.81);
  vec2 paper=floor(FRAGCOORD.xy);
  float grain=fract(52.982*fract(dot(paper,vec2(.06711056,.00583715))))-.5;
- COLOR=vec4(mix(col,src+grain*.022,power),1.);
+ vec2 tooth=floor(paper*vec2(.69,.49));
+ float fleck=fract(18.23*fract(dot(tooth,vec2(.0636,.0179))))-.5;
+ COLOR=vec4(mix(col,src+grain*.025+fleck*.014,power),1.);
 }

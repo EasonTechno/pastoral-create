@@ -1,5 +1,6 @@
 extends RefCounted
 
+const Sheaves=preload("res://src/sheaves.gd")
 const FONT=preload("res://assets/Valley.otf")
 const ATLAS=preload("res://assets/icons.png")
 const IDS=preload("res://src/atlas.gd").IDS
@@ -15,6 +16,9 @@ var frames={}
 
 func texture(id):
  id=str(id).trim_prefix("rare_").trim_prefix("seed_")
+ if id in Sheaves.EXTRA:
+  if not cache.has(id):cache[id]=Sheaves.new().icon(id)
+  if cache[id]:return cache[id]
  if not id in IDS:id="star"
  if not cache.has(id):
   var i=IDS.find(id)

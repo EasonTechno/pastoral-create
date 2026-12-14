@@ -112,7 +112,7 @@ test('simultaneous registrations cannot replace an account', async (t) => {
   assert.deepEqual(result.map((p) => p.t).sort(), ['error', 'welcome']);
 });
 
-test('cloud slot isolation, optimistic concurrency, recovery and 2 MiB cap', async (t) => {
+test('cloud slot isolation, optimistic concurrency, recovery and independent raw/wire limits', async (t) => {
   const f = await fixture(t);
   const a = await f.player('农夫');
   const b = await f.player('农夫', false);
@@ -121,7 +121,7 @@ test('cloud slot isolation, optimistic concurrency, recovery and 2 MiB cap', asy
   await a.request({ ...save, slot: 0 }, 'error');
   await b.request({ ...save, slot: 4 }, 'error');
   await a.request({ ...save, blob: 'xxxx' }, 'error');
-  await b.request({ ...save, blob: pack({ note: 'x'.repeat(2 * 1024 * 1024) }) }, 'error');
+  await b.request({ ...save, blob: pack({ note: 'x'.repeat(8 * 1024 * 1024) }) }, 'error');
   const results = await Promise.all([a.request(save), b.request(save)]);
   assert.deepEqual(results.map((p) => p.t).sort(), ['error', 'saved']);
   assert.match(results.find((p) => p.t === 'error').message, /冲突/);
@@ -133,7 +133,8 @@ test('cloud slot isolation, optimistic concurrency, recovery and 2 MiB cap', asy
   assert.equal(slots[1].summary, save.summary);
   assert.ok(slots[1].updated > 0);
   await other.request({ t: 'load', slot: 2 }, 'error');
-  const large = { ...farm, coins: 900, note: '谷'.repeat(380000) };
+  // A full set of mixed warehouses can reach 4.8 MB after a JSON round trip.
+  const large = { ...farm, coins: 900, note: '谷'.repeat(1600000) };
   assert.equal((await a.request({ ...save, rev: 1, blob: pack(large) }, 'saved')).rev, 2);
   await f.restart();
   const again = await f.player('农夫', false);
@@ -259,7 +260,7 @@ test('eight builders share one room, replace a visitor and leave with the host',
   assert.match((await departed.request(join, 'error')).message, /房间不存在/);
 });
 
-test('5.0 guest actions reach the host in order and unknown operations stay out of the room', async (t) => {
+test('6.0 guest actions reach the host in order and unknown operations stay out of the room', async (t) => {
   const f = await fixture(t);
   const host = await f.player('谷主');
   const guest = await f.player('春芽');
@@ -278,6 +279,12 @@ test('5.0 guest actions reach the host in order and unknown operations stay out 
     { op: 'exhibit', args: [0] },
     { op: 'automata', args: [1,1,6] },
     { op: 'airship', args: ['fit', '0d',0,6] },
+    { op: 'works', args: ['play', '', 0, 0, 0, 0, 0, 0] },
+    { op: 'cosmos', args: ['found', 0, 0, 0] },
+    { op: 'seasons', args: ['water', '', '0/-3,0', 0, 0, 1] },
+    { op: 'neighbors', args: ['talk', 'he', '', 0, 1] },
+    { op: 'chronicle', args: ['fund', 0, 0, 1] },
+    { op: 'program', args: ['toggle', 'river', '', 0] },
   ];
   // Use a valid payload so only the unrecognized operation can cause rejection.
   const rejected = await guest.request(
@@ -286,8 +293,9 @@ test('5.0 guest actions reach the host in order and unknown operations stay out 
   );
   assert.equal(rejected.op, 'action');
   assert.match(rejected.message, /无效的农场操作/);
-  for (const command of commands) guest.send({ t: 'action', who: '谷主', command });
   for (const command of commands) {
+    if (command === commands[10]) await new Promise((resolve) => setTimeout(resolve, 800));
+    guest.send({ t: 'action', who: '谷主', command });
     assert.deepEqual(await host.next('action'), { t: 'action', who: '春芽', command });
   }
   await host.request({ t: 'ping' }, 'pong');

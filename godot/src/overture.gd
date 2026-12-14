@@ -23,6 +23,12 @@ var idle_frames=0
 var request_ok=false
 
 func _ready():
+ if DisplayServer.get_name()=="headless" and "--valley-keeper" in OS.get_cmdline_user_args():
+  set_process(false)
+  set_process_input(false)
+  art.free()
+  add_child(load("res://src/keeper.gd").new())
+  return
  var prefs=Storage.new().settings()
  art.reduced=bool(prefs.get("reduced",false))
  var margin=prefs.get("margin",0)

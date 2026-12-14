@@ -905,6 +905,7 @@ static func _tend(farm, t: Dictionary, direction: int, routes: Dictionary) -> St
 					continue
 				farm._gain(seed_id, -1)
 				s.plots[k] = farm._plot(s.seed, 0.0, farm._wild(), plot.wet)
+				preload("res://src/seasons.gd").carry(plot,s.plots[k])
 				farm.dirty.emit(k)
 				_stat(s,"plant")
 		return ""

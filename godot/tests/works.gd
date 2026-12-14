@@ -1,0 +1,208 @@
+extends SceneTree
+const W=preload("res://src/works_core.gd")
+const Farm=preload("res://src/farm.gd")
+var f
+var failed=0
+var checks=0
+
+func check(value,note):
+	checks+=1
+	if not value:
+		failed+=1
+		push_error(note)
+
+func edit(op,id="",x=0,z=0,n=0,r=0):
+	return W.execute(f,[op,id,x,z,n,r,int(f.s.planet),int(W.state(f.s).rev)])
+
+func run(n):
+	for i in n:W.tick(f)
+
+func fresh():
+	f=Farm.new()
+	f.start()
+	f.s.inv.wheat=16
+
+func _initialize():
+	fresh()
+	W.tick(f)
+	check(W.valid(f.s) and not f.s.has("works"),"No state on old saves")
+	var invalid=[["put","wind",0,0,0,0,1,0],["put","wind",0,0,0,0,0,1],["put","unknown",0,0,0,0,0,0],["put","wind",0,0,0,NAN,0,0]]
+	for msg in invalid:
+		W.execute(f,msg)
+		check(not f.s.has("works"),"Reject malformed or stale command")
+	for i in W.PRESETS.size():
+		fresh()
+		var note=edit("stamp",str(i),-3,0)
+		check(f.s.has("works"),"Install "+str(i)+" "+note)
+		run(340)
+		check(W.valid(f.s),"Validate demo "+str(i))
+		var saved=JSON.parse_string(JSON.stringify(f.s,"",false,true))
+		check(W.valid(saved) and f.validate(saved),"Save/load demo "+str(i))
+		var after=f.s
+		run(31)
+		f.s=saved
+		run(31)
+		check(JSON.parse_string(JSON.stringify(f.s.works))==JSON.parse_string(JSON.stringify(after.works)),"Deterministic resume "+str(i))
+		match i:
+			0,1:check(f.s.stats.get("works_tend",0)>0,"Real plot actions")
+			2:check(f.s.inv.bread==6 and f.s.inv.wheat==0,"Balance bakery")
+			3:check(f.s.inv.get("gear",0)>0,"Automatic gearing")
+			4:
+				var cells=W.land(f.s).cells
+				check(W.qty(cells["-1,0"].out)==14 and W.qty(cells["-3,2"].out)==14,"Fair split")
+			5:check(W.land(f.s).cells["-2,0"].count>0,"Bell")
+	fresh()
+	edit("put","wind",-3,0)
+	edit("put","large",-2,0)
+	edit("put","small",-1,0)
+	edit("put","belt",0,0)
+	var meters=W.report(f)
+	check(meters["0,0"].rpm==-60.,"Gear ratio")
+	edit("put","wind",1,0)
+	check(W.report(f)["0,0"].issue=="并轴冲突","Shaft conflict")
+	edit("erase","",1,0)
+	edit("copy","",-3,0,0,0)
+	edit("stamp","plan",-4,1,1,0)
+	check(W.land(f.s).cells.has("-4,4"),"Rotate copied stamp")
+	edit("line","shaft",-8,5,6,5)
+	check(W.land(f.s).cells.has("6,5"),"Beyond workbench bounds")
+	edit("clear","",-9,-2,10,23)
+	check(W.land(f.s).cells.is_empty(),"Region removal")
+	edit("stamp","2")
+	run(22)
+	edit("play")
+	var frozen=W.land(f.s).duplicate(true)
+	run(12)
+	check(frozen==W.land(f.s),"Pause")
+	f.s.inv.rocket=1
+	f.travel(1)
+	check(W.land(f.s).cells.is_empty(),"Planet scope")
+	edit("put","wind",0,0)
+	check(W.land(f.s).cells.size()==1,"Install on second world")
+	f.travel(0)
+	check(frozen==W.land(f.s),"Return to intact factory")
+	var bad=f.s.duplicate(true)
+	W.land(bad).cells["0,0"].out={"bread":9999}
+	check(not W.valid(bad),"Reject excess stock")
+	var setup=f.s.duplicate(true)
+	W.land(setup).cells["0,0"].d=-5
+	check(not W.valid(setup),"Reject invalid direction")
+	fresh()
+	edit("put","wind",-2,0)
+	edit("put","sensor",-1,0)
+	edit("put","bell")
+	edit("set","",-1,0,4,17)
+	run(10)
+	check(W.land(f.s).cells["0,0"].count==0,"Threshold off")
+	f.s.inv.wheat+=1
+	run(10)
+	check(W.land(f.s).cells["0,0"].count==1,"Threshold on")
+	edit("put","bearing",0,1)
+	edit("put","arm",1,1)
+	edit("put","slide",2,1)
+	check(W.report(f)["0,1"].issue=="机架冲突","One motor per frame")
+	fresh()
+	check(W.remote(f,0,true)==0 and not f.s.has("works"),"No network side effect")
+	edit("put","wind",-1,0)
+	edit("put","clutch",0,0)
+	edit("put","bell",1,0)
+	edit("put","clutch",2,0)
+	edit("set","",2,0,0,120)
+	check(W.remote(f,0,false)==1 and W.remote(f,0,false)==0,"Selective and idempotent relay")
+	check(W.report(f)["1,0"].rpm==0,"Relay opens only controlled branch")
+	check(W.remote(f,119,false)==1 and W.remote(f,120,true)==0,"High channel and invalid channel")
+	W.remote(f,0,true)
+	edit("ports","",-1,0,14)
+	check(W.report(f)["1,0"].rpm==0,"Directional disconnect")
+	edit("turn","",-1,0)
+	check(W.report(f)["1,0"].rpm==30,"Disconnected port rotates with part")
+	edit("copy","",-1,0,1,0)
+	edit("stamp","plan",-3,2,1,1)
+	check(W.valid(f.s) and W.land(f.s).cells["-3,2"].mask==14,"Mask survives blueprint")
+	fresh()
+	edit("stamp","6",-4,0)
+	var coal=f.s.inv.coal
+	edit("drive","",-4,0,0,0)
+	var rover=W.land(f.s).cells["-3,0"]
+	check(rover.stock==59 and f.s.inv.coal==coal-1,"Movement consumes fuel")
+	check(rover.out.get("wheat",0)>0 and f.s.plots["-2,0"].growth==0,"Tool contacts actual field")
+	edit("drive","",-3,0,0,1)
+	check(rover.stock==58 and W.land(f.s).cells["-3,1"].id=="reaper","Rotate all attached pieces")
+	edit("put","shaft",-1,1)
+	var before=f.s.duplicate(true)
+	edit("drive","",-3,0,0,0)
+	check(f.s==before,"Blocked chassis does not spend fuel or partly move")
+	edit("take","",-3,0)
+	check(f.s.inv.wheat>16 and not rover.out,"Unload crawler")
+	fresh()
+	edit("put","wind",0,0)
+	edit("put","spring",1,0)
+	edit("put","bell",2,0)
+	run(95)
+	check(W.land(f.s).cells["1,0"].stock==5400,"Spring saturates")
+	edit("erase","",0,0)
+	run(10)
+	check(W.land(f.s).cells["1,0"].stock==5340 and W.report(f)["2,0"].rpm==30,"Stored power delivered")
+	fresh()
+	edit("put","water",0,0)
+	edit("put","bell",1,0)
+	check(W.report(f)["0,0"].issue=="需要水面","Water wheel depends on terrain")
+	edit("move","",0,0,9,0)
+	edit("move","",1,0,8,0)
+	check(W.report(f)["8,0"].rpm==30,"Water wheel operates in stream")
+	fresh()
+	edit("put","wind",0,0)
+	edit("put","sort",1,0)
+	edit("put","bin",1,1)
+	edit("put","bin",2,0)
+	var rack=W.land(f.s).cells
+	rack["1,0"].out={"pea":1}
+	run(5)
+	rack["1,0"].out={"wheat":1}
+	run(5)
+	check(rack["2,0"].out.get("wheat")==1 and rack["1,1"].out.get("pea")==1,"Filter new-season cargo")
+	fresh()
+	edit("put","wind",0,1)
+	edit("put","bearing",0,0)
+	edit("put","sower",1,0)
+	edit("set","soy",1,0,0,4)
+	f.s.plots["1,0"]=f._plot()
+	f.s.plots["1,0"].loam={"rich":60,"last":"","run":0,"bee":false,"straw":false}
+	run(2)
+	check(f.s.plots["1,0"].has("loam") and f.s.plots["1,0"].id=="soy","Sower preserves soil")
+	fresh()
+	f.clockwork.execute(f,["put","water",0,0,0,0])
+	f.clockwork.execute(f,["put","traction",1,0,0,1])
+	edit("put","traction",0,0)
+	edit("put","mill",1,0)
+	f.clockwork.tick(f)
+	check(W.report(f)["1,0"].power==90 and W.report(f)["1,0"].rpm==30,"Bench-driven coupler")
+	f.clockwork.execute(f,["save","",0,0,0,2])
+	edit("stamp","b0",-5,-1,0,0)
+	check(W.land(f.s).cells.has("-5,-1") and W.valid(f.s),"Import clockwork blueprint")
+	fresh()
+	edit("put","wind",0,0)
+	edit("put","lift",0,1,0)
+	edit("put","bin",1,1,0)
+	f.s.machines["-1,1"]=f.factory.create_machine("chest",-1,1,0)
+	f.s.machines["-1,1"].output.coal=3
+	run(15)
+	check(W.qty(W.land(f.s).cells["1,1"].out)==3 and not f.s.machines["-1,1"].output,"Bridge old factory storage")
+	fresh()
+	edit("put","wind",-1,0)
+	edit("put","sensor",0,0)
+	edit("put","bell",1,0)
+	edit("set","",0,0,4+W.SENSE.size(),17)
+	check(W.report(f)["1,0"].rpm>0,"Inverted threshold")
+	f.s.inv.wheat=17
+	check(W.report(f)["1,0"].rpm==0,"Inverted threshold closes")
+	fresh()
+	edit("stamp","4",-3,0,0,1)
+	run(340)
+	var bins=W.land(f.s).cells
+	check(W.qty(bins["-5,0"].out)==14 and W.qty(bins["-3,2"].out)==14,"Mirrored splitter remains functional")
+	var false_stock=f.s.duplicate(true)
+	W.land(false_stock).cells["-3,-1"].out={"iron":1}
+	check(not W.valid(false_stock),"Reject cargo in non-storage part")
+	print("World mechanisms: %d checks, %d failures"%[checks,failed])
+	quit(int(failed>0))

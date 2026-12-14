@@ -88,7 +88,7 @@ func _icon(doc: Dictionary) -> String:
 
 func _counts(doc: Dictionary) -> String:
 	var pairs = [["crops","作物"], ["crafts","配方"], ["quests","委托"], ["colors","配色"]]
-	var counts = []
+	var counts = ["发条谱"] if doc.has("script") else []
 	for pair in pairs:
 		var n = doc.get(pair[0], {}).size()
 		if n > 0:
@@ -226,6 +226,9 @@ func _render_editor(a, body: VBoxContainer) -> void:
 	ui.btn(bar, "导入到本机", _install.bind(a), "check", "green", 164, 48)
 	var box = ui.card(body)
 	var transfer = ui.h(box, 6)
+	var sample = preload("res://src/rivet.gd").EXAMPLES[1]
+	var pack = {"id":"dew_catcher","name":sample[0],"desc":sample[1],"script":sample[2],"buttons":sample[3]}
+	ui.btn(transfer, "脚本示例", _replace.bind(a, JSON.stringify(pack,"  ",false)), "", "green", 108, 46)
 	ui.btn(transfer, "填入示例", _replace.bind(a, a.packs.example()), "", "plain", 108, 46)
 	if DisplayServer.has_feature(DisplayServer.FEATURE_CLIPBOARD):
 		ui.btn(transfer, "粘贴全文", _paste.bind(a), "", "plain", 108, 46)
@@ -256,7 +259,7 @@ func _render_editor(a, body: VBoxContainer) -> void:
 	ui.label(help, "制作扩展包", 20, GREEN)
 	ui.label(help, "先改示例的 id 和名称。ID 以小写字母开头，只用小写字母、数字和下划线，最多 24 位。已安装的包不会被覆盖。", 17, QUIET, true)
 	ui.label(help, "crops 可改作物名称、售价、生长秒数、产量和适种季节。季节从春到冬依次填 0、1、2、3。", 17, QUIET, true)
-	ui.label(help, "crafts 和 quests 使用现有物品 ID。依赖包写入 depends，互斥包写入 conflicts。只支持数据，不执行脚本。", 17, QUIET, true)
+	ui.label(help, "crafts 和 quests 使用现有物品 ID。依赖包写入 depends，互斥包写入 conflicts。脚本用 script 写发条谱，按钮用 buttons 命名。", 17, QUIET, true)
 	ui.label(help, "作物 ID   " + "、".join(a.farm.crops.keys()), 17, QUIET, true)
 
 func _track_text() -> void:

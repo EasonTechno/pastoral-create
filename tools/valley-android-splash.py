@@ -101,9 +101,19 @@ def write_copy(source, destination):
             require(struct.unpack_from("<I", data, pos)[0] == info.CRC, "Unexpected CRC-32")
             struct.pack_into("<I", data, pos, zlib.crc32(updated))
         destination.write_bytes(data)
+    # Godot removes the optional themed icon file when no monochrome
+    # layer is supplied, leaving a dangling resource table reference.
+    # Preserve the original launcher art for that alternate lookup too.
+    names = apk.namelist()
+    standard = "res/mipmap-anydpi-v26/icon.xml"
+    themed = "res/mipmap-anydpi-v26/themed_icon.xml"
+    if standard in names and themed not in names:
+        with zipfile.ZipFile(destination, "a") as bundle:
+            bundle.writestr(themed, bundle.read(standard))
+        names = names + [themed]
     with zipfile.ZipFile(destination) as verified:
         check_archive(verified)
-        require(verified.namelist() == apk.namelist() and verified.read(TABLE) == updated,
+        require(verified.namelist() == names and verified.read(TABLE) == updated,
                 "APK verification failed")
 
 

@@ -96,6 +96,7 @@ func _start(a, body) -> void:
 		["can", "浇透土壤", "点幼苗补水"],
 		["wheat", "收获留种", "成熟后再点一次"],
 	])
+	_banner(a, body, "bell", "在山坡上点一盏灯", "把三份小麦交给钟楼，编成第一根灯芯。点亮的灯能改变农庄，最后一盏会让全部效果同时生效。", "山谷共建", "chronicle")
 	var tips = ui.grid(body, 2)
 	_note(ui, _tile(ui, tips), "heart", "四声应答", "从手记里拜访四位伙伴，各聊一次。接着补种六株、亲手浇水四次，继续修复钟楼。")
 	_note(ui, _tile(ui, tips), "bread", "给自己留份早餐", "背包里的麦香面包能恢复 35 点体力。回农舍睡到清晨，体力回满，田里的作物也会成熟。")
@@ -169,6 +170,7 @@ func _seasons(a, body) -> void:
 	var f = a.farm
 	var ui = a.ui
 	var current = f.season()
+	_banner(a, body, "leaf", "泥土也记得去年的收成", "在田图点选一垄，查看肥力和前茬。轮作、种花、照顾蜜蜂，按节气备货，看看明天的收购价。", "四季农事", "seasons")
 	var title = "每季七天，四季一轮"
 	var hint = "选当季作物，生长加快 25%。其他季节也能种，浇水会长得更快。"
 	var icon = "sun"
@@ -206,6 +208,7 @@ func _device(ui, row, id: String, label: String, detail: String) -> void:
 
 func _factory(a, body) -> void:
 	var ui = a.ui
+	_banner(a, body, "hammer", "把图纸铺到田里", "点建造或按 X，打开图纸。先试巡田风车，让收割头转过成熟的麦田。用田野巡游车时，点履带车驾驶。", "大地机械", "works")
 	_banner(a, body, "gear", "从一对齿轮开始", "点风车或按 K 打开机械工坊。在蓝图里试车，调换齿轮，观察转速、转向和负载。面包和收成直接进入农庄背包。", "去试车", "bench")
 	_banner(a, body, "book", "把发明寄给朋友", "在发明图鉴把当前装配图抄成一段文字。朋友可在自己的农庄校对后装配，彼此的物资不会被复制。", "发明图鉴", "inventions")
 	_banner(a, body, "iron", "第一块铁锭，在集市前的木箱里", "白天让这条向东的生产线运转一会儿。拿铜锄点木箱，选「取出存货」。用矿镐点设备会直接回收。", "去工坊", "craft")
@@ -242,6 +245,8 @@ func _factory(a, body) -> void:
 		ui.btn(body, "查看科技研究", a.open.bind("tech"), "flask", "green", 0, 46)
 
 func _friends(a, body) -> void:
+	_banner(a, body, "heart", "有人想在河边留一张餐桌", "收获三株作物后，在居民卡上定位拜访。了解邻居的心事，带他们参加共议。盟约会改写村里的日常。", "河谷邻里", "neighbors")
+	_banner(a, body, "rocket", "试着向第一座星港发出邀请", "到第五站后，用面包、木材和赤铜建立聚落。造船、经营航线，和六座星港一起推动三次纪元工程。", "星际聚落", "cosmos")
 	var ui = a.ui
 	var f = a.farm
 	var story = a.story
@@ -276,19 +281,21 @@ func _online(a, body) -> void:
 	var ui = a.ui
 	_banner(a, body, "cloud", "邀请朋友来帮忙，最多八人共建", "单人游戏可离线玩。联机和云存档需要服务器，同一台服务器上的朋友才能相遇。", "联机大厅", "online")
 	var steps = ui.grid(body, 2)
-	_note(ui, _tile(ui, steps), "home", "房主  ·  开门迎客", "先进入要一起玩的农庄。到联机大厅登录，点「创建房间」，把 6 位房间码发给信任的朋友。")
-	_note(ui, _tile(ui, steps), "leaf", "访客  ·  带上房间码", "输入相同的服务器地址，用自己的账号登录。在「拜访朋友」输入房间码，加入后能在房间里聊天。")
+	_note(ui, _tile(ui, steps), "sprinkler", "常驻农庄", "登录后点「创建常驻农庄」。从第一天开始，即使无人在线，服务器也会推进生产、自动保存。可让朋友共建或仅参观。")
+	_note(ui, _tile(ui, steps), "home", "临时房间", "先进入要一起玩的本机农庄。到联机大厅登录，点「创建房间」。房主离开时房间关闭，进度留在房主的存档。")
 	var rules = ui.card(body)
-	_line(ui, rules, "bag", "大家共享背包、星币和体力。访客的采收与建造会留下来，休息和星际旅行由房主决定。房主离开，房间就会关闭。")
+	_line(ui, rules, "leaf", "把六位房间码发给信任的朋友。对方用自己的账号登录同一台服务器，在「拜访朋友」输入房间码。")
+	_line(ui, rules, "bag", "共建时大家共享背包、星币和体力。休息和星际旅行由房主安排。常驻农庄离开后，可在联机大厅重新进入。")
 	_line(ui, rules, "chest", "换设备前，手动上传到三个云存档位之一。再用同一服务器和账号登录，核对版本和时间后读取。读取会替换本机同号档，原进度转为备份。")
 	var setup = ui.card(body)
-	_note(ui, setup, "gear", "自己开服", "在电脑的项目根目录运行下面这条命令。默认地址只供本机连接，手机上的 127.0.0.1 指向手机自己。")
+	_note(ui, setup, "gear", "自己开服", "装好 Node.js 22 或更新版本，解压服务端包，在解压目录运行下方命令。常驻农庄需同版游戏程序，详见服务端说明。手机上的 127.0.0.1 指向手机自己。")
 	var shell = ui.panel(setup, ui.frame("304d4d", "203c3b", 8, 1, 2, 10))
 	ui.label(shell, "node valley-server/server.mjs", 18, CREAM, true)
 	ui.label(setup, "在可信局域网内，可把环境变量 VALLEY_HOST 设为电脑的局域网地址后再启动。例如电脑地址为 192.168.1.8，两端都填 ws://192.168.1.8:8787。公网请使用可信的 wss:// 服务。", 17, MUTED, true)
 
 func _mods(a, body) -> void:
 	var ui = a.ui
+	_banner(a, body, "gear", "写一份会自己运转的发条谱", "选日照离合器，先试运行再装入农庄。回到地面，给离合器设频道 0，看看它在黄昏时怎样变化。", "发条谱", "program")
 	_banner(a, body, "flask", "给下一座农庄换个玩法", "在模组工坊启用扩展包，再新建农庄。老存档保留开局时的副本，之后停用或移除本地包也能继续玩。", "模组工坊", "mods")
 	var examples = ui.grid(body, 2)
 	_note(ui, _tile(ui, examples), "rice", "渡口早餐铺", "种一片河湾稻。用稻谷制作种子，再用牛奶和面粉烤面包，去手记里交付早餐。")

@@ -2,17 +2,19 @@
 import { createServer as httpServer } from 'node:http';
 import { createServer as httpsServer } from 'node:https';
 import { createHash, randomBytes, randomInt, scrypt, timingSafeEqual } from 'node:crypto';
-import { mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
 import { gunzipSync } from 'node:zlib';
+import { startKeeper } from './keeper.mjs';
 import { WebSocket, WebSocketServer } from './vendor/ws/wrapper.mjs';
 
 const MiB = 1024 * 1024;
 const ROOM_CAPACITY = 8;
 const GAME_OPS = new Set([
   'act', 'place', 'cast', 'field', 'clock', 'automata', 'airship', 'exhibit', 'district', 'tram', 'apiary', 'theatre', 'voyage', 'parcel', 'guild', 'kitchen', 'expedition',
+  'works', 'cosmos', 'seasons', 'neighbors', 'chronicle', 'program',
   'trade',
   'feed',
   'craft',
@@ -89,7 +91,7 @@ function validTree(value, depth = 0) {
 }
 // Only validated compressed JSON travels between players. Account data is separate.
 function stateBlob(value) {
-  const error = '农场数据无效或超过 2 MiB';
+  const error = '农场数据无效或过大（原档 8 MiB，压缩后 2 MiB）';
   check(
     typeof value === 'string' &&
       value.length <= 3 * MiB &&
@@ -98,7 +100,9 @@ function stateBlob(value) {
     error,
   );
   try {
-    const data = gunzipSync(Buffer.from(value, 'base64'), { maxOutputLength: 2 * MiB });
+    const packed = Buffer.from(value, 'base64');
+    check(packed.length <= 2 * MiB, error);
+    const data = gunzipSync(packed, { maxOutputLength: 8 * MiB });
     const state = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(data));
     check(object(state) && Object.keys(state).length && validTree(state), error);
     return value;
@@ -106,13 +110,14 @@ function stateBlob(value) {
     throw new Invalid(error);
   }
 }
-function command(input) {
+function command(input, owner = false) {
   check(
     object(input) &&
       GAME_OPS.has(input.op) &&
       Array.isArray(input.args) &&
       input.args.length <= 8 &&
-      input.args.every((v) => number(v, 1e9) || visible(v, 128)),
+      input.args.every((v, i) => number(v, 1e9) ||
+        visible(v, owner && input.op === 'clock' && input.args[0] === 'import' && i === 1 ? 400 : 128)),
     '无效的农场操作',
   );
   return { op: input.op, args: input.args };
@@ -162,7 +167,7 @@ function roster(room) {
 }
 function enter(user, room) {
   user.room = room;
-  user.pose = { x: 0, z: 0, yaw: 0, look: 0, planet: 0 };
+  user.pose = { x: 0, z: room.persistent ? 1 : 0, yaw: 0, look: 0, planet: room.planet || 0 };
   room.members.add(user);
   const peers = roster(room);
   const host = room.host === user;
@@ -171,6 +176,7 @@ function enter(user, room) {
     code: room.code,
     host,
     hostName: room.host.name,
+    ...(room.persistent ? room.session(user) : {}),
     peers,
     blob: host ? undefined : room.blob,
   });
@@ -181,6 +187,7 @@ function leave(rooms, user, reason) {
   if (!room) return;
   user.room = null;
   room.members.delete(user);
+  if (room.persistent) room.depart(user, reason);
   send(user, { t: 'left', reason });
   if (user === room.host) {
     rooms.delete(room.code);
@@ -203,11 +210,195 @@ export async function start({
   tls = null,
   registration = true,
   maxConnections = 128,
+  game = null,
+  project = null,
+  maxWorlds = 16,
 } = {}) {
   mkdirSync(dataDir, { recursive: true, mode: 0o700 });
   const rooms = new Map(),
     users = new Set(),
     authLimits = new Map();
+  // Persistent rooms have an owner account but no client host. The server
+  // alone writes these snapshots, independently of the three cloud slots.
+  const owned = new Map(), tickets = new Map();
+  const worldDir = join(dataDir, 'worlds');
+  const worldFile = (code) => join(worldDir, code + '.json');
+  const isOwner = (room, user) => room.persistent && room.host.name === user.name;
+  const accessModes = ['edit', 'view', 'closed'];
+  let keeper;
+  function details(room, user) {
+    return {
+      code: room.code, title: room.title, owner: room.host.name, access: room.access,
+      summary: room.summary, online: room.members.size, updated: room.saved,
+      blocked: isOwner(room, user) ? [...room.blocked] : undefined,
+    };
+  }
+  function lobby(user) {
+    const farm = owned.get(user.name);
+    return {
+      keeper: !!keeper?.available,
+      world: farm?.ready ? details(farm, user) : null,
+    };
+  }
+  function persist(room) {
+    const saved = Date.now();
+    replace(worldFile(room.code), {
+      format: 1, code: room.code, title: room.title, owner: room.host.name, access: room.access,
+      blocked: [...room.blocked], saved, blob: room.blob,
+    });
+    room.saved = saved;
+  }
+  function world(row) {
+    const room = {
+      code: row.code, title: row.title, host: { name: row.owner }, persistent: true,
+      access: row.access, members: new Set(), blocked: new Set(row.blocked), ready: false,
+      session(user) {
+        const ticket = randomBytes(32).toString('hex');
+        tickets.set(ticket, { user, room, expires: Infinity });
+        user.ticket = ticket;
+        if (room.members.size === 1) keeper.send({ t: 'active', code: room.code, value: true });
+        return { ticket, persistent: true, world: details(room, user) };
+      },
+      depart(user, reason) {
+        const record = tickets.get(user.ticket);
+        if (record && reason === '连接已断开') record.expires = Date.now() + 60000;
+        else tickets.delete(user.ticket);
+        user.ticket = null;
+        if (!room.members.size) keeper.send({ t: 'active', code: room.code, value: false });
+      },
+    };
+    rooms.set(row.code, room);
+    owned.set(row.owner, room);
+    return room;
+  }
+  function unavailable(room) {
+    room.ready = false;
+    for (const user of room.members) leave(rooms, user, '常驻农庄已暂停，请联系服务器管理员');
+  }
+  function snapshot(packet, ending) {
+    const room = rooms.get(packet.code);
+    if (!room?.persistent) return false;
+    if (packet.t === 'fault') {
+      unavailable(room);
+      return false;
+    }
+    check(packet.t === 'snapshot');
+    room.blob = stateBlob(packet.blob);
+    room.summary = packet.summary;
+    room.planet = packet.planet;
+    const changed = Object.keys(packet.replies).length > 0;
+    // Never acknowledge an action before its canonical state is on disk.
+    if (!room.ready || ending || changed || Date.now() - room.saved >= 9800) persist(room);
+    room.ready = true;
+    if (room.members.size && !ending && (changed || !packet.request))
+      broadcast(room, { t: 'state', blob: room.blob, replies: packet.replies });
+    return true;
+  }
+  async function install(row) {
+    const room = world(row);
+    if (await keeper.request({ ...row, t: 'open' })) return room;
+    rooms.delete(row.code);
+    owned.delete(row.owner);
+    throw new Invalid('无法载入常驻农庄，请检查扩展包或服务版本');
+  }
+  if (game) {
+    mkdirSync(worldDir, { recursive: true, mode: 0o700 });
+    check(Number.isInteger(maxWorlds) && maxWorlds >= 1 && maxWorlds <= 128, '常驻农庄数量上限必须为 1 至 128');
+    keeper = await startKeeper({
+      game, project, dataDir, snapshot,
+      offline() {
+        for (const room of owned.values()) unavailable(room);
+        console.error('常驻农庄进程已停止，请检查日志并重启服务');
+      },
+    });
+    try {
+      for (const file of readdirSync(worldDir).filter((v) => v.endsWith('.json'))) {
+        const row = read(join(worldDir, file));
+        check(row?.format === 1 && /^[A-Z2-9]{6}$/.test(row.code) && file === row.code + '.json' &&
+          visible(row.owner, 16) && visible(row.title, 16) && Array.isArray(row.blocked) &&
+          accessModes.includes(row.access) && !rooms.has(row.code) && !owned.has(row.owner) &&
+          Number.isSafeInteger(row.saved), '常驻农庄存档异常，请检查 ' + file);
+        stateBlob(row.blob);
+        await install(row);
+      }
+    } catch (error) {
+      await keeper.close();
+      throw error;
+    }
+  }
+  function checkAccess(room, user) {
+    check(room && !room.blocked.has(user.name), '房间不存在或无法加入');
+    if (room.persistent) {
+      check(room.ready && keeper?.available, '常驻农庄尚未就绪');
+      check(isOwner(room, user) || room.access !== 'closed', '农庄主已暂停接待访客');
+    }
+  }
+  async function arrive(user, room) {
+    checkAccess(room, user);
+    if (room.persistent) {
+      check(await keeper.request({ t: 'read', code: room.code }), '常驻农庄暂时不可用');
+      if (user.ws.readyState !== WebSocket.OPEN) return;
+      checkAccess(room, user);
+    }
+    const members = [...room.members];
+    check(!members.some((m) => m.name === user.name), '本账号已在房间内');
+    check(room.members.size < ROOM_CAPACITY, '房间已满');
+    if (room.persistent && !isOwner(room, user) && !members.some((m) => isOwner(room, m)))
+      check(members.length < ROOM_CAPACITY - 1, '访客已满，最后一个席位留给农庄主');
+    enter(user, room);
+  }
+  async function enterWorld(user, p) {
+    check(keeper?.available, '服务器未开启常驻农庄');
+    check(!owned.has(user.name), '每个账号可拥有一座常驻农庄');
+    check(owned.size < maxWorlds, '本服务器的常驻农庄名额已满');
+    check(visible(p.title, 16) && p.title.trim(), '农庄名应为 1 至 16 个可见字符');
+    const mods = p.mods ?? [];
+    check(Array.isArray(mods) && mods.length <= 8 && validTree(mods) &&
+      mods.every((mod) => object(mod) && Buffer.byteLength(JSON.stringify(mod)) <= 65536), '扩展包无效');
+    let code;
+    do { code = roomCode(); } while (rooms.has(code));
+    const room = await install({
+      code, title: p.title.trim(), owner: user.name, access: 'edit', blocked: [], mods,
+    });
+    if (user.ws.readyState === WebSocket.OPEN) enter(user, room);
+  }
+  // An in-memory, single-use bearer ticket covers short network interruptions.
+  // Reconnecting never replays a command. No passwords or tickets reach disk.
+  async function resume(user, p) {
+    check(!user.name && !user.busy && p.v === 1);
+    const ticket = tickets.get(p.ticket);
+    check(ticket && ticket.expires > Date.now(), '重连已过期，请重新登录');
+    tickets.delete(p.ticket);
+    const old = ticket.user;
+    user.busy = true;
+    user.base = old.base;
+    user.name = old.name;
+    if (old.room === ticket.room) {
+      leave(rooms, old, '已在新连接恢复农庄');
+      old.ws.terminate();
+    }
+    try {
+      send(user, { t: 'welcome', username: user.name, slots: slots(user), ...lobby(user) });
+      await arrive(user, ticket.room);
+    } finally {
+      user.busy = false;
+    }
+  }
+  function policy(room, change) {
+    const original = { access: room.access, blocked: new Set(room.blocked) };
+    try {
+      change();
+      persist(room);
+    } catch (error) {
+      Object.assign(room, original);
+      throw error;
+    }
+    for (const member of room.members) {
+      if (room.access === 'closed' && !isOwner(room, member))
+        leave(rooms, member, '农庄主已暂停接待访客');
+      else send(member, { t: 'rights', world: details(room, member) });
+    }
+  }
   const dummy = randomBytes(16).toString('hex');
   // Keep the original four memory-intensive scrypt slots. A whole room
   // can arrive together without forcing the last players to reconnect.
@@ -258,7 +449,7 @@ export async function start({
       user.base = base;
       const list = slots(user);
       user.name = account.name;
-      send(user, { t: 'welcome', username: user.name, slots: list });
+      send(user, { t: 'welcome', username: user.name, slots: list, ...lobby(user) });
     } finally {
       user.busy = false;
       const next = loginQueue.shift();
@@ -266,20 +457,35 @@ export async function start({
       else deriving--;
     }
   }
-  function handle(user, p) {
+  async function handle(user, p) {
     const b = user.buckets;
     if (p.t === 'ping') return send(user, { t: 'pong' });
     if (p.t === 'auth') return login(user, p);
+    if (p.t === 'resume') return resume(user, p);
+    check(!user.busy, '请等待上一个请求完成');
     check(user.name, '请先登录');
     const room = user.room;
     switch (p.t) {
+      case 'worlds':
+        spend(b, 'cloud', 1, 5);
+        return send(user, { t: 'worlds', ...lobby(user) });
       case 'slots':
         spend(b, 'cloud', 1, 5);
         return send(user, { t: 'slots', slots: slots(user) });
       case 'load':
+      case 'backup':
       case 'save': {
         spend(b, 'cloud', 1, 5);
-        check(!room || room.host === user, '访客不能在房间内操作云存档');
+        const backup = p.t === 'backup' ? owned.get(user.name) : null;
+        if (p.t === 'backup') {
+          check(!room && backup?.ready && backup.code === p.code, '请先离开房间，再备份自己的常驻农庄');
+          user.busy = true;
+          try {
+            check(await keeper.request({ t: 'read', code: backup.code }), '常驻农庄暂时不可用');
+          } finally {
+            user.busy = false;
+          }
+        } else check(!room || room.host === user, '访客不能在房间内操作云存档');
         const file = slotFile(user, p.slot);
         const row = read(file);
         if (p.t === 'load') {
@@ -287,11 +493,13 @@ export async function start({
           return send(user, { t: 'loaded', slot: p.slot, ...row });
         }
         check(p.rev === (row?.rev || 0), '云存档版本冲突，未覆盖。请刷新后重新读取或换一个存档位');
-        check(visible(p.summary, 96), '存档说明过长');
-        const next = { rev: p.rev + 1, updated: now(), summary: p.summary, blob: stateBlob(p.blob) };
+        const summary = backup ? backup.summary : p.summary;
+        check(visible(summary, 96), '存档说明过长');
+        const next = { rev: p.rev + 1, updated: now(), summary, blob: backup ? backup.blob : stateBlob(p.blob) };
         replace(file, next);
         return send(user, { t: 'saved', ...metadata(p.slot, next) });
       }
+      case 'settle':
       case 'create':
       case 'join': {
         spend(b, 'join', 0.5, 6);
@@ -305,22 +513,32 @@ export async function start({
           rooms.set(code, farm);
           return enter(user, farm);
         }
-        const target = rooms.get(p.code);
-        check(target && !target.blocked.has(user.name), '房间不存在或无法加入');
-        check(target.members.size < ROOM_CAPACITY, '房间已满');
-        check(![...target.members].some((m) => m.name === user.name), '本账号已在房间内');
-        return enter(user, target);
+        user.busy = true;
+        return (p.t === 'settle' ? enterWorld(user, p) : arrive(user, rooms.get(p.code)))
+          .finally(() => { user.busy = false; });
       }
     }
     check(room, '请先加入房间');
     switch (p.t) {
       case 'leave':
         return leave(rooms, user, '已离开房间');
+      case 'rights':
+        spend(b, 'policy', 1, 4);
+        check(isOwner(room, user), '仅农庄主可更改权限');
+        return policy(room, () => {
+          if (p.allow !== undefined) check(room.blocked.delete(p.allow), '该玩家未被移出');
+          else {
+            check(accessModes.includes(p.access), '无效的访客权限');
+            room.access = p.access;
+          }
+        });
       case 'kick': {
-        check(room.host === user, '仅房主可移出玩家');
+        check(room.host === user || isOwner(room, user), '仅房主可移出玩家');
         const guest = [...room.members].find((u) => u.name === p.who);
         check(guest && guest !== user, '找不到该访客');
-        room.blocked.add(guest.name);
+        check(!room.persistent || room.blocked.size < 64, '移出名单已满，请先解除部分限制');
+        if (room.persistent) policy(room, () => room.blocked.add(guest.name));
+        else room.blocked.add(guest.name);
         return leave(rooms, guest, '你已被房主移出房间');
       }
       case 'move':
@@ -335,6 +553,16 @@ export async function start({
       case 'action':
         spend(b, 'action', 8, 12);
         check(room.host !== user, '房主请在本机操作');
+        if (room.persistent) {
+          const owner = isOwner(room, user);
+          check(owner || room.access === 'edit', '当前只可参观，无法更改农庄');
+          const action = command(p.command, owner);
+          check(owner || !['sleep', 'travel', 'program'].includes(action.op) &&
+            !(action.op === 'clock' && action.args[0] === 'import'), '这项操作需要农庄主来安排');
+          check(keeper.send({ t: 'action', code: room.code, who: user.name, peers: roster(room), command: action }),
+            '常驻农庄暂时繁忙，请稍后重试');
+          return;
+        }
         return send(room.host, { t: 'action', who: user.name, command: command(p.command) });
       case 'state':
         check(room.host === user, '仅房主可同步农场');
@@ -395,6 +623,7 @@ export async function start({
     });
   });
   const sweep = setInterval(() => {
+    for (const [key, ticket] of tickets) if (ticket.expires <= Date.now()) tickets.delete(key);
     for (const [ip, limit] of authLimits) if (limit.until <= Date.now()) authLimits.delete(ip);
     for (const u of users) {
       if (!u.alive || (!u.name && Date.now() - u.since > 15000)) {
@@ -407,13 +636,20 @@ export async function start({
   }, 10000);
   sweep.unref();
   server.on('close', () => clearInterval(sweep));
-  await new Promise((ok, fail) => {
-    server.once('error', fail);
-    server.listen(port, host, () => {
-      server.off('error', fail);
-      ok();
+  try {
+    await new Promise((ok, fail) => {
+      server.once('error', fail);
+      server.listen(port, host, () => {
+        server.off('error', fail);
+        ok();
+      });
     });
-  });
+  } catch (error) {
+    clearInterval(sweep);
+    wss.close();
+    await keeper?.close();
+    throw error;
+  }
   return {
     url:
       (tls ? 'wss://' : 'ws://') +
@@ -423,13 +659,17 @@ export async function start({
     close() {
       for (const u of users) u.ws.terminate();
       wss.close();
-      return new Promise((done) => server.close(done));
+      return Promise.all([keeper?.close(), new Promise((done) => server.close(done))]);
     },
   };
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const env = process.env;
+  const bundled = join(import.meta.dirname, 'Pastoral-Create-6.0.0.' +
+    (process.platform === 'win32' ? 'exe' : 'x86_64'));
+  const game = env.VALLEY_GAME === '0' ? null :
+    env.VALLEY_GAME || (['linux', 'win32'].includes(process.platform) && existsSync(bundled) ? bundled : null);
   const tls =
     env.VALLEY_CERT || env.VALLEY_KEY
       ? { cert: readFileSync(env.VALLEY_CERT), key: readFileSync(env.VALLEY_KEY) }
@@ -440,9 +680,20 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
     dataDir: env.VALLEY_DATA || undefined,
     tls,
     registration: env.VALLEY_REGISTER !== '0',
+    game,
+    project: env.VALLEY_PROJECT,
+    maxWorlds: Number(env.VALLEY_WORLDS || 16),
   });
+  let stopping = false;
+  function shutdown() {
+    if (stopping) return;
+    stopping = true;
+    service.close();
+  }
+  process.on('SIGINT', shutdown);
+  process.on('SIGTERM', shutdown);
   console.log('星穗谷联机服务 ' + service.url);
+  if (game) console.log('已启动独立常驻农庄 · 无人在线时仍会运行');
+  else console.log('账号、云档和临时房间已启用。配置 VALLEY_GAME 可开启常驻农庄。');
   if (!tls) console.log('当前为明文连接，仅限可信网络测试。公网请使用 WSS。');
-  process.once('SIGINT', () => service.close());
-  process.once('SIGTERM', () => service.close());
 }

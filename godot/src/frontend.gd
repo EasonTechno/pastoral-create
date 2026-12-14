@@ -1,6 +1,8 @@
 extends "res://src/session.gd"
 ## Screen stack. Main menus never own simulation state.
 const PAGES={
+ "works":["hammer","大地机械"],"neighbors":["heart","河谷邻里"],"seasons":["wheat","四季农事"],
+ "cosmos":["rocket","星际聚落"],"program":["flask","发条谱"],"chronicle":["trophy","山谷共建"],
  "airship":["rocket","云梭船坞"],
  "bench":["gear","机械工坊"],"district":["map","河畔小镇"],"inventions":["book","发明图鉴"],"rail":["iron","田间轨道"],
  "journey":["map","田园旅程"],"apiary":["leaf","花房与蜂场"],"voyage":["rocket","星海航运"],"theatre":["heart","山谷剧场"],
@@ -74,6 +76,11 @@ func interface():
  panels.renovate=renovate
  panels.airship=airship
  panels.district=district
+ panels.chronicle=Farm.Chronicle.new()
+ panels.cosmos=cosmos
+ panels.neighbors=neighbors
+ panels.seasons=agronomy
+ panels.program=preload("res://src/program_desk.gd").new()
  panels.inventions=preload("res://src/inventions.gd").new()
  panels.rail=preload("res://src/rail_desk.gd").new()
  panels.guild=guild
@@ -111,10 +118,12 @@ func toast(message):
  toast_box.reset_size()
  place_toast.call_deferred()
 
+func panels_for_edit():return panels.has("program") and panels.program.tab==1
+
 func place_toast():
  var size=toast_box.get_combined_minimum_size()
  var area=notices.size
- var y=area.y-size.y-88. if page=="bench" else area.y-size.y-10. if page else (area.y-226. if playing else 32.)
+ var y=area.y-size.y-88. if page in ["bench","works"] else area.y-size.y-10. if page else (area.y-226. if playing else 32.)
  toast_box.size=size
  toast_box.position=Vector2((area.x-size.x)*.5,y)
  toast_box.modulate.a=1.
@@ -157,7 +166,7 @@ func accept_ask():
 
 func back():
  if confirm.get_child_count():cancel_ask()
- elif page=="bench" and modal.get_child_count() and modal.get_child(-1).back_step():return
+ elif page in ["bench","works"] and modal.get_child_count() and modal.get_child(-1).has_method("back_step") and modal.get_child(-1).back_step():return
  elif page:close()
  elif playing:open("settings")
  else:ask("要离开星穗谷吗？",get_tree().quit)
@@ -185,6 +194,11 @@ func open(id):
  title_shade.hide()
  page=id
  feedback=""
+ if id=="works" and works:
+  body=null
+  works.mount(self)
+  audio.sound("open")
+  return
  if id=="bench":
   body=null
   preload("res://src/bench.gd").new().mount(self)
@@ -331,7 +345,7 @@ func welcome():
    var hover=front.duplicate()
    hover.bg_color=front.bg_color.lightened(.09) if state=="hover" else front.bg_color.darkened(.09)
    button.add_theme_stylebox_override(state,hover)
- var ver=outline(ui.label(base,"机械童话   ·   v"+ProjectSettings.get_setting("application/config/version",""),16,"fff1ca"),5,"293637")
+ var ver=outline(ui.label(base,"万象工坊   ·   v"+ProjectSettings.get_setting("application/config/version",""),16,"fff1ca"),5,"293637")
  ui.anchor(ver,1,1,1,1,-242,-44,-20,-14)
  ver.horizontal_alignment=HORIZONTAL_ALIGNMENT_RIGHT
 
@@ -524,11 +538,11 @@ func manage():
  ui.space(info)
  ui.label(info,"正交经营" if world.survey else "角色漫游",18,"895f38")
  ui.btn(info,"切换模式",change_mode,"map","green",146,48)
- for group in [["bench","rail","inventions","district"],["journey","apiary","theatre","voyage","airship"],["guild","kitchen","expedition","renovate"],["market","tech","breed","almanac"],["home","friends","map","book"],["room" if net.room else "online","saves","help","settings"]]:
+ for group in [["works","seasons","neighbors","cosmos"],["chronicle","program","mods"],["bench","rail","inventions","district"],["journey","apiary","theatre","voyage","airship"],["guild","kitchen","expedition","renovate"],["market","tech","breed","almanac"],["home","friends","map","book"],["room" if net.room else "online","saves","help","settings"]]:
   var line=ui.h(body,12)
   for id in group:
    var unlocked=journey.available(farm.s,id)
-   var accent="green" if id in ["journey","bench","airship"] else ("gold" if id in ["rail","inventions","district"] else "cream")
+   var accent="green" if id in ["works","seasons","neighbors","cosmos","journey","bench","airship"] else ("gold" if id in ["chronicle","program","mods","rail","inventions","district"] else "cream")
    var caption=PAGES[id][1] if unlocked else "%d站 · %s"%[journey.PAGE[id],PAGES[id][1]]
    var b=ui.fill(ui.btn(line,caption,open.bind(id),PAGES[id][0] if unlocked else "clock",accent if unlocked else "plain",0,57))
    if not unlocked:b.modulate=Color("d0cebc")

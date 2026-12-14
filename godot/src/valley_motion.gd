@@ -4,12 +4,15 @@ extends RefCounted
 const W=preload("res://src/world.gd")
 const Tram=preload("res://src/tram.gd")
 const District=preload("res://src/district.gd")
+const Visitors=preload("res://src/neighbors.gd")
+const Cast=preload("res://src/neighbors_cast.gd")
 const PLACES={
  "mill":Vector2i(4,-8),"market":Vector2i(-1,-8),"tower":Vector2i(-2,-16),
  "cottage":Vector2i(-6,-3),"bridge":Vector2i(8,-4),"dock":Vector2i(6,-5),
  "station":Vector2i(5,-3),"garden":Vector2i(-6,-1)}
 const BOUNDS=Rect2i(-13,-20,28,30)
 const SIDES=[Vector2i.DOWN,Vector2i.RIGHT,Vector2i.UP,Vector2i.LEFT]
+var accessible={}
 var roster=""
 var paths={}
 var phase={}
@@ -23,21 +26,30 @@ var winding=-.55
 var gauge=[]
 
 
+func _home(v,id):
+ return Cast.LOC[id] if Cast.LOC.has(id) else v.LOC[id]
+
 func reset(v):
+ if not v.people.has("he"):
+  var cast=Cast.new()
+  for id in Cast.LOC:v.people[id]=cast.dress(v,id)
  roster=""
  last_rev=-1
  last_note=-1
  for id in v.people:
   phase[id]=0.
-  v.people[id].position=v.LOC[id]
+  v.people[id].position=_home(v,id)
 
 func _free(s,p):
  if not BOUNDS.has_point(p) or s.plots.has(W.key(p.x,p.y)):return false
- if W.water(s,p.x,p.y) or W.solid(s,p.x,p.y):return false
- if W.feature(s,p.x,p.y) in ["post","sign"]:return false
+ if W.water(s,p.x,p.y) or W.solid(s,p.x,p.y) or s.machines.has(W.key(p.x,p.y)):return false
+ if W.feature(s,p.x,p.y):return false
  return absf(W.height(s,p.x,p.y))<.5
 
 func _walk(s,src,dest,taken):
+ # A blocked destination (in particular the original flower bed) has
+ # a best possible distance of at least one. Cache terrain per shift.
+ var threshold=0 if _free(s,dest) and not taken.has(dest) else 1
  var q=[src]
  var parent={src:src}
  var closest=src
@@ -47,13 +59,15 @@ func _walk(s,src,dest,taken):
   var p=q[i]
   i+=1
   var dist=(p-dest).length_squared()
-  if dist<best and not taken.has(p):
+  if dist<best and not taken.has(p) and (p!=src or _free(s,src)):
    best=dist
    closest=p
-   if best==0:break
+   if best<=threshold:break
   for side in SIDES:
    var pos=p+side
-   if parent.has(pos) or not _free(s,pos):continue
+   if parent.has(pos):continue
+   if not accessible.has(pos):accessible[pos]=_free(s,pos)
+   if not accessible[pos]:continue
    parent[pos]=p
    q.append(pos)
  taken[closest]=true
@@ -64,11 +78,15 @@ func _walk(s,src,dest,taken):
  return route
 
 func _plan(v):
+ accessible.clear()
  var taken={}
+ var weather=v.game.farm.weather()
  for id in v.people:
-  var dest=District.schedule(v.s,id,v.game.farm.weather())[0]
-  var loc=v.LOC[id]
+  var dest=Visitors.schedule(v.s,id,weather)[0] if Cast.LOC.has(id) else District.schedule(v.s,id,weather)[0]
+  var loc=_home(v,id)
   var goal=PLACES.get(dest,Vector2i(loc.x,loc.z))
+  # Leave the ornamental bird at the foot of the bridge visible.
+  if dest=="bridge" and Cast.LOC.has(id):goal=Vector2i(10,-4)
   var p=v.people[id].position
   paths[id]=_walk(v.s,Vector2i(roundi(p.x),roundi(p.z)),goal,taken)
 
@@ -76,6 +94,10 @@ func _motion(v,dt):
  var s=v.s
  var time=int(s.hour>=6)+int(s.hour>=10)+int(s.hour>=14)+int(s.hour>=17)+int(s.hour>=21)
  var tick="%d:%d:%d:%d"%[s.day,time,s.get("district",{}).get("works",{}).size(),s.get("district",{}).get("seed",{}).size()]
+ if s.has("neighbors"):
+  tick+=":%s:%d:%d"%[s.neighbors.resident,s.stats.get("neighbor_chapter",0),s.neighbors.people.size()]
+  tick+=":"+str(int(s.stats.get("neighbor_supper",0)))
+  for p in s.neighbors.people.values():tick+=str(int(p.reply))
  if roster!=tick:
   roster=tick
   _plan(v)
@@ -84,9 +106,10 @@ func _motion(v,dt):
   var path=paths[id]
   var p=actor.position
   p.y=0.
-  var angle=sin(v.time*.44+v.LOC[id].x)*.49
+  var loc=_home(v,id)
+  var angle=sin(v.time*.44+loc.x)*.49
   var stride=0.
-  var bob=.021*sin(v.time*1.9+v.LOC[id].z)
+  var bob=.021*sin(v.time*1.9+loc.z)
   if path:
    var point=path.back()
    var heading=point-p
@@ -95,7 +118,15 @@ func _motion(v,dt):
    stride=sin(phase[id])*.49
    p=p.move_toward(point,dt*1.68)
    if p.is_equal_approx(point):path.pop_back()
-  v.pose(actor,p,bob,lerp_angle(actor.rotation.y,angle,minf(1.,dt*11.)),stride)
+  # A visitor follows the farmer's approach, or waves while pointed at.
+  var greet=0.
+  if not path and Cast.LOC.has(id) and not v.title:
+   var toward=Vector2(s.player.x-p.x,s.player.z-p.z)
+   var seen=v.focus.get("who","")==id
+   if seen or (not v.survey and toward.length_squared()<7.):
+    if not v.survey:angle=atan2(toward.x,toward.y)
+    if not v.game.settings.get("reduced",false):greet=1.17+.29*sin(v.time*7.2+loc.x)
+  v.pose(actor,p,bob,lerp_angle(actor.rotation.y,angle,minf(1.,dt*11.)),stride,greet)
 
 func _point(k):
  var tile=Tram.cell(k)
