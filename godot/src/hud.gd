@@ -284,6 +284,8 @@ func _coins(n:float)->String:
 
 func hud_update():
  if not playing or hud.is_empty():return
+ # A new farm can switch mode while the previous HUD is being torn down.
+ if world.survey!=hud.has("area_label"):return
  var s=farm.s
  var sky=farm.weather()
  hud.sky.texture=_badges.get_badge("moon" if farm.daylight()<.12 else ("cloud" if sky=="snow" else sky),ui)

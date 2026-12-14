@@ -136,6 +136,20 @@ func go():
   check(app.save_now(),"save camera")
   app.reset_camera()
   check(v.survey_center.distance_to(Vector2(loc))<.01 and is_equal_approx(angle,v.survey_yaw),"restore saved position and heading")
+ app.open("more")
+ app.change_mode()
+ await process_frame
+ check(not v.survey and v.hero.visible and not app.hud.has("area_label"),"switch to walking")
+ app.open("map")
+ app.survey_to(26,17)
+ for i in 3:await process_frame
+ check(v.survey and not v.hero.visible and v.survey_center==Vector2(26,17) and app.hud.has("area_label"),"map switch replaces old HUD")
+ for size in [Vector2i(1560,720),Vector2i(1024,768),Vector2i(960,540)]:
+  root.size=size
+  for i in 4:await process_frame
+  for id in app.hud_targets:
+   var rect=app.hud_targets[id].get_global_rect()
+   check(app.get_viewport().get_visible_rect().encloses(rect) and app.hud_touch_at(rect.get_center())==id,"hit target "+id+" at "+str(size))
  app.playing=false
  for file in DirAccess.get_files_at(temp):DirAccess.remove_absolute(temp+file)
  DirAccess.remove_absolute(temp)

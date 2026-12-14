@@ -189,6 +189,9 @@ func remember_view():
 
 func survey_to(x,z):
  if not playing:return
+ # Close the old controls before changing the camera and its HUD.
+ close()
+ clear_pointers()
  var from_walk=not world.survey
  if from_walk:
   settings.survey=true
@@ -197,8 +200,6 @@ func survey_to(x,z):
   world.apply_detail()
   world.survey_planet=int(farm.s.planet)
   save_preferences()
- close()
- clear_pointers()
  world.pan_to(Vector2(x,z))
  if from_walk:world.reset()
  else:world.stream(false,true)
