@@ -8,6 +8,7 @@ const ANIMAL_NAMES={"chick":"奶糖","chick2":"布丁","sheep":"毛球","cow":"�
 const ITEM_COST={"chick":"wheat","chick2":"wheat","cow":"corn","sheep":"wheat","cat":"fish"}
 const PRODUCT={"chick":"egg","chick2":"egg","cow":"milk","sheep":"wool","cat":"berry"}
 var farm=Farm.new()
+var renovate=preload("res://src/renovate.gd").new()
 var story=Story.new()
 var packs=preload("res://src/packs.gd").new()
 var storage=preload("res://src/storage.gd").new()
@@ -85,12 +86,12 @@ func valid(data):
  if not farm.validate(data) or not story.valid(data):return false
  if not data.get("farm_name") is String or data.farm_name.length()>24:return false
  if not data.get("mods") is Array or not data.get("animals") is Dictionary or not data.get("catches") is Dictionary:return false
- if not packs.valid(data.mods):return false
+ if not renovate.valid(data) or not packs.valid(data.mods):return false
  for k in data.animals:
-  if not ANIMAL_NAMES.has(k) or not str(data.animals[k]).is_valid_float():return false
+  if not ANIMAL_NAMES.has(k) or not farm._integer(data.animals[k],0,int(data.day)):return false
  for k in data.catches:
-  if k not in ["fish","trout","koi"] or not str(data.catches[k]).is_valid_float():return false
- return str(data.get("look",0)).is_valid_float()
+  if k not in ["fish","trout","koi"] or not farm._integer(data.catches[k]):return false
+ return farm._integer(data.get("look"),0,4)
 
 func save_preferences():
  settings.look=look
@@ -287,7 +288,7 @@ func replica(data):
    guest_nonce=int(serial)
    feedback=str(reply.get("text","")).left(180)
    toast(feedback)
-   if not removed and page in ["friends","book","craft","bag","market","tech","machine","breed","seeds","animal"]:refresh()
+   if not removed and page in ["friends","book","craft","bag","market","tech","machine","breed","seeds","animal","renovate","almanac"]:refresh()
 
 func visual_key(kind,obj):
  if kind=="plots":return [obj.id,int(obj.growth*3),obj.wet>0]
@@ -338,7 +339,7 @@ func tile_signature(k):
 
 func execute(op,args,who):
  var s=farm.s
- var pattern={"act":"iissis","trade":"sii","craft":"s","eat":"s","research":"","breed":"sii","claim":"s","track":"s","talk":"s","gift":"ss","feed":"ssi","take":"si","recipe":"ss","turn":"s","dismantle":"s","sleep":"","travel":"i","pet":"s","fish":"iii"}
+ var pattern={"act":"iissis","trade":"sii","craft":"s","eat":"s","research":"","breed":"sii","claim":"s","track":"s","talk":"s","gift":"ss","feed":"ssi","take":"si","recipe":"ss","turn":"s","dismantle":"s","sleep":"","travel":"i","pet":"s","fish":"iii","upgrade":"s"}
  if not pattern.has(op) or not command_ok(args,pattern[op]):return "操作无效"
  var source=net.peers.get(who,{}) if who else s.player
  if who and (source.is_empty() or int(source.get("planet",0))!=s.planet):return "请等队伍到达"
@@ -358,11 +359,12 @@ func execute(op,args,who):
    fish_time[who]=now
    var id=["fish","trout","koi"][int(c)]
    s.energy-=2
-   s.catches[id]=int(s.catches.get(id,0))+1
-   s.inv[id]=int(s.inv.get(id,0))+1
+   var qty=renovate.catch_qty(s)
+   s.catches[id]=int(s.catches.get(id,0))+qty
+   s.inv[id]=int(s.inv.get(id,0))+qty
    farm.stat("fish",1,8)
    audio.sound("fish")
-   return "钓到"+farm.items[id].name+"！已收入背包"
+   return "钓到"+farm.items[id].name+" ×%d！已收入背包"%qty
   if args[5]!=tile_signature(k):return "地块已变化，已同步最新状态"
   if not farm.crops.has(args[3]) or (not farm.items.has(c) and c!="seed") or args[4]<0 or args[4]>3:return "工具无效"
   if c in farm.factory.machines or c=="fence":
@@ -393,6 +395,7 @@ func execute(op,args,who):
   return "没有该配方"
  if op in ["sleep","travel"] and who:return "请让房主安排全队的行程"
  match op:
+  "upgrade":return renovate.upgrade(farm,a)
   "pet":
    if not ITEM_COST.has(a) or s.planet!=0:return "动物不在这里"
    var food=ITEM_COST[a]
@@ -400,10 +403,11 @@ func execute(op,args,who):
    if s.inv.get(food,0)<1:return "缺少"+farm.items[food].name
    s.animals[a]=s.day
    s.inv[food]-=1
-   s.inv[PRODUCT[a]]=s.inv.get(PRODUCT[a],0)+1
+   var qty=renovate.gift_qty(s,a)
+   s.inv[PRODUCT[a]]=s.inv.get(PRODUCT[a],0)+qty
    farm.stat("pet",1,7)
    audio.sound("reward")
-   return ANIMAL_NAMES[a]+"送来了"+farm.items[PRODUCT[a]].name
+   return ANIMAL_NAMES[a]+"送来了"+farm.items[PRODUCT[a]].name+" ×%d"%qty
   "trade":
    if b<=0 or b>99999:return "数量有误"
    audio.sound("sell")

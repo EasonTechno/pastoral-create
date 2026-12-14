@@ -1,6 +1,7 @@
 extends "res://src/session.gd"
 ## Screen stack. Main menus never own simulation state.
 const PAGES={
+ "renovate":["hammer","农庄升级"],"almanac":["leaf","农事年鉴"],
  "new":["home","新的农庄"],"saves":["chest","存档管理"],"online":["map","联机大厅"],
  "cloud":["cloud","云存档"],"room":["leaf","共建房间"],"mods":["flask","模组工坊"],
  "settings":["gear","游戏设置"],"bag":["bag","随身背包"],"craft":["hammer","制作工坊"],
@@ -44,15 +45,18 @@ func interface():
   layer.add_child(node)
   node.mouse_filter=Control.MOUSE_FILTER_IGNORE
   ui.anchor(node,0,0,1,1)
- for names in [["workshop","bag","craft","market","tech","machine","seeds","breed"],["journal","book","friends"],["lobby","online","room","cloud"],["saves","saves"],["mod_menu","mods"],["outdoors","fish","home","animal","map"],["guide","help"]]:
+ for names in [["workshop","bag","craft","market","tech","machine","seeds","breed"],["journal","book","friends"],["lobby","online","room","cloud"],["saves","saves"],["mod_menu","mods"],["outdoors","fish","home","animal","map"],["guide","help"],["almanac","almanac"]]:
   var module=names[0]
   for id in names.slice(1):panels[id]=module
+ panels.renovate=renovate
  toast_box=ui.panel(notices,ui.frame("193337f5","ffdd86",13,2,2,17))
  var row=ui.h(toast_box)
  toast_icon=ui.sprite(row,"star",30)
  toast_label=ui.label(row,"",19,"fff5d1")
  toast_box.mouse_filter=Control.MOUSE_FILTER_IGNORE
  toast_box.hide()
+ base.resized.connect(func():
+  if toast_box.visible:place_toast.call_deferred())
  build_screen()
 
 func toast(message):
@@ -65,7 +69,7 @@ func toast(message):
 
 func place_toast():
  var size=toast_box.get_combined_minimum_size()
- var y=base.size.y-62 if page else (base.size.y*.73 if playing else 32.)
+ var y=base.size.y-62 if page else (base.size.y-226. if playing else 32.)
  toast_box.size=size
  toast_box.position=Vector2((base.size.x-size.x)*.5,y)
  toast_box.modulate.a=1.
@@ -280,7 +284,15 @@ func creation():
  ui.label(styles,"选择农夫装束",21)
  var row=ui.h(styles)
  for i in 5:
-  var option=ui.fill(ui.btn(row,LOOK_NAMES[i],change_look.bind(i),"check" if i==new_look else "","green" if i==new_look else "cream",0,68))
+  var option=ui.fill(ui.btn(row,"",change_look.bind(i),"","green" if i==new_look else "cream",0,106))
+  var portrait=Control.new()
+  option.add_child(portrait)
+  portrait.mouse_filter=Control.MOUSE_FILTER_IGNORE
+  ui.anchor(portrait,.5,0,.5,0,-30,6,30,60)
+  portrait.draw.connect(draw_farmer.bind(portrait,i))
+  if i==new_look:ui.anchor(ui.sprite(option,"check",29),1,0,1,0,-39,9,-10,38)
+  var label=ui.center(ui.label(option,LOOK_NAMES[i],18,"fff5c9" if i==new_look else "5a3522"))
+  ui.anchor(label,0,0,1,0,0,57,0,85)
   var band=ui.h(option,0)
   band.mouse_filter=Control.MOUSE_FILTER_IGNORE
   ui.anchor(band,0,1,1,1,12,-17,-12,-9)
@@ -327,8 +339,8 @@ func options():
   ui.fill(ui.btn(row,"%d%%"%int(value*100),setting.bind("sensitivity",value),"","green" if is_equal_approx(value,settings.sensitivity) else "cream",0,50))
  if playing:
   var links=ui.grid(body,4)
-  for id in ["saves","room" if net.room else "online","home","map","help","tech","breed","friends"]:
-   ui.btn(links,PAGES[id][1],open.bind(id),PAGES[id][0],"cream",217,56)
+  for id in ["saves","room" if net.room else "online","home","map","help","tech","breed","friends","almanac","renovate","book","bag"]:
+   ui.fill(ui.btn(links,PAGES[id][1],open.bind(id),PAGES[id][0],"cream",216,52))
   var footer=ui.h(body)
   ui.fill(ui.btn(footer,"返回农庄",close,"leaf","green",0,62))
   ui.fill(ui.btn(footer,"离开房间" if guest else "保存并回主页",title_screen,"home","gold",0,62))
@@ -352,3 +364,12 @@ func setting(id,value):
 func fullscreen():
  var active=DisplayServer.window_get_mode()==DisplayServer.WINDOW_MODE_FULLSCREEN
  DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_WINDOWED if active else DisplayServer.WINDOW_MODE_FULLSCREEN)
+
+func draw_farmer(c,style):
+ var tones=Valley.STYLES[style]
+ var palette={"h":tones[2],"r":tones[0],"b":tones[1],"i":"482931","o":"965239","f":"ffc381","p":"f28b63","s":"fff1be"}
+ var rows=["    iiiiiii    ","   ihhhhhshi   ","   irrrrrrri   "," iiiiiiiiiiiii ","ihhhhhhhhhhhhhi"," iiiiiiiiiiiii ","  ioofofffooi  ","  iofffffffoi  ","  iffiffiffpi  ","  ipfffffffpi  ","   iffpppffi   ","    iifffii    ","  irrbrrrbrri  "]
+ for y in rows.size():
+  for x in rows[y].length():
+   var key=rows[y][x]
+   if palette.has(key):c.draw_rect(Rect2(x*4,y*4,4,4),Color(palette[key]))

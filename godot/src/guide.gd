@@ -56,10 +56,13 @@ func _banner(a, body, icon: String, title: String, note: String, action := "", p
 	ui.label(text, title, 23, CREAM, true)
 	ui.label(text, note, 17, "ffe7b2", true)
 	if page != "" and (a.playing or page in ["online", "mods", "saves"]):
-		ui.btn(row, action, a.open.bind(page), "", "gold", 124, 46)
+		var shortcut = ui.btn(row, action, a.open.bind(page), "", "gold", 124, 48)
+		shortcut.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 
 func _tile(ui, parent):
-	return ui.card(ui.fill(ui.v(parent, 0)))
+	var card = ui.card(ui.fill(ui.v(parent, 0)))
+	card.get_parent().size_flags_vertical = Control.SIZE_EXPAND_FILL
+	return card
 
 func _note(ui, box, icon: String, title: String, description: String) -> void:
 	var head = ui.h(box, 8)
@@ -140,7 +143,7 @@ func _controls(a, body) -> void:
 	for entry in [
 		["Tab / I", "打开背包"], ["T", "工坊制作"], ["U", "科技研究"],
 		["M", "集市买卖"], ["B", "选择亲本育种"], ["J", "翻开手记"],
-		["G", "打开星图"], ["H", "查看帮助"], ["Esc", "返回或打开设置"],
+		["L", "农事年鉴和图鉴"], ["G", "打开星图"], ["H", "查看帮助"], ["Esc", "返回或打开设置"],
 	]:
 		_key(ui, menus, entry[0], entry[1])
 	_line(ui, ui.card(body), "seed", "数字键 1 至 8 切换快捷栏。在第 3 格已选中时再按 3，可以打开种子袋换种。")
@@ -177,7 +180,7 @@ func _seasons(a, body) -> void:
 			if int(f.crops[id].season) == i:
 				_line(ui, box, id, f.crops[id].name)
 	var tips = ui.grid(body, 2)
-	_note(ui, _tile(ui, tips), "coin", "每季 7 天，适种时快 25%", "每天的热卖品按基价的 1.5 倍收购。手摘可能得到精品，售价是当天普通品的 3 倍。批量卖出前看清数量。")
+	_note(ui, _tile(ui, tips), "coin", "每季 7 天，适种时快 25%", "热卖品按基价的 1.5 倍收购。手摘可能得到精品，售价是当天普通品的 3 倍。")
 	_note(ui, _tile(ui, tips), "flask", "选两株，育三粒", "每种作物保留最近 8 个亲本。花 12 星币选育，播种时先用最新的优选种。A 丰产，B 早熟，cc 耐旱。")
 	if a.playing:
 		var row = ui.h(body)
@@ -187,6 +190,7 @@ func _seasons(a, body) -> void:
 func _device(ui, row, id: String, label: String, detail: String) -> void:
 	var panel = ui.panel(row, ui.frame("f9de9e", "c38445", 8, 2, 2, 6))
 	panel.custom_minimum_size.x = 130
+	ui.fill(panel)
 	var box = ui.v(panel, 1)
 	var sprite = ui.sprite(box, id, 38)
 	sprite.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
@@ -289,5 +293,5 @@ func _mods(a, body) -> void:
 		["home", "新建农庄", "打开种子袋看变化"],
 	])
 	var limits = ui.card(body)
-	_line(ui, limits, "hammer", "可以调整已有作物、工坊配方、委托和场景配色。支持 UTF-8 的 .json 或 .pcmod 文件，每包最多 64 KiB。")
+	_line(ui, limits, "hammer", "可改作物、配方、委托和配色。支持 UTF-8 的 .json 或 .pcmod 文件，每包最多 64 KiB。")
 	_line(ui, limits, "star", "一次最多启用 8 个包。先启用所需的依赖包。如果两个包改了同一处，停用其中一个再试。")

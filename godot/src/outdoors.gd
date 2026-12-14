@@ -185,7 +185,7 @@ func _home(a, body) -> void:
 		var is_yard: bool = card == yard
 		var title_bar = ui.h(card)
 		ui.sprite(title_bar, "egg" if is_yard else "koi", 34)
-		var status := "今日照料　%d / 5" % _fed(a) if is_yard else "钓获记录　%d 条" % int(s.stats.get("fish", 0))
+		var status := "今日照料　%d / 5" % _fed(a) if is_yard else "成功收线　%d 次" % int(s.stats.get("fish", 0))
 		ui.label(title_bar, status, 21, INK)
 		if is_yard:
 			ui.label(card, "小鸡爱吃谷物，小猫等着鲜鱼。每天喂一次，收下它们的回礼。", 18, QUIET, true)
@@ -197,8 +197,10 @@ func _home(a, body) -> void:
 		_fishing_guide(a, body)
 	var links = ui.h(body, 9)
 	ui.fill(ui.btn(links, "山谷手记", a.open.bind("book"), "book", "plain", 0, 48))
+	ui.fill(ui.btn(links, "农事年鉴", a.open.bind("almanac"), "leaf", "plain", 0, 48))
+	ui.fill(ui.btn(links, "农庄升级", a.open.bind("renovate"), "hammer", "gold", 0, 48))
 	ui.fill(ui.btn(links, "地图与航线", a.open.bind("map"), "map", "plain", 0, 48))
-	ui.fill(ui.btn(links, "农庄指南", a.open.bind("help"), "leaf", "plain", 0, 48))
+	ui.fill(ui.btn(links, "农庄指南", a.open.bind("help"), "star", "plain", 0, 48))
 
 func _pet_face(c: Control, id: String) -> void:
 	var mid := c.size * 0.5
@@ -271,7 +273,7 @@ func _animals(a, body) -> void:
 		ui.label(food, "%s　库存 %d" % [a.farm.items[cost].name, stock], 17, GREEN if stock else RED, true)
 		var gift = ui.h(goods, 6)
 		ui.sprite(gift, reward, 26)
-		ui.label(gift, "回礼　%s ×1" % a.farm.items[reward].name, 17, GOLD, true)
+		ui.label(gift, "回礼　%s ×%d" % [a.farm.items[reward].name,a.renovate.gift_qty(s,id)], 17, GOLD, true)
 		var text := ("已照料" if fed else ("喂食" if stock > 0 else "缺食物"))
 		var action = ui.btn(row, text, a.do.bind("pet", [id]), "check" if fed else "heart", "green", 142, 49)
 		action.disabled = fed or stock < 1 or s.planet != 0
@@ -307,7 +309,7 @@ func _fish(a, body) -> void:
 	ui.sprite(top, "energy", 25)
 	ui.label(top, "体力 %d　·　需 2" % int(a.farm.s.energy), 18, QUIET)
 	water = _canvas(box, 400, 208, true)
-	water.draw.connect(_draw_water.bind(water, ui))
+	water.draw.connect(_draw_water.bind(water))
 	water.gui_input.connect(_fish_press.bind(a, water))
 	_fish_legend(a, box)
 	var row = ui.h(body, 12)
@@ -362,7 +364,30 @@ func reel(a) -> void:
 	a.do("fish", [cast_at.x, cast_at.y, _grade(cursor)])
 	a.close()
 
-func _draw_water(c: Control, ui) -> void:
+func _swim(c: Control, pos: Vector2, kind: int, facing: int, phase: float) -> void:
+	var base := Color(["83cfec", "7c9acc", "fff3cf"][kind])
+	var accent := Color(["3283a4", "455c93", "ed6b31"][kind])
+	var edge := Color("204f61")
+	var wave := sin(phase * 2.3)
+	c.draw_set_transform(pos, wave * 0.05, Vector2(facing, 1))
+	var tail := PackedVector2Array([Vector2(-9, 0), Vector2(-29, -10 + 4 * wave),
+		Vector2(-25, 4 * wave), Vector2(-29, 10 + 4 * wave)])
+	c.draw_colored_polygon(tail, accent)
+	c.draw_polyline(tail, edge, 1.5)
+	c.draw_colored_polygon(PackedVector2Array([Vector2(-12, -5), Vector2(-9, -15), Vector2(7, -8)]), accent)
+	var outline := PackedVector2Array([Vector2(-18, 0), Vector2(-9, -9), Vector2(6, -10),
+		Vector2(15, -6), Vector2(20, 0), Vector2(14, 7), Vector2(1, 10), Vector2(-10, 7), Vector2(-18, 0)])
+	c.draw_colored_polygon(outline.slice(0, 8), base)
+	c.draw_polyline(outline, edge, 2.0)
+	c.draw_line(Vector2(-7, 5), Vector2(8, 5), Color("fff4bd"), 2.0)
+	c.draw_circle(Vector2(-7, -3), 4 if kind == 2 else 2.5, accent)
+	c.draw_circle(Vector2(2, -6), 3, accent)
+	c.draw_colored_polygon(PackedVector2Array([Vector2(2, 0), Vector2(-7, 9 + 3 * wave), Vector2(-8, 2)]), accent)
+	c.draw_circle(Vector2(11, -2), 3.5, Color("fffbe2"))
+	c.draw_circle(Vector2(12, -2), 2.1, Color("233748"))
+	c.draw_set_transform(Vector2.ZERO, 0)
+
+func _draw_water(c: Control) -> void:
 	var w := c.size.x
 	var h := c.size.y
 	var area := w - 58.0
@@ -381,11 +406,23 @@ func _draw_water(c: Control, ui) -> void:
 		var start := Vector2(fposmod(i * 81.0 + sin(i + time * 1.3) * 6, w), 6 + W.rand_at(i, 1) * 106)
 		c.draw_line(start, start + Vector2(8 + 24 * W.rand_at(i, 6), 0), Color("dcfff754"), 2)
 	for i in 5:
-		var pos := Vector2(w * (0.11 + 0.19 * i) + sin(time * 0.8 + i) * 17, 71 + sin(1.5 * time + i * 1.7) * 13)
-		var icon: String = ["fish", "trout", "fish", "koi", "fish"][i]
-		c.draw_texture_rect(ui.texture(icon), Rect2(pos, Vector2(43, 43)), false, Color("ffffffbb"))
+		var phase := time * 1.8 + i * 1.7
+		var pos := Vector2(w * (0.11 + 0.19 * i) + sin(time * 0.8 + i) * 21, 90 + sin(phase) * 16)
+		var facing := 1 if cos(time * 0.8 + i) >= 0 else -1
+		_swim(c, pos, [0, 1, 0, 2, 0][i], facing, phase)
 		var offset := fposmod(time * 16 + i * 7, 35.0)
-		c.draw_arc(pos + Vector2(0, -offset), 3, 0, TAU, 12, Color("d7ffffba"), 1)
+		c.draw_arc(pos + Vector2(24 * facing, -offset), 3, 0, TAU, 12, Color("d7ffffba"), 1)
+	for i in 3:
+		var lily := Vector2(38 + i * 45, 23 + sin(0.8 * time + i) * 6 + i % 2 * 13)
+		c.draw_set_transform(lily, 0.05, Vector2(1.0, 0.53))
+		c.draw_circle(Vector2(0, 4), 21, Color("427d65"))
+		c.draw_circle(Vector2.ZERO, 21, Color("81b759"))
+		c.draw_line(Vector2.ZERO, Vector2(19, 2), Color("5d984a"), 2)
+		c.draw_set_transform(Vector2.ZERO, 0)
+		if i == 1:
+			for side in [-1, 0, 1]:
+				c.draw_circle(lily + Vector2(side * 6, -11 + absi(side) * 5), 6, Color("ffc1bc"))
+			c.draw_circle(lily + Vector2(0, -5), 4, Color("ffda72"))
 	# The fishing line and float travel together above the ruler.
 	c.draw_line(Vector2(w * 0.75, -7), anchor, Color("f6f6d5bb"), 1.5, true)
 	for i in 2:
@@ -456,7 +493,7 @@ func _map(a, body) -> void:
 	else:
 		ui.label(departures, "同一艘飞船可以往返。离开的星球会暂停生产。", 17, QUIET, true)
 	var key = ui.card(side)
-	ui.label(key, "点地图查看地块，放大查看周边。", 17, QUIET, true)
+	ui.label(key, "点选地块，放大看周边。", 17, QUIET, true)
 	if planet == 0:
 		var legend = ui.grid(key, 2)
 		for id in LANDMARKS:

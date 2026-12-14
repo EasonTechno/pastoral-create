@@ -1,4 +1,5 @@
 // Offline voxel shapes and sprite atlas. Run from repository root with Node and sharp.
+import {tile} from "./valley-icons.mjs"
 import fs from 'node:fs'
 import {createRequire} from 'node:module'
 import * as house from '../src/homestead.js'
@@ -61,7 +62,6 @@ build('tower',b=>{
   const face=(x,y,z,w,h,d,c)=>b(x*Math.cos(t)+z*Math.sin(t),y,z*Math.cos(t)-x*Math.sin(t),w,h,d,c,0,t)
   face(0,4.98,1.24,1.63,1.65,.18,frame);face(0,4.98,1.36,1.38,1.4,.09,'#ffdc82')
   for(let i=0;i<12;i++)face(.58*Math.cos(i*Math.PI/6),4.98+.58*Math.sin(i*Math.PI/6),1.423,.087,.088,.07,wood)
-  face(0,5.15,1.48,.085,.43,.08,frame);face(.17,4.98,1.48,.45,.088,.09,frame)
   for(const x of [-.57,0,.57]){face(x,2.5,1.19,.41,1.33,.14,frame);face(x,2.5,1.28,.29,1.17,.05,'#f4a548')}
  }
 })
@@ -73,14 +73,7 @@ const extra={
 }
 const ids=[...new Set([...Object.keys(items),...Object.keys(extra),'bag','book','star','heart','check','map','cart','hammer','sun','moon','cloud','rain','coin','seed','leaf','energy','hand','clock','trophy','factory','flask','home','water'])]
 const layers=await Promise.all(ids.map(async (id,i)=>{
- let str=icon(extra[id]?.[0]||id,48)
- if(extra[id]){
-  const rgb=extra[id][1].match(/../g).map(c=>parseInt(c,16))
-  str=str.replace(/#[0-9a-f]{6}/ig,hex=>{
-   const max=Math.max(...hex.slice(1).match(/../g).map(c=>parseInt(c,16)))
-   return max<105?hex:'#'+rgb.map(c=>Math.round(c*max/255).toString(16).padStart(2,'0')).join('')
-  })
- }
+ let str=tile(id)||icon(id,48)
  return {input:await sharp(Buffer.from(str)).png().toBuffer(),left:i%12*48,top:Math.floor(i/12)*48}
 }))
 await sharp({create:{width:576,height:Math.ceil(ids.length/12)*48,channels:4,background:'#00000000'}}).composite(layers).png().toFile(art+'icons.png')

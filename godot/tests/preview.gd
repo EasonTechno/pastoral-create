@@ -38,7 +38,7 @@ func go():
  app.machine_key=app.farm.s.machines.keys()[0]
  app.animal="cat"
  app.fish_tile=Vector2i(9,0)
- for id in ["book","settings","saves","friends","home","animal","map","fish","mods","help","bag","seeds","craft","market","tech","machine","breed","online"]:
+ for id in ["renovate","almanac","book","settings","saves","friends","home","animal","map","fish","mods","help","bag","seeds","craft","market","tech","machine","breed","online"]:
   app.open(id)
   await shot(id)
   app.close()

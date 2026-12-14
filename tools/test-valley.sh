@@ -1,0 +1,22 @@
+#!/bin/sh
+# Use a disposable profile so smoke tests never write to the player's slots.
+set -eu
+cd "$(dirname "$0")/.."
+GODOT_BIN=$(command -v "${GODOT:-godot}")
+root=$(mktemp -d)
+trap 'rm -rf "$root"' EXIT
+export HOME="$root" XDG_DATA_HOME="$root/data" XDG_CACHE_HOME="$root/cache" XDG_CONFIG_HOME="$root/cfg"
+mkdir -p "$XDG_DATA_HOME" "$XDG_CACHE_HOME" "$XDG_CONFIG_HOME"
+run() {
+    "$GODOT_BIN" --headless --path godot "$@" >"$root/godot.log" 2>&1 || { cat "$root/godot.log"; exit 1; }
+    if grep -q 'ERROR:' "$root/godot.log"; then cat "$root/godot.log"; exit 1; fi
+    tail -n 1 "$root/godot.log"
+}
+run --import
+export PACKS_UI=1
+for suite in farm story packs storage industry network_lobby controls preview; do
+    run --script "res://tests/$suite.gd"
+done
+node --test valley-server/server.test.mjs
+node valley-server/test-godot.mjs "$GODOT_BIN"
+node valley-server/test-godot.mjs "$GODOT_BIN" --session

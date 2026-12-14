@@ -1,7 +1,8 @@
 extends "res://src/hud.gd"
 ## The scene owns input and frame pacing, while Session is the single authority for commands.
-const SHORTCUTS={KEY_TAB:"bag",KEY_I:"bag",KEY_T:"craft",KEY_B:"breed",KEY_U:"tech",KEY_M:"market",KEY_J:"book",KEY_G:"map",KEY_H:"help"}
+const SHORTCUTS={KEY_L:"almanac",KEY_TAB:"bag",KEY_I:"bag",KEY_T:"craft",KEY_B:"breed",KEY_U:"tech",KEY_M:"market",KEY_J:"book",KEY_G:"map",KEY_H:"help"}
 
+var action_touches={}
 var last_pointer=Vector2(-1,-1)
 
 func _ready():
@@ -23,7 +24,7 @@ func _process(delta):
   if not page and not confirm.get_child_count():
    var axis=Vector2(down(KEY_D)-down(KEY_A)+down(KEY_RIGHT)-down(KEY_LEFT),down(KEY_S)-down(KEY_W)+down(KEY_DOWN)-down(KEY_UP))+stick_axis
    world.yaw+=(down(KEY_Q)-down(KEY_E))*dt*1.79
-   world.move_player(axis,jump_request,down(KEY_SHIFT) or stick_axis.length()>.88,dt)
+   world.move_player(axis,jump_request,down(KEY_SHIFT) or stick_axis.length()>.88,dt,renovate.speed(farm.s))
    jump_request=false
    if world.moving:audio.sound("step")
    focus_delay-=dt
@@ -169,7 +170,22 @@ func _unhandled_input(e):
 func _input(e):
  if e is InputEventMouseButton and not e.pressed and e.button_index in [MOUSE_BUTTON_LEFT,MOUSE_BUTTON_RIGHT] and e.device!=InputEvent.DEVICE_ID_EMULATION:
   end_drag.call_deferred()
- if e is InputEventScreenTouch and not e.pressed:release_touch.call_deferred(e.index)
+ if e is InputEventScreenTouch:
+  if not e.pressed:
+   release_touch.call_deferred(e.index)
+   if action_touches.has(e.index):
+    action_touches.erase(e.index)
+    get_viewport().set_input_as_handled()
+  elif stick_id>=0 and e.index!=stick_id and playing and not page and not confirm.get_child_count():
+   # Godot maps only the primary touch to a mouse press. A second thumb
+   # must still be able to jump or work while the first holds the stick.
+   for id in ["jump","action"]:
+    if hud[id].get_global_rect().has_point(e.position):
+     action_touches[e.index]=true
+     get_viewport().set_input_as_handled()
+     if id=="jump":jump()
+     else:interact()
+     return
 
 func end_drag():
  drag=false

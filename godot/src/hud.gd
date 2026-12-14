@@ -82,9 +82,10 @@ func build_hud():
  ui.btn(control,"视角" if touch else "视角 V",cycle_view,"map","glass",115,60)
  hud.side=ui.btn(control,"指南",side_action,"book","glass",133,60)
  if touch:
-  ui.btn(base,"跳跃",jump,"","green",90,78)
-  ui.anchor(base.get_child(-1),1,1,1,1,-245,-179,-155,-101)
-  ui.anchor(ui.btn(base,"行动",interact,"hand","gold",125,100),1,1,1,1,-145,-213,-20,-113)
+  hud.jump=ui.btn(base,"跳跃",jump,"","green",90,78)
+  ui.anchor(hud.jump,1,1,1,1,-245,-179,-155,-101)
+  hud.action=ui.btn(base,"行动",interact,"hand","gold",125,100)
+  ui.anchor(hud.action,1,1,1,1,-145,-213,-20,-113)
   stick_base=Panel.new()
   stick_base.add_theme_stylebox_override("panel",ui.frame("18333280","fff4c5c9",90,4,0,0))
   stick_base.mouse_filter=Control.MOUSE_FILTER_STOP

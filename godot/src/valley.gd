@@ -42,22 +42,26 @@ var step=0.
 var swing=0.
 var moving=false
 var focus={}
-var motions=[]
 var hand
 var held=""
 var trail=[]
 var detail=1
 var current_look=-1
-var sky_last=-1.
 var grass=Color("92c84e")
 var pond=Color("41c4c8")
 var timber=Color("80472b")
 var flash
 var rays
-var critters={}
-var cloudtime=0.
-var landing=0.
-var town_look=0
+var shadows=Node3D.new()
+var shadow_nodes={}
+var clock_hands=[]
+var garlands
+var last_bell=-1
+var palm
+var carried
+var projection
+var arrow
+var forecast
 
 func setup(app):
  game=app
@@ -109,6 +113,7 @@ func setup(app):
  for id in W.HOUSES:
   var p=W.HOUSES[id]
   houses[id]=model(home,id,Vector3(p[0],0,p[1]))
+ build_details()
  rotor=model(home,"blades",Vector3(4,5.1,-9.6))
  model(home,"bridge",Vector3(9.5,0,-4))
  for k in W.SPECIAL:
@@ -230,6 +235,9 @@ func reset():
  grass=Color(colors.get("grass",["91c84c","78bd49","c8b652","d8e7ed"][old_season]))
  pond=Color(colors.get("water","48c8c6"))
  timber=Color(colors.get("wood","83472d"))
+ last_bell=-1
+ trail.clear()
+ focus={}
  if hero:hero.queue_free()
  current_look=game.look
  hero=avatar(self,current_look)
@@ -244,9 +252,9 @@ func reset():
 func apply_detail():
  sun.shadow_enabled=detail>0
  env.fog_density=1.0
- env.fog_depth_end=[34.,45.,52.][detail]
+ env.fog_depth_end=[40.,45.,52.][detail]
  get_viewport().msaa_3d=Viewport.MSAA_2X if detail>=1 else Viewport.MSAA_DISABLED
- get_viewport().scaling_3d_scale=[.72,1.,1.][detail]
+ get_viewport().scaling_3d_scale=[.82,1.,1.][detail]
 
 func dirty(k):
  if k=="*":
@@ -496,15 +504,15 @@ func nearest(tool):
     result={"x":x,"z":z,"k":k,"y":W.height(s,x,z),"who":who,"building":W.building(s,x,z)}
  return result
 
-func move_player(axis:Vector2,jump:bool,fast:bool,dt:float):
+func move_player(axis:Vector2,jump:bool,fast:bool,dt:float,multiplier=1.):
  var p=s.player
  axis=axis.limit_length(1.).rotated(-yaw)
- var delta=axis*minf(.39,(6.25 if fast else 4.05)*dt)
+ var delta=axis*minf(.39,(6.25 if fast else 4.05)*dt*multiplier)
  moving=axis.length()>.08
  if moving:
   for i in 2:
-   var x=p.x+(delta.x if i==0 else 0.)
-   var z=p.z+(delta.y if i==1 else 0.)
+   var x=clampf(p.x+(delta.x if i==0 else 0.),-1000000.,1000000.)
+   var z=clampf(p.z+(delta.y if i==1 else 0.),-1000000.,1000000.)
    if W.height(s,roundi(x),roundi(z))<=ground+1.04 and not W.solid(s,roundi(x),roundi(z)):
     p.x=x
     p.z=z
@@ -525,9 +533,22 @@ func dress():
  if held==tool:return
  held=tool
  if is_instance_valid(hand):hand.queue_free()
+ if is_instance_valid(carried):carried.queue_free()
+ if is_instance_valid(projection):projection.queue_free()
+ projection=null
  var id="hand_"+tool
  if not shapes.has(id):id="hand_grass"
+ var small=shapes.has(tool) and not shapes.has("hand_"+tool)
+ if small:id=tool
+ carried=model(palm,id)
+ carried.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+ if small:carried.scale=Vector3.ONE*.32
+ if tool in game.farm.factory.machines or tool=="fence":
+  projection=model(self,id)
+  projection.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+  projection.material_override=forecast
  hand=model(hero.get_child(2),id,Vector3(-.02,-.36,.1))
+ if small:hand.scale=Vector3.ONE*.31
  hand.rotation=Vector3(.08 if tool=="can" else .94,0,.71)
 
 func pose(actor,p,y,ang,stride,action=0.):
@@ -630,7 +651,7 @@ func environment(dt):
   if m.id in ["belt","fastBelt"] and not m.output.is_empty():
    var pos=Vector3(m.x,W.elev(s,int(m.x),int(m.z))+.364,m.z)
    bit(pos+Vector3.BACK.rotated(Vector3.UP,m.dir*PI/2)*(m.progress-.5),Vector3(.244,.22,.244),Color("ddecee" if m.output.has("iron") else "b56b4a"))
-  if m.id=="lamp" and m.powered:bit(Vector3(m.x,W.elev(s,int(m.x),int(m.z))+1.21,m.z),Vector3(.32,.32,.32),Color("ffe170"))
+  if m.id=="lamp" and m.powered:bit(Vector3(m.x,W.elev(s,int(m.x),int(m.z))+1.21,m.z),Vector3(.418,.31,.418),Color("ffe170"))
  rays.multimesh.visible_instance_count=bit_count
 
 func advance(dt):
@@ -655,4 +676,124 @@ func advance(dt):
  if cursor.visible:
   cursor.position=Vector3(focus.x,focus.y+(.063 if s.plots.has(focus.k) else .01),focus.z)
  players(dt)
+ details()
  environment(dt)
+
+func ground_shadows():
+ add_child(shadows)
+ var plane=PlaneMesh.new()
+ plane.size=Vector2(1.18,.74)
+ var mat=StandardMaterial3D.new()
+ mat.shading_mode=BaseMaterial3D.SHADING_MODE_UNSHADED
+ mat.transparency=BaseMaterial3D.TRANSPARENCY_ALPHA
+ var tex=GradientTexture2D.new()
+ tex.gradient=Gradient.new()
+ tex.gradient.offsets=PackedFloat32Array([0.,.54,1.])
+ tex.gradient.colors=PackedColorArray([Color("28201f9b"),Color("25141b54"),Color("29202000")])
+ tex.fill=GradientTexture2D.FILL_RADIAL
+ tex.fill_from=Vector2(.5,.5)
+ tex.fill_to=Vector2(.5,0)
+ tex.width=48
+ tex.height=32
+ mat.albedo_texture=tex
+ plane.material=mat
+ for id in ["hero"]+NPC+ANIMALS.keys():
+  var shadow=MeshInstance3D.new()
+  shadows.add_child(shadow)
+  shadow.mesh=plane
+  shadow.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+  shadow_nodes[id]=shadow
+  if id in ["chick","chick2","cat"]:shadow.scale=Vector3(.62,1.,.62)
+
+func build_details():
+ ground_shadows()
+ for side in 4:
+  var pivot=Node3D.new()
+  houses.tower.add_child(pivot)
+  pivot.rotation.y=side*PI*.5
+  for i in 2:
+   var arr=[]
+   var span=.394 if i==0 else .523
+   put(arr,0,span*.5,0,.089 if i==0 else .061,span,.065,"522e25")
+   var needle=batch(pivot,arr)
+   needle.position=Vector3(0,4.98,1.48+.033*i)
+   clock_hands.append(needle)
+ var fest=[]
+ var palette=["ed5c4c","ffc857","45c3b1","ffdb96","f292aa"]
+ for iz in [-7,-2]:
+  for x in [-6,6]:
+   put(fest,x,1.65,iz,.113,3.3,.113,"7b4930")
+   put(fest,x,3.34,iz,.222,.25,.222,"ffc34f")
+  for j in 41:
+   var ratio=j/40.
+   var y=3.18-.66*sin(ratio*PI)
+   var x=ratio*12.-6.
+   put(fest,x,y,iz,.317,.042,.041,"684939")
+   if j%2:
+    put(fest,x,y-.13,iz,.315,.26,.038,palette[int(j/2)%5])
+    put(fest,x,y-.304,iz,.16,.102,.038,palette[int(j/2)%5])
+ garlands=batch(home,fest)
+ palm=Node3D.new()
+ camera.add_child(palm)
+ var grip=[]
+ put(grip,0,-.02,0,.159,.154,.153,"f6a45f")
+ put(grip,.028,-.146,.028,.181,.117,.17,"f5d399")
+ put(grip,.055,-.256,.065,.192,.163,.18,"b43c2b")
+ var sleeve=batch(palm,grip)
+ sleeve.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+ forecast=StandardMaterial3D.new()
+ forecast.transparency=BaseMaterial3D.TRANSPARENCY_ALPHA
+ forecast.shading_mode=BaseMaterial3D.SHADING_MODE_UNSHADED
+ forecast.albedo_color=Color("5ceeca80")
+ var chevron=[]
+ for i in 3:
+  put(chevron,0,0,.54+i*.12,.48-i*.176,.053,.13,"fff4b2")
+ arrow=batch(self,chevron)
+ arrow.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+ var glow=StandardMaterial3D.new()
+ glow.shading_mode=BaseMaterial3D.SHADING_MODE_UNSHADED
+ glow.albedo_color=Color("fff599")
+ arrow.material_override=glow
+
+
+func details():
+ for id in shadow_nodes:
+  var shadow=shadow_nodes[id]
+  var actor=hero if id=="hero" else people.get(id,animals.get(id))
+  shadow.visible=hero.visible if id=="hero" else home.visible
+  if not shadow.visible:continue
+  var pos=actor.position
+  var x=roundi(pos.x)
+  var z=roundi(pos.z)
+  var h=W.height(s,x,z)
+  if W.water(s,x,z):
+   shadow.visible=false
+   continue
+  shadow.position=Vector3(pos.x,h+(.081 if s.plots.has(W.key(x,z)) else .018),pos.z)
+
+ var fixed=s.get("story",{}).get("chapter",0)>=8
+ garlands.visible=int(s.day-1)%7>=4
+ for i in clock_hands.size():
+  var hour=i%2==0
+  clock_hands[i].rotation.z=-TAU*(s.hour/(12. if hour else 1.) if fixed else (.25 if hour else 0.))
+ if fixed and home.visible and last_bell!=int(s.hour):
+  if last_bell!=-1:game.audio.sound("day")
+  last_bell=int(s.hour)
+ palm.visible=mode==1 and not title
+ if palm.visible:
+  var impact=sin(swing*8.49)
+  var walk=sin(step) if moving else 0.
+  var y=-.32 if held=="can" else -.46
+  palm.position=Vector3(.59+walk*.035-impact*.19,y+abs(walk)*.028+.008*sin(time*2.4)+impact*.073,-.79-impact*.16)
+  palm.rotation=Vector3(-.21-impact*1.18,.43,.28+walk*.09)
+ arrow.visible=false
+ if projection:
+  projection.visible=cursor.visible and not focus.who and not focus.building and not s.plots.has(focus.k) and not s.machines.has(focus.k)
+  if projection.visible:
+   var allowed=not W.protected_tile(s,focus.x,focus.z) and not W.water(s,focus.x,focus.z) and not W.feature(s,focus.x,focus.z) and not s.props.has(focus.k) and s.inv.get(held,0)>0 and (roundi(s.player.x)!=focus.x or roundi(s.player.z)!=focus.z)
+   forecast.albedo_color=Color("5ceeca79" if allowed else "fa584784")
+   projection.position=cursor.position+Vector3.UP*(.053+.036*sin(time*4.6))
+   projection.rotation.y=int(s.dir)*PI*.5
+   arrow.visible=allowed and held!="fence"
+   arrow.rotation.y=projection.rotation.y
+   arrow.position=projection.position+Vector3.UP*.2
