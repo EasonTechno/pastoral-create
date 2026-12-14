@@ -1,312 +1,297 @@
-#!/usr/bin/env node
-'use strict';
+// Optional browser acceptance test. Install Playwright and Chromium, then run
+//   node tests/preview.js [directory-for-pngs]
+// BROWSER_LAUNCHER can name a module whose default export returns a Chromium
+// Browser. No installed game, existing profile, or persistent account is used.
+// PREVIEW_POWER_SAVE=1 runs on the game's low graphics preset for software GPUs.
+import assert from 'node:assert/strict';
+import { once } from 'node:events';
+import { mkdir, mkdtemp, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join, resolve } from 'node:path';
+import { pathToFileURL } from 'node:url';
+import { createGameServer } from '../server/server.js';
+import { newGame } from '../src/farm.js';
 
-/* ============================================================
-   Pastoral Create — Playwright 多端预览 / 稳定性门禁
-   ============================================================
-   在多个设备形态（桌面 / 平板横屏 / 手机横屏 / 小屏横屏 / 手机竖屏）
-   下启动游戏并截图关键状态：启动界面、进入游戏(HUD)、背包面板。
+const directory = process.argv[2] || process.env.PREVIEW_DIR;
+const launcher = process.env.BROWSER_LAUNCHER;
+const launch = launcher
+  ? (await import(pathToFileURL(resolve(launcher)).href)).default
+  : async () => (await import('playwright')).chromium.launch({
+      headless: true, args: ['--enable-unsafe-swiftshader']
+    });
 
-   用法：
-     node tests/preview.js                         # 全部设备 + 全部状态
-     node tests/preview.js --devices desktop,mobile-landscape
-     node tests/preview.js --states boot,game
-     node tests/preview.js --out tool-output/preview
-     node tests/preview.js --url http://localhost:8000   # 用外部服务器
-     node tests/preview.js --dpr                  # 真实物理像素比（高清验证）
-     node tests/preview.js --headed                # 有头调试
-     node tests/preview.js --help
+const control = (page, action) => page.locator('[data-a="' + action + '"]');
+const settle = page => page.evaluate(async () => {
+  await document.fonts.ready;
+  await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+});
 
-   输出：<out>/<device>/<state>.png + <out>/manifest.json
-   退出码：0 = 全部通过（稳定性门禁通过）；1 = 任一状态失败。
-
-   约定：
-   - 每个设备用全新浏览器上下文（新 localStorage），互不污染；
-   - 屏蔽 Service Worker，避免 PWA 缓存干扰（测的是当前源码）；
-   - 竖屏设备（手机竖屏）断言 #landscapeHint 保持隐藏（该提示层
-     尚未接线，若意外显示即为回归）。
-   ============================================================ */
-
-const http = require('http');
-const fs = require('fs');
-const path = require('path');
-const { chromium } = require('playwright');
-
-const ROOT = path.resolve(__dirname, '..');
-const DEFAULT_OUT = path.join(ROOT, 'tool-output', 'preview');
-
-// 无 root 环境下 Chromium 缺系统库（libgbm/libwayland-server 等）：
-// 项目内 tool-output/pw-deps 提供提取好的库，自动加入加载路径。
-const PW_DEPS = path.join(ROOT, 'tool-output', 'pw-deps', 'usr', 'lib64');
-if (fs.existsSync(path.join(PW_DEPS, 'libgbm.so.1'))) {
-  process.env.LD_LIBRARY_PATH = [PW_DEPS, process.env.LD_LIBRARY_PATH].filter(Boolean).join(':');
-}
-
-// ── 设备矩阵 ──────────────────────────────────────────────────────────────
-// 游戏为横屏优先（PWA manifest orientation: landscape）。
-// dpr 为设备的真实物理像素比；默认按 1 截图（软渲染下高 DPR 合成极慢，
-// 布局/回归门禁足够），加 --dpr 旗标时用真实 DPR 验证高清清晰度。
-const DEVICES = {
-  'desktop': {
-    label: '桌面 1440x900',
-    viewport: { width: 1440, height: 900 },
-    isMobile: false, hasTouch: false, dpr: 1,
-    states: ['boot', 'game', 'inv'],
-  },
-  'tablet-landscape': {
-    label: '平板横屏 1180x820',
-    viewport: { width: 1180, height: 820 },
-    isMobile: true, hasTouch: true, dpr: 2,
-    states: ['boot', 'game', 'inv'],
-  },
-  'mobile-landscape': {
-    label: '手机横屏 844x390 (iPhone 12/13)',
-    viewport: { width: 844, height: 390 },
-    isMobile: true, hasTouch: true, dpr: 3,
-    states: ['boot', 'game', 'inv'],
-  },
-  'mobile-small-landscape': {
-    label: '小屏横屏 667x375 (iPhone SE)',
-    viewport: { width: 667, height: 375 },
-    isMobile: true, hasTouch: true, dpr: 2,
-    states: ['boot', 'game', 'inv'],
-  },
-  'mobile-portrait': {
-    label: '手机竖屏 390x844（横屏提示保持隐藏）',
-    viewport: { width: 390, height: 844 },
-    isMobile: true, hasTouch: true, dpr: 3,
-    states: ['boot', 'game', 'hint-hidden'],
-  },
-};
-
-const ALL_DEVICES = Object.keys(DEVICES);
-const ALL_STATES = ['boot', 'game', 'inv', 'hint-hidden'];
-
-// ── CLI ────────────────────────────────────────────────────────────────────
-function parseArgs(argv) {
-  const args = { devices: ALL_DEVICES, states: ALL_STATES, out: DEFAULT_OUT, url: null, headed: false, dpr: false };
-  for (let i = 0; i < argv.length; i++) {
-    const a = argv[i];
-    const next = () => argv[++i];
-    if (a === '--devices') args.devices = next().split(',').map(s => s.trim()).filter(Boolean);
-    else if (a === '--states') args.states = next().split(',').map(s => s.trim()).filter(Boolean);
-    else if (a === '--out') args.out = next();
-    else if (a === '--url') args.url = next();
-    else if (a === '--headed') args.headed = true;
-    else if (a === '--dpr') args.dpr = true;
-    else if (a === '--help') { printHelp(); process.exit(0); }
-    else { console.error('未知参数: ' + a); printHelp(); process.exit(2); }
-  }
-  for (const d of args.devices) {
-    if (!DEVICES[d]) { console.error('未知设备: ' + d + '（可用: ' + ALL_DEVICES.join(', ') + '）'); process.exit(2); }
-  }
-  for (const s of args.states) {
-    if (!ALL_STATES.includes(s)) { console.error('未知状态: ' + s + '（可用: ' + ALL_STATES.join(', ') + '）'); process.exit(2); }
-  }
-  return args;
-}
-
-function printHelp() {
-  console.log([
-    '用法: node tests/preview.js [选项]',
-    '  --devices <a,b,c>   设备子集: ' + ALL_DEVICES.join(', '),
-    '  --states <a,b,c>    状态子集: ' + ALL_STATES.join(', '),
-    '  --out <dir>         输出目录 (默认 ' + DEFAULT_OUT + ')',
-    '  --url <url>         使用外部静态服务器，不内置起服务',
-    '  --dpr               用设备真实物理像素比截图（慢，验证高清清晰度用）',
-    '  --headed            有头模式（调试用）',
-    '  --help              帮助',
-  ].join('\n'));
-}
-
-// ── 内置静态服务器 ─────────────────────────────────────────────────────────
-const MIME = {
-  '.html': 'text/html; charset=utf-8',
-  '.js': 'text/javascript; charset=utf-8',
-  '.mjs': 'text/javascript; charset=utf-8',
-  '.css': 'text/css; charset=utf-8',
-  '.json': 'application/json; charset=utf-8',
-  '.png': 'image/png',
-  '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg',
-  '.webp': 'image/webp',
-  '.svg': 'image/svg+xml',
-  '.ico': 'image/x-icon',
-  '.woff': 'font/woff',
-  '.woff2': 'font/woff2',
-  '.ttf': 'font/ttf',
-  '.mp3': 'audio/mpeg',
-  '.ogg': 'audio/ogg',
-  '.wav': 'audio/wav',
-  '.txt': 'text/plain; charset=utf-8',
-};
-
-function startServer() {
-  const server = http.createServer((req, res) => {
-    const url = new URL(req.url, 'http://127.0.0.1');
-    // 云存档 API：健康检查放行，其余返回空 API（游戏需能容错）
-    if (url.pathname.startsWith('/api/')) {
-      const body = url.pathname === '/api/health' ? JSON.stringify({ ok: true }) : JSON.stringify({ error: 'preview_server' });
-      res.writeHead(url.pathname === '/api/health' ? 200 : 404, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
-      res.end(body);
-      return;
+async function snapshot(page, name, checkScene = false) {
+  if (!directory && !checkScene) return;
+  const image = await page.screenshot({
+    path: directory ? join(directory, name + '.png') : undefined,
+    animations: 'disabled', type: 'png'
+  });
+  if (!checkScene) return;
+  // Read a downsampled screenshot of the world between the HUD controls.
+  // The WebGL canvas discards frames, so reading it outside the game loop
+  // would make a healthy scene look empty.
+  const colours = await page.evaluate(async encoded => {
+    const bytes = Uint8Array.from(atob(encoded), c => c.charCodeAt(0));
+    const bitmap = await createImageBitmap(new Blob([bytes], { type: 'image/png' }));
+    const canvas = document.createElement('canvas');
+    canvas.width = 48;
+    canvas.height = 30;
+    const ctx = canvas.getContext('2d');
+    const w = bitmap.width, h = bitmap.height;
+    ctx.drawImage(bitmap, w * .2, h * .32, w * .6, h * .32, 0, 0, 48, 30);
+    bitmap.close();
+    const pixels = ctx.getImageData(0, 0, 48, 30).data;
+    const seen = new Set();
+    for (let i = 0; i < pixels.length; i += 4) {
+      seen.add((pixels[i] >> 4) * 256 + (pixels[i + 1] >> 4) * 16 + (pixels[i + 2] >> 4));
     }
-    let file = path.normalize(path.join(ROOT, decodeURIComponent(url.pathname)));
-    if (!file.startsWith(ROOT)) { res.writeHead(403); res.end('forbidden'); return; }
-    if (file === ROOT || url.pathname.endsWith('/')) file = path.join(file, 'index.html');
-    fs.readFile(file, (err, data) => {
-      if (err) { res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' }); res.end('not found: ' + url.pathname); return; }
-      const type = MIME[path.extname(file).toLowerCase()] || 'application/octet-stream';
-      res.writeHead(200, { 'Content-Type': type, 'Cache-Control': 'no-store' });
-      res.end(data);
-    });
+    return seen.size;
+  }, image.toString('base64'));
+  assert.ok(colours > 20, name + ' world looks blank (' + colours + ' distinct colours)');
+}
+
+async function hud(page, name, touch) {
+  await settle(page);
+  const issues = await page.evaluate(touch => {
+    const issues = [];
+    const get = s => document.querySelector(s);
+    const rect = s => get(s).getBoundingClientRect();
+    const visible = node => node.getClientRects().length && getComputedStyle(node).visibility === 'visible';
+    const world = rect('#world');
+    if (world.width !== innerWidth || world.height !== innerHeight) issues.push('canvas size');
+    if (document.documentElement.scrollWidth > innerWidth || document.documentElement.scrollHeight > innerHeight)
+      issues.push('page overflow');
+    if (document.querySelectorAll('#slots .slot').length !== 8 ||
+        document.querySelectorAll('#slots [aria-pressed=true]').length !== 1) issues.push('toolbar');
+    for (const s of ['#status', '.rightTop', '#goal', '#slots', touch ? '#joystick' : '#radar',
+                     touch ? '.touchAction' : '#tips']) {
+      if (!visible(get(s))) issues.push(s + ' hidden');
+    }
+    if (visible(get(touch ? '#radar' : '#joystick'))) issues.push('incorrect input mode');
+    for (const node of document.querySelectorAll('#hud button, #joystick, #slots, #tips')) {
+      if (!visible(node)) continue;
+      const r = node.getBoundingClientRect(), id = node.dataset.a || node.id;
+      if (r.left < -1 || r.top < -1 || r.right > innerWidth + 1 || r.bottom > innerHeight + 1)
+        issues.push(id + ' outside viewport');
+      if (node.matches('button, #joystick') &&
+          !node.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)))
+        issues.push(id + ' blocked');
+    }
+    const pairs = [['#status', '.rightTop'], ['#goal', '#slots'],
+      ...(touch ? [['#joystick', '#slots'], ['.touchAction', '#slots'], ['.jump', '#slots']] : [['#radar', '#slots']])];
+    for (const [a, b] of pairs) {
+      const x = rect(a), y = rect(b);
+      if (x.left < y.right && x.right > y.left && x.top < y.bottom && x.bottom > y.top)
+        issues.push(a + ' overlaps ' + b);
+    }
+    return issues;
+  }, touch);
+  assert.deepEqual(issues, [], name);
+  await snapshot(page, name, true);
+  console.log('PASS', name, page.viewportSize());
+}
+
+async function dialog(page, title) {
+  await page.waitForFunction(t => document.querySelector('#paneTitle')?.textContent === t, title);
+  const issues = await page.evaluate(() => {
+    const section = document.querySelector('[role=dialog]');
+    const body = document.querySelector('#bodyPanel');
+    const r = section.getBoundingClientRect();
+    const result = [];
+    if (!document.querySelector('#hud').inert) result.push('HUD not inert');
+    if (r.left < -1 || r.top < -1 || r.right > innerWidth + 1 || r.bottom > innerHeight + 1)
+      result.push('dialog outside viewport');
+    if (body.scrollWidth > body.clientWidth + 1) result.push('horizontal overflow');
+    if (body.clientHeight < 40) result.push('collapsed body');
+    return result;
   });
-  return new Promise(resolve => server.listen(0, '127.0.0.1', () => resolve({ server, port: server.address().port })));
+  assert.deepEqual(issues, [], title);
 }
 
-// ── 截图状态机 ─────────────────────────────────────────────────────────────
-// 游戏 canvas 每帧重绘：Playwright page.screenshot 的"等待页面稳定"永不
-// 满足（软渲染下还会叠加大视口合成开销导致超时）。因此统一经 CDP
-// Page.captureScreenshot 直接抓当前帧，稳定且可预期。
-async function shot(page, ctx, dir, name) {
-  const file = path.join(dir, name + '.png');
-  fs.mkdirSync(dir, { recursive: true });
-  const cdp = await ctx.newCDPSession(page);
-  const { data } = await cdp.send('Page.captureScreenshot', { format: 'png' });
-  fs.writeFileSync(file, Buffer.from(data, 'base64'));
-  return file;
+async function close(page, method = 'keyboard') {
+  if (method === 'keyboard') await page.keyboard.press('Escape');
+  else await control(page, 'close')[method]();
+  await page.waitForFunction(() => document.querySelector('#overlay').hidden &&
+    !document.querySelector('#hud').inert && !document.querySelector('[role=dialog]'));
 }
 
-async function stateBoot(page, ctx, dir) {
-  await page.waitForSelector('#boot', { state: 'visible', timeout: 45000 });
-  // 等版本号渲染出来（bootVer 非空）
-  await page.waitForFunction(
-    () => { const el = document.getElementById('bootVer'); return el && el.textContent.trim().length > 0; },
-    null, { timeout: 30000 }
-  ).catch(() => {});
-  return shot(page, ctx, dir, 'boot');
+async function desktop(page) {
+  await hud(page, 'desktop', false);
+  const press = key => page.keyboard.press(key);
+  const goal = page.locator('#goal strong');
+  assert.equal(await goal.textContent(), '0/3');
+  await press('f');
+  await page.waitForFunction(() => document.querySelector('#goal strong').textContent === '1/3');
+  await press('b');
+  await dialog(page, '育种');
+  await close(page);
+  await press('Tab');
+  await dialog(page, '背包');
+  await close(page, 'click');
+
+  await press('t');
+  await dialog(page, '工坊');
+  assert.ok(await control(page, 'make:fence').isDisabled());
+  await control(page, 'make:plank').click();
+  assert.ok(await control(page, 'make:fence').isEnabled(), 'planks missing after crafting');
+  await close(page);
+
+  const balance = async () => Number((await page.locator('#money').textContent()).replaceAll(',', ''));
+  const before = await balance();
+  await page.locator('.shortcut[data-a="open:market"]').click();
+  await dialog(page, '集市');
+  await control(page, 'choice:plank').click();
+  await snapshot(page, 'desktop-market');
+  await control(page, 'sell:plank:1').click();
+  assert.equal(await control(page, 'choice:plank').locator('b').textContent(), '1');
+  await close(page);
+  assert.equal(await balance(), before + 3);
+  console.log('PASS keyboard, harvest, close, craft, sale');
+
+  // Round-trip the cloud UI against a disposable account on the local server.
+  await press('Escape');
+  await dialog(page, '设置');
+  await control(page, 'open:cloud').click();
+  await dialog(page, '云存档');
+  await page.locator('input[name=username]').fill('测试农庄');
+  await page.locator('input[name=password]').fill('sample-pass-2026');
+  const button = name => page.getByRole('button', { name, exact: true }).first();
+  await button('注册新账号').click();
+  await button('上传当前进度').click();
+  await button('读取').waitFor();
+  await button('上传当前进度').click();
+  await button('确认覆盖').waitFor();
+  await button('取消').click();
+  await button('读取').click();
+  await button('确认读取').waitFor();
+  await button('取消').click();
+  await button('退出登录').click();
+  await button('登录').waitFor();
+  await close(page);
+  console.log('PASS cloud registration, upload, confirmation gates and sign-out');
 }
 
-async function stateGame(page, ctx, dir) {
-  await page.click('#btnNew');
-  await page.waitForSelector('#hud:not(.hidden)', { timeout: 120000 });
-  await page.waitForTimeout(1500);   // 等世界首帧稳定
-  return shot(page, ctx, dir, 'game');
-}
-
-async function stateInv(page, ctx, dir, touch) {
-  if (touch) await page.tap('#mbInventory');
-  else await page.keyboard.press('Tab');
-  await page.waitForSelector('#invPanel:not(.hidden)', { timeout: 20000 });
-  await page.waitForTimeout(600);
-  const file = await shot(page, ctx, dir, 'inv');
-  await page.keyboard.press('Escape').catch(() => {});
-  return file;
-}
-
-async function stateHintHidden(page, ctx, dir) {
-  // 竖屏：进入游戏后横屏提示层必须保持隐藏（未接线，出现即回归）
-  await page.waitForTimeout(600);
-  const visible = await page.locator('#landscapeHint').evaluate(el => !el.classList.contains('hidden')).catch(() => false);
-  if (visible) throw new Error('#landscapeHint 意外显示（横屏提示层未接线，出现即回归）');
-  return shot(page, ctx, dir, 'hint-hidden');
-}
-
-const STATE_FNS = {
-  'boot': (page, ctx, dir) => stateBoot(page, ctx, dir),
-  'game': (page, ctx, dir) => stateGame(page, ctx, dir),
-  'inv': (page, ctx, dir, touch) => stateInv(page, ctx, dir, touch),
-  'hint-hidden': (page, ctx, dir) => stateHintHidden(page, ctx, dir),
-};
-
-// ── 主流程 ─────────────────────────────────────────────────────────────────
-async function main() {
-  const args = parseArgs(process.argv.slice(2));
-  let server = null, baseUrl = args.url;
-  if (!baseUrl) {
-    const s = await startServer();
-    server = s.server;
-    baseUrl = 'http://127.0.0.1:' + s.port;
-  }
-
-  console.log('Pastoral Create 多端预览');
-  console.log('  URL: ' + baseUrl);
-  console.log('  设备: ' + args.devices.map(d => DEVICES[d].label).join(' | '));
-  console.log('  状态: ' + args.states.join(', '));
-  console.log('  输出: ' + args.out);
-  console.log('');
-
-  const browser = await chromium.launch({
-    headless: !args.headed,
-    args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'],
+async function joystick(page) {
+  // Playwright's high-level touchscreen API only sends taps. Use Chromium's
+  // touch sequence so real pointer capture, movement and release all run.
+  const client = await page.context().newCDPSession(page);
+  const stick = await page.locator('#joystick').boundingBox();
+  const x = stick.x + stick.width / 2, y = stick.y + stick.height / 2;
+  const send = (type, dx = 0) => client.send('Input.dispatchTouchEvent', {
+    type, touchPoints: type === 'touchEnd' ? [] : [{ x: x + dx, y, id: 1 }]
   });
-
-  const results = [];
-  let failures = 0;
-  const startedAt = Date.now();
-
-  for (const devId of args.devices) {
-    const dev = DEVICES[devId];
-    const devDir = path.join(args.out, devId);
-    const wanted = dev.states.filter(s => args.states.includes(s));
-    console.log('── ' + dev.label + ' ──');
-    const context = await browser.newContext({
-      viewport: dev.viewport,
-      isMobile: dev.isMobile,
-      hasTouch: dev.hasTouch,
-      deviceScaleFactor: args.dpr ? dev.dpr : 1,
-      serviceWorkers: 'block',
-      locale: 'zh-CN',
-    });
-    const page = await context.newPage();
-    page.setDefaultTimeout(15000);
-    await page.goto(baseUrl, { timeout: 60000 });
-
-    let enteredGame = false;
-    for (const state of wanted) {
-      try {
-        if ((state === 'inv' || state === 'hint-hidden') && !enteredGame) {
-          // 先进入游戏再截图面板类状态
-          await STATE_FNS['game'](page, context, devDir);
-          enteredGame = true;
-        }
-        const file = await STATE_FNS[state](page, context, devDir, dev.hasTouch);
-        if (state === 'game') enteredGame = true;
-        results.push({ device: devId, state, file, viewport: dev.viewport, dpr: args.dpr ? dev.dpr : 1, label: dev.label });
-        console.log('  ✓ ' + state + '  → ' + path.relative(ROOT, file));
-      } catch (e) {
-        failures++;
-        const errFile = path.join(devDir, state + '.error.png');
-        await shot(page, context, devDir, state + '.error').catch(() => {});
-        results.push({ device: devId, state, file: errFile, viewport: dev.viewport, error: e.message.split('\n')[0] });
-        console.log('  ✗ ' + state + '  ' + e.message.split('\n')[0]);
-        console.log('    （错误现场: ' + path.relative(ROOT, errFile) + '）');
+  const displaced = moved => page.waitForFunction(({ x, moved }) => {
+    const r = document.querySelector('#knob').getBoundingClientRect();
+    const d = r.x + r.width / 2 - x;
+    return moved ? d > 6 : Math.abs(d) < 2;
+  }, { x, moved });
+  try {
+    await send('touchStart');
+    await send('touchMove', stick.width * .4);
+    await displaced(true);
+    // Give the simulation time to move even when software WebGL clamps dt.
+    await page.evaluate(() => new Promise(resolve => {
+      const start = performance.now();
+      let frames = 0;
+      function tick() {
+        if (++frames >= 7 && performance.now() - start > 350) resolve();
+        else requestAnimationFrame(tick);
       }
+      requestAnimationFrame(tick);
+    }));
+  } finally {
+    await send('touchEnd');
+    await client.detach();
+  }
+  await displaced(false);
+  await control(page, 'open:home').tap();
+  await dialog(page, '农舍');
+  const coords = (await page.locator('#bodyPanel').innerText()).match(/坐标\s*(-?\d+)[，,]\s*(-?\d+)/);
+  assert.ok(coords && Number(coords[1]) > 0, 'touch did not move player east');
+  await close(page, 'tap');
+}
+
+async function touch(page) {
+  for (const [name, width, height] of [
+    ['tablet-landscape', 1024, 768], ['tablet-portrait', 768, 1024],
+    ['phone-landscape', 844, 390], ['phone-portrait', 390, 844]
+  ]) {
+    await page.setViewportSize({ width, height });
+    await hud(page, name, true);
+    if (name === 'phone-landscape') {
+      await control(page, 'open:craft').tap();
+      await dialog(page, '工坊');
+      await close(page, 'tap');
     }
+  }
+  await control(page, 'slot:1').tap();
+  assert.equal(await control(page, 'slot:1').getAttribute('aria-pressed'), 'true');
+  await control(page, 'open:bag').tap();
+  await dialog(page, '背包');
+  await snapshot(page, 'phone-bag');
+  await close(page, 'tap');
+  await joystick(page);
+  console.log('PASS touch selection, panels, joystick movement and release');
+}
+
+async function exercise(browser, url, mobile) {
+  const context = await browser.newContext({
+    viewport: mobile ? { width: 1024, height: 768 } : { width: 1366, height: 768 },
+    isMobile: mobile, hasTouch: mobile, deviceScaleFactor: 1, locale: 'zh-CN',
+    reducedMotion: 'reduce', serviceWorkers: 'block'
+  });
+  const page = await context.newPage();
+  const errors = [];
+  if (process.env.PREVIEW_POWER_SAVE === '1') {
+    const fresh = newGame();
+    fresh.settings.quality = 'low';
+    await page.addInitScript(data => localStorage.setItem('pc.valley.2', JSON.stringify(data)), fresh);
+  }
+  page.setDefaultTimeout(30000);
+  page.on('pageerror', error => errors.push(String(error)));
+  page.on('response', response => {
+    if (response.status() >= 400) errors.push(response.status() + ' ' + response.url());
+  });
+  try {
+    await page.goto(url, { waitUntil: 'domcontentloaded' });
+    await page.locator('#boot').waitFor({ state: 'hidden' });
+    await page.locator('#slots .slot').first().waitFor();
+    await (mobile ? touch : desktop)(page);
+    assert.deepEqual(errors, []);
+  } catch (error) {
+    console.error(mobile ? 'Touch' : 'Desktop', errors, error.message);
+    if (directory && error.name !== 'TimeoutError')
+      await snapshot(page, mobile ? 'touch-failure' : 'desktop-failure').catch(() => {});
+    throw error;
+  } finally {
     await context.close();
   }
-
-  await browser.close();
-  if (server) server.close();
-
-  // manifest
-  const manifest = {
-    generatedAt: new Date().toISOString(),
-    url: baseUrl,
-    deviceMatrix: Object.fromEntries(Object.entries(DEVICES).map(([k, v]) => [k, { label: v.label, viewport: v.viewport, dpr: args.dpr ? v.dpr : 1, states: v.states }])),
-    captures: results,
-    passed: failures === 0,
-    elapsedMs: Date.now() - startedAt,
-  };
-  fs.mkdirSync(args.out, { recursive: true });
-  fs.writeFileSync(path.join(args.out, 'manifest.json'), JSON.stringify(manifest, null, 2));
-
-  console.log('');
-  console.log(failures === 0
-    ? '✅ 多端预览全部通过 (' + results.length + ' 张截图，' + manifest.elapsedMs + 'ms)'
-    : '❌ 有 ' + failures + ' 个状态失败 — 稳定性门禁未通过');
-  console.log('清单: ' + path.relative(ROOT, path.join(args.out, 'manifest.json')));
-  console.log('后续: 用 vision 工具逐张检查截图，改动前后对比（vision_pixel_diff）验证只影响目标区域。');
-  process.exit(failures === 0 ? 0 : 1);
 }
 
-main().catch(e => { console.error('运行失败: ' + e.message); process.exit(1); });
+if (directory) await mkdir(directory, { recursive: true });
+let browser, server, dataDir;
+try {
+  browser = await launch();
+  dataDir = await mkdtemp(join(tmpdir(), 'farm-preview-'));
+  server = await createGameServer({ dataDir, publicOrigin: '' });
+  server.listen(0, '127.0.0.1');
+  await once(server, 'listening');
+  const url = 'http://127.0.0.1:' + server.address().port;
+  await exercise(browser, url, false);
+  await exercise(browser, url, true);
+} finally {
+  if (server?.listening) {
+    const closed = once(server, 'close');
+    server.close();
+    server.closeAllConnections?.();
+    await closed;
+  }
+  await browser?.close();
+  if (dataDir) await rm(dataDir, { recursive: true, force: true });
+}

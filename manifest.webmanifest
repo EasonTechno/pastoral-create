@@ -1,0 +1,17 @@
+{
+  "id": "./",
+  "name": "发条农庄 · 星穗谷",
+  "short_name": "发条农庄",
+  "description": "种下麦田，搭起风车和自动工坊，乘飞船探索星球。",
+  "lang": "zh-CN",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "theme_color": "#244943",
+  "background_color": "#2c1c23",
+  "icons": [
+    { "src": "./icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" },
+    { "src": "./icon.svg", "sizes": "192x192 512x512", "type": "image/svg+xml", "purpose": "maskable" }
+  ],
+  "categories": ["games"]
+}

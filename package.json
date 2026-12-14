@@ -1,0 +1,1 @@
+{"name":"pastoral-create","private":true,"version":"2.0.0","type":"module","scripts":{"start":"node server/server.js","test":"node --test tests/*.mjs","refresh":"node tools/version.js refresh"}}

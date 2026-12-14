@@ -1,4 +1,29 @@
 {
-  "version": "1.2.34",
-  "updatedAt": "2026-08-16"
+  "version": "2.0.0",
+  "hash": "164d3f28b16f70af",
+  "assets": [
+    "./",
+    "./index.html",
+    "./style.css",
+    "./manifest.webmanifest",
+    "./icon.svg",
+    "./src/cloud.js",
+    "./src/farm.js",
+    "./src/grove.js",
+    "./src/homestead.js",
+    "./src/hud.js",
+    "./src/icons.js",
+    "./src/industry.js",
+    "./src/input.js",
+    "./src/life.js",
+    "./src/main.js",
+    "./src/packs.js",
+    "./src/panels.js",
+    "./src/scene.js",
+    "./src/sky.js",
+    "./src/sound.js",
+    "./src/world.js",
+    "./vendor/three.core.min.js",
+    "./vendor/three.module.min.js"
+  ]
 }

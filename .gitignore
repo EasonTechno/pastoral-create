@@ -1,31 +1,6 @@
-# Local editor and OS files
-.DS_Store
-Thumbs.db
-.idea/
-.vscode/
-
-# Local runtime output
-*.log
-tool-output/
-
-# Local deployment and generated files
-.env
-.env.*
-assets/home-background.png
-
-# Browser-generated project data should never be committed
 *.local
-
-# 不应上传：本地工具 / 依赖 / 回滚备份
+.env
+server/data/
 node_modules/
-.rollback/
-.agents/
-.dsh-vision-toolkit/
-
-# 版权红线：第三方材质贴图严禁提交（玩家自行导入）
-assets/textures/**/*.png
-assets/textures/**/*.jpg
-assets/textures/**/*.jpeg
-assets/textures/**/*.gif
-# 大体积非必要字体（仅保留 woff2 子集）
-assets/fonts/*.ttf
+.cache/
+*.log

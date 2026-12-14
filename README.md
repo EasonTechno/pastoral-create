@@ -1,146 +1,61 @@
-# 发条农庄 · Pastoral Create
+# 发条农庄 · 星穗谷
 
-> 在异星开垦田园：播种、选育显隐基因作物、经营集市与工业自动化。
+在有行星环的天空下经营异星农场。收割第一片小麦，选育既高产又耐旱的亲本，把收获送到集市。接上太阳能板和矿机，让熔炉在你打理田地时生产铁锭，最后造一艘飞船前往绯樱星和赤砂星。
 
-**Pastoral Create（发条农庄）** 是一款运行在浏览器里的体素种田 + 工厂自动化游戏。你将在异星球上开垦土地、种植并选育拥有显隐性基因的作物、搭建传送带与自动化流水线，再把自己的收获拿去集市经营。
+这是从空白目录编写的 v2 独立版本。界面、体素模型、天空、音效、音乐和像素图标均为本版制作。前端只需要 WebGL 2 浏览器。Three.js r175 随仓库提供，日常运行无需安装依赖或构建。
 
-纯原生 JavaScript + 内置（vendored）Three.js，**无构建系统、无 package.json**，任意静态文件服务器即可运行。
+## 启动
 
----
+使用 Node.js 20 或更新版本，在项目根目录运行以下命令。
 
-## 🖥 线上 Demo
+```sh
+npm start
+```
 
-- **地址：** https://game.imnzak.cn
-- **说明：** 线上是一个可玩的公开 Demo（PWA，支持离线缓存、可安装到桌面/手机）。
+打开 <http://127.0.0.1:17890>。在同一局域网的手机上测试时可用 `HOST=0.0.0.0 npm start`，再用手机打开电脑的局域网地址和端口。离线安装需要 HTTPS 或 localhost。普通静态托管可以运行游戏，帐号和云存档需要配套 Node 服务。静态部署只发布 index.html、style.css、manifest.webmanifest、icon.svg、sw.js、version.json、src/ 和 vendor/，不要发布 server/。
 
-> ⚠️ **Demo 服务说明（重要）**
-> - 云存档每人提供 **10MB 存档空间**，超出后可能无法正常保存或同步。
-> - 该 Demo 为**研究与体验用途**，服务可能**不稳定**（包括但不限于：偶发报错、存档丢失、接口波动、随时下线）。**请勿**将重要进度只存放在线上 Demo 的云端账号中——本地存档永远是第一优先。
-> - Demo 域名与云存档后端仅用于演示，不代表该项目对其稳定性做出任何承诺。
+## 玩法
 
----
+1. 点击金色麦穗收割，再点空田播种，点击幼苗浇水。水壶也能预先打湿空田。种子袋再点一次可以换品种。作物不会因离线而枯萎。
+2. 每种作物保留最近八个亲本。两个亲本各随机传递每组中的一个基因。A 丰产、B 早熟、cc 耐旱，每次选育得到同一基因型的三粒种子，最新一批优先播种。
+3. 在集市查看今日热卖和三份订单。零点更新行情，休息到清晨可以让作物成熟。打开手记领取星币奖励。
+4. 收集木材和矿物，在工坊制作设备。开局集市前方的矿机通过传送带给熔炉供料，铁锭在最右端的箱子里。背包里选中机器并装备，选空地放置，点击设备查看电量、配方、输入和输出。方向以北为负 Z。
+5. 相邻机器和电缆构成电网。日照、降雨会影响发电，夜间可用电池、锅炉或反应堆。传送带支持转弯、合流和满载停机。自动收割机会原地补种，保留原基因。
+6. 研究冶金学、智能制造、恒星能源，在工坊造飞船后从星图启航。各星球独立保留改动，离开的星球暂停生产。
 
-## ✨ 特性
-
-- 🧱 **无缝体素星球**：无限大陆、稀疏存档、区块流式生成。
-- 🌾 **种田育种**：种植小麦/土豆/胡萝卜/甜菜/南瓜/浆果，不同生长阶段，显隐性基因选育。
-- 🏭 **工业自动化**：矿机、熔炉、传送带、装配机、精炼厂、太阳能、反应堆、箱柜与电力网络。
-- 🛒 **集市经营**：把产物卖掉、进货，管理经济系统。
-- 🔧 **可增强**：内置材质包导入系统，玩家可自行导入材质包 / PNG 贴图。
-- 🧩 **可模组化**：支持 `.pcmod` / `.zip` 模组包（自定义方块、物品、贴图、脚本），见 [docs/mods.md](./docs/mods.md)。
-- 📱 **全设备适配**：桌面（鼠标/键盘）、手机横屏（虚拟摇杆 + 上下文按钮 + 触屏工具栏）、平板。
-- ☁️ **云存档**：Node 后端，账号 + 多槽位云端同步（每人 10MB，见上方说明）。
-- 🧩 **PWA**：离线可用、可安装。
-
----
-
-## 📸 游戏截图
-
-| 启动界面 | 游戏主画面 |
-|---|---|
-| ![boot](screenshots/boot.png) | ![gameplay](screenshots/gameplay.png) |
-
-| 背包界面 | 画面设置 | 手机竖屏 |
+| 功能 | 电脑 | 触屏 |
 |---|---|---|
-| ![inventory](screenshots/inventory.png) | ![settings](screenshots/settings.png) | ![mobile](screenshots/mobile.png) |
+| 移动、跳跃 | WASD 或方向键，Shift 奔跑，空格跳跃 | 左摇杆，右侧箭头 |
+| 视角 | 拖动或 Q / E，滚轮缩放，V 切换 | 拖动、双指缩放，右侧地图图标切换 |
+| 操作 | 点击地块，F 就近互动，数字 1–8 选工具 | 点地块、互动键、底部快捷栏 |
+| 建造 | R 调方向，右键或矿镐回收 | 点工具名旁的朝向按钮，用矿镐回收 |
+| 菜单 | Tab 背包，T 工坊，M 集市，J 手记，B 育种，G 星图，U 研究，H 指南 | 顶部图标，手记内可进入育种、研究和星图 |
+| 休息与暂停 | 左上角时间进入农舍，Esc 设置或返回 | 点时间或齿轮 |
 
-> 截图来自带完整贴图的版本（线上 Demo 用材）。更多说明见 [screenshots/README.md](./screenshots/README.md)。
+## 存档和扩展
 
----
+- 游戏运行中每 12 秒自动存档，关闭面板或隐藏页面时也会保存。除机器详情外，打开面板会暂停世界。设置中可以导入、导出 JSON，替换进度前会尝试保留一份本地备份。
+- 本版使用独立的 v2 存档格式和账号服务，不兼容 v1 数据。请单独部署，保持原站的用户数据、域名和服务不变。不要将 v2 服务指向旧数据目录。
+- 默认仅监听本机，环境变量有 HOST、PORT、DATA_DIR、PUBLIC_ORIGIN。单进程服务器将账号和存档写入 DATA_DIR，默认 server/data/。生产托管请在 HTTPS 反向代理后设置 PUBLIC_ORIGIN 为站点源，保留原始 Host 和 Origin，并给数据目录配置持久卷与备份。会话在重启时过期。每个账号有 3 个手动云存档槽，合计 10 MiB，保存时校验修订号。
+- 设置中的自定义面板支持单个 PNG 图标和声明式 JSON 格式的 .pcmod。可以下载示例，调整地形颜色、作物名称、售价、时间和产量。自定义数据仅在本机生效。旧版脚本和 ZIP 模组、外部材质包不可直接加载。
+- 图像使用程序化体素建模和实例化批次，地形为流式生成的可编辑高度列。矿镐可以逐层开采和回收，不支持悬空洞穴。低功耗设备可改用省电画质，关闭动态投影和缩短绘制距离。
 
-## 🚀 本地运行
+## 验证与维护
 
-无需任何构建步骤，使用任意静态文件服务器托管根目录即可：
-
-```bash
-# 任选其一
-python3 -m http.server 8000
-npx serve .
-php -S 0.0.0.0:8000
+```sh
+npm test
+npm run refresh
+node tools/version.js check
 ```
 
-然后浏览器打开 <http://localhost:8000>。
+改动公开资源后运行 refresh，离线缓存版本由文件内容决定。已安装的旧版本须关闭全部标签并重新打开以完成更新。
 
-### 快速验证
+可选浏览器验收需要 Playwright 及 Chromium，截图目录可以省略。
 
-```bash
-# 用 Playwright 多端预览/稳定性门禁（开发用，需 node + playwright）
-node tests/preview.js
+```sh
+npm install --no-save --package-lock=false playwright
+npx playwright install chromium
+node tests/preview.js ./screenshots
 ```
 
-### 版本与缓存键
-
-```bash
-node tools/version.js            # 查看当前版本与所有资源缓存键
-node tools/version.js refresh    # 改动静态资源后刷新 ?v= 缓存键
-node tools/version.js bump patch # 发布前升版本
-```
-
----
-
-## ☁️ 云存档后端
-
-`server/` 是一个零依赖的 Node 云存档 API（无需 npm install），本地运行：
-
-```bash
-PORT=17890 DATA_DIR=/var/lib/pastoral-create node server/server.js
-```
-
-前端会自动把 `/api/` 请求发往当前站点；生产环境可用 nginx 将 `/api/` 反向代理到该端口。
-
----
-
-## 🧩 模组开发（Mod）
-
-游戏支持通过 `.pcmod` / `.zip` 模组包扩展（自定义方块、物品、配方、任务、贴图与脚本钩子）。
-
-- **完整开发文档**：[docs/mods.md](./docs/mods.md)
-- **开箱即用的示例模组**：[docs/example-mod](./docs/example-mod/)（「荧光砖与萤石粉」，演示方块/物品/配方/任务/钩子）
-  ```bash
-  cd docs/example-mod && zip -r ../../glowing_brick.pcmod mod.json main.js README.md
-  ```
-  然后在游戏「📦 模组管理」安装即可。
-
----
-
-## 🎨 关于游戏素材（Texture）
-
-> ⚠️ **重要：本仓库不随源码分发第三方材质包贴图。**
-
-**线上 Demo（https://game.imnzak.cn）使用**：**Whimscape**（物品/部分方块）+ **PureEdge**（方块）+ **Pastoral**（作物）三套 MC 材质包。
-这三套材质**仅用于 Demo 本地运行**，授权**不允许随开源仓库再分发**：
-
-| 材质包 | Demo 中用途 | 授权 | 能否随仓库分发 |
-|--------|------|------|--------|
-| **Whimscape** | 物品与方块 | All Rights Reserved（保留所有权利） | ❌ 不能 |
-| **PureEdge** | 方块 | 需署名 + 不允许作为自己的作品再发布 | ❌ 不能 |
-| **Pastoral** | 作物 | CC BY-NC-SA 4.0（非商业 + 相同方式共享） | ⚠️ 仅非商业 |
-
-因此**本仓库的 `assets/textures/` 下不包含任何材质包贴图**，仓库源码以 **MIT** 协议开源（仅游戏代码与自绘图标/字体）。游戏内置了**优雅降级**机制：缺少贴图时会显示中性「缺失贴图」占位，并且不会导致游戏崩溃。
-
-### 如何获得完整贴图体验
-
-1. **自己下载任意合法的 MC 材质包**（推荐原版/高清版、Faithful、Bare Bones 等，可自行获取；见 `assets/textures/README.md`）。
-2. 用游戏内置**材质导入系统**（设置面板 → 导入 PNG / zip）即可，无需把贴图放进本仓库。
-3. 进阶玩法：可用 **MC 材质包转换方法**把任意 Minecraft 资源包转成游戏能用的贴图集合（完整文件名映射见 `assets/textures/README.md`）。
-
-> 游戏通过 **PNG 文件名**识别贴图（`grass_block_top`、`diamond_pickaxe`、`potatoes_stage0`…），
-> 大多与原版 Minecraft 命名一致，因此原版/高清材质几乎**零改动**即可导入。
-> 完整指南与映射表：见 [assets/textures/README.md](./assets/textures/README.md)。
-
----
-
-## 📜 许可证
-
-- **游戏代码**（`js/`、`css/`、`index.html` 等）：**MIT License**，见 [LICENSE](./LICENSE)。
-- **字体**（`assets/fonts/` Maple Mono）：**SIL Open Font License 1.1**，见 [assets/fonts/OFL.txt](./assets/fonts/OFL.txt)。
-- **第三方素材**（纹理贴图、三维模型）：**不属于 MIT 范围**，各有其独立授权，见 [ASSETS_LICENSE.md](./ASSETS_LICENSE.md)。
-  - `js/models.js` 内嵌的 3D 模型来自 Kenney / Quaternius 等 **CC0 公共领域**资源。
-
----
-
-## 🤝 参与贡献
-
-欢迎提交 Issue、PR 或想法。请先阅读 [CONTRIBUTING.md](./CONTRIBUTING.md)。
-
-本项目为开发者研究/学习用途的公开 Demo；云端服务（game.imnzak.cn）不承诺稳定性，请勿将线上 Demo 作为生产环境依赖。
+模拟、渲染、输入和面板分别位于 src/farm.js、src/industry.js、src/scene.js、src/input.js、src/hud.js、src/panels.js。服务端测试使用独立临时目录。Three.js 的 MIT 许可见 [vendor/THREE-LICENSE.txt](vendor/THREE-LICENSE.txt)。
