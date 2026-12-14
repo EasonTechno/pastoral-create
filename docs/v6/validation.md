@@ -52,3 +52,19 @@ PRINTS=/tmp/valley-atlas/ godot --path godot --fixed-fps 30 --script res://tests
 ```
 
 [返回下载](../../README.md)
+
+## 正式发布后的复验
+
+[发布页](https://github.com/EasonTechno/pastoral-create/releases/tag/v6.0.0)对应的游戏代码为 [3fc6bff](https://github.com/EasonTechno/pastoral-create/commit/3fc6bffd334b41cfcae368826b427b2eacf74269)。从公开下载地址重新读取了四个客户端、服务端和 SHA256SUMS，六个文件的大小与摘要均与发布前一致。对四个客户端逐项比对全部 121 个编译脚本，SHA-256 均相符。执行含压力测试的完整回归命令，退出码为 0。九个服务端测试、三个常驻服务集成测试均通过，覆盖联机大厅、访客操作、断线恢复和云备份。
+
+### 5.0 原位升级与横屏触控
+
+使用上述正式 APK，SHA-256 为 `3ccfa74674b6e492298f020029def2aef7a382fb038f3869930a18bc60447a16`。在 Android 9 x86-64 模拟器上采用 1304 × 600 横屏，比例 163∶75。从版本码 50 升级到 61，保留第一个存档的农庄名、日期、等级、星币和章节。点「继续」回到星穗谷，再点「总览 → 万象图鉴」。
+
+| 旧槽位 | 回到农庄 |
+| --- | --- |
+| ![存档管理页，春季第 1 天，480 星币](release/save.png) | ![继续后直接进入旧档](release/farm.png) |
+| 农庄总览 | 图鉴与检索 |
+| ![首次进入总览时的分站解锁提示](release/overview.png) | ![打开游戏内可检索的十三卷目录](release/registry.png) |
+
+模拟器未使用硬件虚拟化，图形使用软件渲染。从继续操作到首次捕获农庄画面约 109 秒，包含截图采样间隔。该数据仅说明本次测试环境的等待时间。未测实体手机上的首帧时间、帧率或输入时延。
