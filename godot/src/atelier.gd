@@ -171,6 +171,7 @@ func _fit(parent,paint,face,cap,dyes,pin):
    parts.append(_finish())
   wardrobe[key]=parts
  var actor=Rig.new()
+ actor.set_meta("paper_pattern",[face,cap,dyes.slice(0,7),pin])
  actor.fit(wardrobe[key],cap!="straw")
  parent.add_child(actor)
  return actor

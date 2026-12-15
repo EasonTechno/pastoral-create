@@ -25,6 +25,14 @@ var peers={}
 var hero
 var mechanics=preload("res://src/valley_motion.gd").new()
 var rotor
+var bridge
+var style=0
+var canopy=preload("res://src/canopy.gd").new()
+var poppets=preload("res://src/poppets.gd").new()
+var vantage=preload("res://src/vantage.gd").new()
+var ranges=preload("res://src/backcloth.gd").new()
+var blockwork=preload("res://src/folded_tools.gd").new()
+var toyhouses=preload("res://src/toyhouses.gd").new()
 var houses={}
 var gate
 var lights=[]
@@ -127,11 +135,13 @@ func setup(app):
   houses[id]=model(home,id,Vector3(p[0],0,p[1]))
  build_details()
  rotor=model(home,"blades",Vector3(4,5.1,-9.6))
- model(home,"bridge",Vector3(9.5,0,-4))
+ bridge=model(home,"bridge",Vector3(9.5,0,-4))
+ toyhouses.mount(self)
  for k in W.SPECIAL:
   if W.SPECIAL[k]=="post":
    var a=k.split(",")
    var post=model(home,"lamp",Vector3(int(a[0]),0,int(a[1])))
+   blockwork.posts.append(post)
    if k=="-2,5":gate=post
    lantern(Vector3(int(a[0]),2.,int(a[1])),true)
  for point in [Vector3(-7.9,1.82,-3.55),Vector3(-2.5,1.88,-8.84),Vector3(.53,1.88,-8.84),Vector3(4,3.9,-10.3),Vector3(-3,4.9,-17.44)]:lantern(point,true)
@@ -196,7 +206,11 @@ func model(parent,id,p=Vector3.ZERO):
   parent.add_child(item)
   return item
  var m
- if shared.has(id):
+ if style and shapes.has(id) and blockwork.applies(id):
+  m=MultiMeshInstance3D.new()
+  m.multimesh=blockwork.press(self,id)
+  parent.add_child(m)
+ elif shared.has(id):
   m=MultiMeshInstance3D.new()
   m.multimesh=shared[id]
   parent.add_child(m)
@@ -208,8 +222,8 @@ func model(parent,id,p=Vector3.ZERO):
  return m
 
 var atelier=preload("res://src/atelier.gd").new()
-func avatar(parent,style):
- var outfit=clampi(style,0,4)
+func avatar(parent,costume):
+ var outfit=clampi(costume,0,4)
  return atelier.assemble(parent,outfit,STYLES[outfit],palette.figure)
 
 func lantern(p,lit):
@@ -232,6 +246,28 @@ func lantern(p,lit):
  b.mesh=cube
  b.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
  l.add_child(b)
+
+func choose_art(which:int):
+ which=clampi(which,0,4)
+ if style==which:return
+ style=which
+ canopy._setup(self)
+ if s.is_empty():return
+ # Rebuild only the scenery that depends on the cut. Do not call reset(),
+ # which would also reset a moving character and the machine animations.
+ if is_instance_valid(hero):
+  for k in chunks.keys():_retire_chunk(k)
+  changed.clear()
+  center=Vector2i(9000000,9000000)
+  stream(true)
+  camera_move()
+  held=""
+  blockwork.select(self)
+  toyhouses.select(self,style)
+  poppets.select(self,style)
+  vantage.prepare(self)
+  toyhouses.tick(self,0.)
+  environment(0.)
 
 func reset():
  s=game.farm.s
@@ -268,6 +304,9 @@ func reset():
  stream(true)
  apply_detail()
  camera_move()
+ blockwork.select(self)
+ toyhouses.select(self,style)
+ poppets.select(self,style)
 
 func apply_detail():
  sun.shadow_enabled=detail>0
@@ -277,6 +316,7 @@ func apply_detail():
  get_viewport().msaa_3d=Viewport.MSAA_2X if detail>=1 else Viewport.MSAA_DISABLED
  get_viewport().scaling_3d_scale=[.87,1.,1.][detail]
  palette.quality(detail)
+ vantage.prepare(self)
 
 # Only detailed chunks retain their per-tile parts. Updating one bed can then
 # keep every other crop/tree node and still use one terrain draw per chunk.
@@ -351,8 +391,33 @@ func fit_survey():
 func _survey_origin()->Vector2:
  return survey_center+Vector2(.48*sin(time*.21),0.) if title else survey_center
 
+func _drafting():
+ return "page" in game and game.page in ["works","decor"]
+
+func view_yaw()->float:
+ if _drafting():return survey_yaw
+ if vantage.locked:return vantage.angle.x
+ return wrapf(survey_yaw+vantage.AZIMUTH[style],-PI,PI) if style else survey_yaw
+
+func view_pitch()->float:
+ if _drafting():return survey_pitch
+ if vantage.locked:return vantage.angle.y
+ if not style:return survey_pitch
+ # Top-down mode is the same precise drawing surface in every medium.
+ var slope=1.-smoothstep(.83,1.24,survey_pitch)
+ return clampf(survey_pitch+vantage.ELEVATION[style]*slope,.55,1.5)
+
+func align_view(angle,elevation):
+ vantage.set_angle(angle,elevation)
+ if survey:fit_survey()
+
+func release_view():
+ if not vantage.locked:return
+ vantage.locked=false
+ if survey:fit_survey()
+
 func _survey_angle()->float:
- return survey_yaw+sin(time*.11)*.041 if title else survey_yaw
+ return view_yaw()+sin(time*.11)*.041 if title else view_yaw()
 
 # Only fringe chunks can enter the frame solely because of their elevation.
 # Cache their actual range, invalidated by dirty(), instead of keeping a
@@ -400,13 +465,14 @@ func _survey_queue(c:Vector2i,force:bool)->int:
  var extent=Vector2(vp.x/maxf(1.,vp.y),1.)*(survey_size*.5)
  var origin=_survey_origin()
  var angle=_survey_angle()
+ var tilt=view_pitch()
  # The idle path contains no terrain scans or sorting. Sub-tile motion and
  # title sway spend a small part of the overlap already loaded at the edges.
  var motion=origin.distance_to(_lens_center)+absf(angle-_lens_angle)*64.+extent.distance_to(_lens_extent)*1.7
- if not force and not _lens_dirty and c==center and survey_pitch==_lens_pitch and motion<.8:return 0
+ if not force and not _lens_dirty and c==center and tilt==_lens_pitch and motion<.8:return 0
  _lens_center=origin
  _lens_angle=angle
- _lens_pitch=survey_pitch
+ _lens_pitch=tilt
  _lens_extent=extent
  _lens_dirty=false
  center=c
@@ -416,8 +482,8 @@ func _survey_queue(c:Vector2i,force:bool)->int:
  # Project each 8x8 square onto both camera axes. A level at height h
  # shifts up by h*cos(pitch). Beyond the floor include crowns up to 4.8
  # screen units above their roots and 3.4 world units of dappled shade.
- var sine=sin(survey_pitch)
- var cosine=cos(survey_pitch)
+ var sine=sin(tilt)
+ var cosine=cos(tilt)
  var half=C*.5*(absf(cos(angle))+absf(sin(angle)))
  var halo=3.4
  var spare=4. if detail==0 else 8.
@@ -589,6 +655,7 @@ func tile(a,g,x,z,near):
  if f in W.TREES:
   # Keep the same illustrated orchard in low angles and on the map.
   # Distant perspective trees remain baked into their terrain batch.
+  if style and canopy.tree(self,g,f,x,h,z,t):return
   if survey or near:woodcut.plant(self,g,f,x,h,z,t)
   else:grove.plant(self,g,a,f,x,h,z,t,near)
   return
@@ -597,6 +664,7 @@ func tile(a,g,x,z,near):
  if s.plots.has(k):
   var bed=s.plots[k]
   if not bed.get("id","").is_empty():
+   if style and canopy.plant(self,g,bed,p,t):return
    if sheaves.extra(self,g,bed,p,t):return
    if bed.growth>=1. and sheaves.plant(self,g,bed.id,p,t):return
    if bed.growth<1. and bed.id in sheaves.PLANTS:
@@ -618,7 +686,7 @@ func tile(a,g,x,z,near):
 
 func screen_delta(delta:Vector2)->Vector2:
  var scale=survey_size/maxf(1.,get_viewport().get_visible_rect().size.y)
- return (Vector2(delta.x,delta.y/sin(survey_pitch))*scale).rotated(-survey_yaw)
+ return (Vector2(delta.x,delta.y/sin(view_pitch()))*scale).rotated(-view_yaw())
 
 func pan_to(destination:Vector2):
  survey_center=destination.clamp(Vector2.ONE*-999940.,Vector2.ONE*999940.)
@@ -626,17 +694,18 @@ func pan_to(destination:Vector2):
  camera_move()
 
 func survey_lens():
+ var tilt=view_pitch()
  var origin=_survey_origin()
  var target=Vector3(origin.x,0,origin.y)
  # Keep even a 17-high column at the lower screen edge in front of the
  # near plane. Orthographic scale is independent of camera distance.
- var depth=maxf(34.,(18.5+survey_size*.5*cos(survey_pitch))/sin(survey_pitch))
+ var depth=maxf(34.,(18.5+survey_size*.5*cos(tilt))/sin(tilt))
  camera.projection=Camera3D.PROJECTION_ORTHOGONAL
  camera.size=survey_size
- camera.rotation=Vector3(-survey_pitch,_survey_angle(),0.)
+ camera.rotation=Vector3(-tilt,_survey_angle(),0.)
  camera.position=target+camera.basis.z*depth
  if sun.shadow_enabled:
-  sun.directional_shadow_max_distance=maxf(46.,depth+(survey_size*.5*cos(survey_pitch)+4.)/sin(survey_pitch))
+  sun.directional_shadow_max_distance=maxf(46.,depth+(survey_size*.5*cos(tilt)+4.)/sin(tilt))
  gate.visible=true
  hero.visible=false
  for house in houses.values():house.visible=true
@@ -658,6 +727,12 @@ func camera_move():
   heading=.158+sin(time*.114)*.053
   angle=-.051
   distance=5.84+sin(time*.18)*.25
+ if style and not title and mode!=1:
+  # Dolly back while narrowing the lens to hold the foreground figure
+  # at the same apparent scale and compress the depth of the scenery.
+  var dolly=tan(deg_to_rad(22.))/tan(deg_to_rad(vantage.FIELD[style]*.5))
+  distance=minf(distance*dolly,24.)
+  angle=clampf(angle+vantage.WALK_RISE[style],.035,1.42)
  if mode==1 and not title:
   origin.y=ground+1.41
   distance=0
@@ -674,7 +749,7 @@ func camera_move():
    high=maxf(high,(floor_y+.45-origin.y)*span/(i*.5))
  camera.position=origin+forward*span+Vector3.UP*high
  camera.rotation=Vector3(-atan2(high,span) if distance>0 else -angle,heading,0)
- camera.fov=view_fov if distance==0 else 44
+ camera.fov=view_fov if distance==0 else vantage.FIELD[style]
  gate.visible=not title
  hero.visible=distance>0
  var slope=tan(angle)
@@ -712,8 +787,13 @@ func pick(point:Vector2)->Dictionary:
   z=roundi(origin.z)
   tx=(.5+(x-origin.x)*dx)*sx
   tz=(.5+(z-origin.z)*dz)*sz
+ var precise=style>0 and home.visible and not _drafting()
+ var decor_hit=toyhouses.pick_surface(self,origin,ray) if precise else {}
  while travel<65.:
   var end=minf(tx,tz)
+  if decor_hit and decor_hit.depth<=end:
+   var addr=W.HOUSES[decor_hit.id]
+   return {"x":addr[0],"z":addr[1],"k":W.key(addr[0],addr[1]),"y":0.,"who":"","building":decor_hit.id}
   var k=W.key(x,z)
   var y=W.height(s,x,z)
   var height=y
@@ -721,7 +801,7 @@ func pick(point:Vector2)->Dictionary:
   var who=""
   var crop=s.plots.get(k,{})
   if building and not houses[building].visible:building=""
-  if building:height+=W.HOUSES[building][4]
+  if building:height+=0. if precise else W.HOUSES[building][4]
   elif crop:height+=.09+crop.growth*.425
   elif s.machines.has(k):height+=.28 if s.machines[k].id in ["belt","fastBelt","cable"] else .93
   else:
@@ -969,6 +1049,9 @@ func environment(dt):
  env.ambient_light_energy=.24+light*.28
  var haze=[Color("ccf1ff"),Color("ffe6f4"),Color("ffd7a7")][s.planet]
  env.fog_light_color=Color("2f4079").lerp(haze,light).lerp(Color("ffd597"),3.26*night*light).lerp(Color("97accc"),clouds*(.24+.48*light))
+ vantage.light(self,light,amber,clouds,night)
+ ranges.draw(self,light,amber,clouds)
+ if style:canopy.light(self,light,clouds,brush_time)
  sky.set_shader_parameter("daylight",light)
  sky.set_shader_parameter("twilight",4.*light*night)
  sky.set_shader_parameter("phase",brush_time)
@@ -1041,12 +1124,16 @@ func advance(dt):
   elif not title:a.rotation.z=0.
  cursor.visible=not focus.is_empty() and not title
  if cursor.visible:
-  cursor.position=Vector3(focus.x,focus.y+(.063 if s.plots.has(focus.k) else .01),focus.z)
+  var plane=focus.y+(.063 if s.plots.has(focus.k) else .01)
+  if focus.y<0 and W.water(s,focus.x,focus.z):plane=-.136 if style else -.264
+  cursor.position=Vector3(focus.x,plane,focus.z)
  players(dt)
  details()
- if home.visible:fair.update(self,[Guild.rank(s,"cottage"),Guild.rank(s,"market"),Guild.rank(s,"mill"),Guild.rank(s,"tower")],dt)
+ if home.visible:toyhouses.decorate(self,[Guild.rank(s,"cottage"),Guild.rank(s,"market"),Guild.rank(s,"mill"),Guild.rank(s,"tower")],dt)
+ toyhouses.tick(self,dt)
  spire.update(self,dt)
  wildlife.update(self,dt)
+ poppets.tick(self,dt)
  environment(dt)
 
 func ground_shadows():

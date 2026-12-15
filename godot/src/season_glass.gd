@@ -10,13 +10,13 @@ const FONT=preload("res://assets/Valley.otf")
 static func record(a):
  var w=a.world
  if not w.survey:return []
- return [a.farm.s.planet,w.survey_center.x,w.survey_center.y,w.survey_size,w.survey_yaw,w.survey_pitch]
+ return [a.farm.s.planet,w.survey_center.x,w.survey_center.y,w.survey_size,w.view_yaw(),w.view_pitch()]
 
 static func possible(a,view):
  if not view is Array or view.size()!=6:return false
  for x in view:
   if not (x is int or x is float) or not is_finite(x):return false
- return a.world.survey and a.farm.s.planet==view[0] and absf(view[1])<=999940 and absf(view[2])<=999940 and view[3]>=5.5 and view[3]<=23.01 and view[5]>=.67 and view[5]<=1.5
+ return a.world.survey and a.farm.s.planet==view[0] and absf(view[1])<=999940 and absf(view[2])<=999940 and view[3]>=5.5 and view[3]<=23.01 and view[5]>=.55 and view[5]<=1.5
 
 func resume_scene(a,entry,tex):
  var v=entry.lens
@@ -24,14 +24,17 @@ func resume_scene(a,entry,tex):
  first=entry.day
  second=a.farm.s.day
  paper=tex
- w.survey_yaw=wrapf(v[4],-PI,PI)
- w.survey_pitch=v[5]
+ # 6.2 recorded the raw camera angles, which were also the displayed
+ # angles. The new six-number record still uses true projection angles.
  w.survey_size=w.survey_zoom(v[3])
  w.pan_to(Vector2(v[1],v[2]))
- w.fit_survey()
+ w.align_view(wrapf(v[4],-PI,PI),v[5])
  set_anchors_and_offsets_preset(PRESET_FULL_RECT)
  resized.connect(queue_redraw)
  mouse_filter=MOUSE_FILTER_IGNORE
+
+func release_scene(a):
+ a.world.release_view()
 
 func slide(x):
  cut=clampf(x/maxf(1.,size.x),.006,.994)

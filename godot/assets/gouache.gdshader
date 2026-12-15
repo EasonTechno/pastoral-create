@@ -150,6 +150,7 @@ void light() {
   if(valley_medium==1){mask=mix(.21,1.,smoothstep(.11,.81,ATTENUATION));}
   if(valley_medium==2){lit=.13+.94*step(.39,nl);mask=step(.53,ATTENUATION);}
   if(valley_medium==3){lit=.16+.54*step(.12,nl)+.46*step(.71,nl);}
+  if(valley_medium==4){lit=.16+.58*step(.11,nl)+.27*step(.83,nl);mask=mix(.12,1.,step(.38,ATTENUATION));}
   vec3 warm=vec3(.397,.317,.203)+dusk*vec3(.212,.052,-.106);
   // Hard-edged burnish on the curved clockwork, mixed in after the
   // light cut so it moves across the facets with the view.
@@ -160,6 +161,7 @@ void light() {
   if(valley_medium==1){warm*=vec3(1.04,1.07,1.21);leaf*=.58;}
   if(valley_medium==2){leaf=step(.12,leaf)*vec3(.154,.135,.088);}
   if(valley_medium==3){warm*=vec3(1.18,1.09,.66);leaf*=1.59;}
+  if(valley_medium==4){leaf*=.13;warm*=vec3(1.,1.03,1.1);}
   DIFFUSE_LIGHT+=leaf*mask*LIGHT_COLOR*(.34+.66*daylight);
   DIFFUSE_LIGHT+=((ALBEDO*warm+.017)*lit*mask*LIGHT_COLOR)
        *(.68+.32*daylight);

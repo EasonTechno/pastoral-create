@@ -3,7 +3,7 @@ extends "res://src/session.gd"
 var medium=preload("res://src/medium.gd").new()
 var dial=preload("res://src/easel.gd").new()
 const PAGES={
- "studio":["map","四季画会"],"album":["book","本机画册"],"media":["leaf","实验材质"],"carillon":["gear","风车乐坊"],
+ "studio":["map","四季画会"],"album":["book","本机画册"],"media":["leaf","画风试色册"],"carillon":["gear","风车乐坊"],
  "school":["book","星穗学堂"],
  "registry":["book","万象图鉴"],
  "routes":["map","十二奇境"],
@@ -163,7 +163,7 @@ func panels_for_edit():return panels.has("program") and panels.program.tab==1
 func place_toast():
  var size=toast_box.get_combined_minimum_size()
  var area=notices.size
- var y=area.y-size.y-88. if page in ["bench","works","decor"] else area.y-size.y-10. if page else (area.y-226. if playing else 32.)
+ var y=area.y-size.y-100. if page in ["bench","works","decor","lens"] else area.y-size.y-10. if page else (area.y-226. if playing else 32.)
  toast_box.size=size
  toast_box.position=Vector2((area.x-size.x)*.5,y)
  toast_box.modulate.a=1.
@@ -345,6 +345,7 @@ func take_picture():
  if playing and page!="lens":
   close()
   page="lens"
+  toast_box.hide()
   base.hide()
   coach.draw_editor(self)
   dial.enter(self)

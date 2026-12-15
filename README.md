@@ -1,22 +1,22 @@
-# 发条农庄 · 星穗谷　6.2 画境
+# 发条农庄 · 星穗谷　6.3 纸上山谷
 
-[![发条农庄主界面，玻璃风车房与黄铜云梭](docs/v6/cover.png)](https://github.com/EasonTechno/pastoral-create/releases/tag/v6.2.0)
+[![纸雕剧场中的星穗谷](docs/v63/folio4.webp)](https://github.com/EasonTechno/pastoral-create/releases/tag/v6.3.0)
 
 **把收割机开进自己种的麦田。** 给履带车接一排机架，前面装收割头，后面装喷头。田边的风力面包房正等着第一袋小麦。想给星港留点粮，就让感应箱在仓库见底前停下石磨。
 
-[下载 6.2 正式版](https://github.com/EasonTechno/pastoral-create/releases/tag/v6.2.0) · [更新说明](docs/v62/CHANGELOG.md) · [操作与存档](godot/README.md) · [5.0 稳定版](https://github.com/EasonTechno/pastoral-create/releases/tag/v5.0.0)
+[下载 6.3 正式版](https://github.com/EasonTechno/pastoral-create/releases/tag/v6.3.0) · [更新说明](docs/v63/CHANGELOG.md) · [操作与存档](godot/README.md) · [5.0 稳定版](https://github.com/EasonTechno/pastoral-create/releases/tag/v5.0.0)
 
-## 今天想画什么
+## 风车的影子落在哪里
 
-试试「设置 → 材质 → 试色册」。去「总览 → 四季画会」挑一张画题，等下个季节再用「今昔复拍」回到原机位。也可以去「风车乐坊」听一听邻居送来的谱子。[画会和乐坊操作指南](docs/v62/guide.md)
+进「设置 → 画风 → 试色册」，拖动大图比较同一个农庄。点「实景试画」，再点上方「明暗稿」。观察风叶投下的影子和树冠之间露出的河面。正交经营下仍可自由转动视角。[看画册和操作说明](docs/v63/guide.md)
 
 | 水彩 · 雨后花笺 | 版画 · 靛青套色 |
 | --- | --- |
-| ![冷压纸和湿画法](docs/v62/wash.webp) | ![木刻刀痕与套色](docs/v62/relief.webp) |
-| 油画 · 向日厚彩 | 今昔复拍 · 左右拖动比对 |
-| ![油画厚涂](docs/v62/oil.webp) | ![在同一机位比较两次拍摄](docs/v62/then_now.webp) |
-| 四季画会 | 风车乐坊 |
-| ![画会日题](docs/v62/exhibit.webp) | ![齿轮与音钉](docs/v62/music.webp) |
+| ![水彩](docs/v63/folio1.webp) | ![版画](docs/v63/folio2.webp) |
+| 油画 · 向日厚彩 | 纸雕 · 裁光剧场 |
+| ![油画黄昏](docs/v63/mill3.webp) | ![纸雕灯夜](docs/v63/night4.webp) |
+| 版画明暗稿 | 纸雕明暗稿 |
+| ![版画明暗](docs/v63/mono2.webp) | ![纸雕明暗](docs/v63/mono4.webp) |
 
 ## 第一次来，先收一垄麦
 
@@ -44,15 +44,15 @@
 
 | 平台 | 安装文件 | 说明 |
 | --- | --- | --- |
-| Android | [APK](https://github.com/EasonTechno/pastoral-create/releases/download/v6.2.0/Pastoral-Create-6.2.0-Android.apk) | 横屏触控，支持 ARM64、ARMv7、x86-64 |
-| Windows | [x86-64 ZIP](https://github.com/EasonTechno/pastoral-create/releases/download/v6.2.0/Pastoral-Create-6.2.0-Windows-x86_64.zip) | 解压后运行 EXE |
-| Linux | [x86-64 ZIP](https://github.com/EasonTechno/pastoral-create/releases/download/v6.2.0/Pastoral-Create-6.2.0-Linux-x86_64.zip) | 解压后运行 .x86_64 文件 |
-| macOS | [Universal ZIP](https://github.com/EasonTechno/pastoral-create/releases/download/v6.2.0/Pastoral-Create-6.2.0-macOS-universal.zip) | Apple Silicon 与 Intel，临时签名，未经 Apple 公证 |
-| 自建联机 | [星穗谷服务端](https://github.com/EasonTechno/pastoral-create/releases/download/v6.2.0/Pastoral-Valley-Server-6.2.0.zip) | 含 Linux x86-64 常驻引擎，另需 Node.js 22+ |
+| Android | [APK](https://github.com/EasonTechno/pastoral-create/releases/download/v6.3.0/Pastoral-Create-6.3.0-Android.apk) | 横屏触控，支持 ARM64、ARMv7、x86-64 |
+| Windows | [x86-64 ZIP](https://github.com/EasonTechno/pastoral-create/releases/download/v6.3.0/Pastoral-Create-6.3.0-Windows-x86_64.zip) | 解压后运行 EXE |
+| Linux | [x86-64 ZIP](https://github.com/EasonTechno/pastoral-create/releases/download/v6.3.0/Pastoral-Create-6.3.0-Linux-x86_64.zip) | 解压后运行 .x86_64 文件 |
+| macOS | [Universal ZIP](https://github.com/EasonTechno/pastoral-create/releases/download/v6.3.0/Pastoral-Create-6.3.0-macOS-universal.zip) | Apple Silicon 与 Intel，临时签名，未经 Apple 公证 |
+| 自建联机 | [星穗谷服务端](https://github.com/EasonTechno/pastoral-create/releases/download/v6.3.0/Pastoral-Valley-Server-6.3.0.zip) | 含 Linux x86-64 常驻引擎，另需 Node.js 22+ |
 
-[文件校验值](https://github.com/EasonTechno/pastoral-create/releases/download/v6.2.0/SHA256SUMS) · [版本测试记录](docs/v62/validation.md)
+[文件校验值](https://github.com/EasonTechno/pastoral-create/releases/download/v6.3.0/SHA256SUMS) · [版本测试记录](docs/v63/validation.md)
 
-**安卓先保留旧版。** 6.2 使用独立签名和包名，可与 6.1 共存。请按[旧档迁移](godot/README.md#旧档迁移)通过自建服务器转移农庄。电脑沿用原生版存档目录，升级前请备份。
+**安卓 6.2 可直接覆盖升级。** 6.1 使用不同的包名和签名，请按[旧档迁移](godot/README.md#旧档迁移)通过自建服务器转移农庄。电脑沿用原生版存档目录，升级前请备份。
 
 ## 第一座农庄
 

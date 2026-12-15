@@ -56,6 +56,10 @@ vec3 print_stock(vec3 col,float sun,float facet) {
   vec3 color=mix(col,vec3(.14,.452,.413)*(.71+v),leaf*.63);
   return color+vec3(v-y)*.63+vec3(.031,.009,-.02)*(2.*top-1.);
  }
+ if (valley_medium==4) {
+  vec3 stock=mix(col,vec3(.093,.584,.504)*(.78+y),leaf*.55);
+  return mix(stock*vec3(.834,.844,.974),stock*vec3(1.096,1.03,.907),top)+vec3(.015,.014,.017);
+ }
  vec3 pigment=col*vec3(1.035,.98,1.021);
  pigment+=vec3(-.039,.005,.093)*(1.-top)+vec3(.046,.028,-.035)*top;
  pigment+=vec3(.017,-.046,.033)*warm+vec3(-.066,.008,.052)*leaf;

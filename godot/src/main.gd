@@ -57,7 +57,7 @@ func _process(delta):
    var axis=Vector2(down(KEY_D)-down(KEY_A)+down(KEY_RIGHT)-down(KEY_LEFT),down(KEY_S)-down(KEY_W)+down(KEY_DOWN)-down(KEY_UP))+stick_axis
    if world.survey:
     if axis:
-     world.pan_to(world.survey_center+axis.limit_length().rotated(-world.survey_yaw)*world.survey_size*dt*(1.14 if down(KEY_SHIFT) else .61)*renovate.speed(farm.s))
+     world.pan_to(world.survey_center+axis.limit_length().rotated(-world.view_yaw())*world.survey_size*dt*(1.14 if down(KEY_SHIFT) else .61)*renovate.speed(farm.s))
     world.survey_yaw=wrapf(world.survey_yaw+(down(KEY_Q)-down(KEY_E))*dt*1.68,-PI,PI)
     board.tick(self,dt)
    else:

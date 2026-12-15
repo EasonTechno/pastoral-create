@@ -219,17 +219,19 @@ func _corn():
 # The eight seasonal species share the survey cutout and illustrated seed bags.
 # Close camera mode uses a solid, wind-responsive mesh at every growth stage.
 var seasonal_meshes={}
+func crest(v,g,p,line):
+	var flag_key="crest"+str(line)
+	if not seasonal_meshes.has(flag_key):
+		seasonal_meshes[flag_key]=Botany.new().crest(line,v.palette.cereal)
+	var flag=MeshInstance3D.new()
+	flag.mesh=seasonal_meshes[flag_key]
+	flag.position=p+Vector3(.31,0,-.26)
+	g.add_child(flag)
+
 func extra(v,g,bed,p,t):
 	var line=int(bed.get("cultivar",-1))
 	if v.survey and line>=0 and bed.growth>=1. and plant(v,g,bed.id,p,t,line):return true
-	if line>=0:
-		var flag_key="crest"+str(line)
-		if not seasonal_meshes.has(flag_key):
-			seasonal_meshes[flag_key]=Botany.new().crest(line,v.palette.cereal)
-		var flag=MeshInstance3D.new()
-		flag.mesh=seasonal_meshes[flag_key]
-		flag.position=p+Vector3(.31,0,-.26)
-		g.add_child(flag)
+	if line>=0:crest(v,g,p,line)
 	if bed.id not in EXTRA:return false
 	if v.survey and bed.growth>=1. and plant(v,g,bed.id,p,t):return true
 	var step=clampi(floori(bed.growth*3.),0,3)

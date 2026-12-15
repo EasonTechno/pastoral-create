@@ -1,7 +1,10 @@
 extends RefCounted
 ## A local contact sheet, separate from saves and server commands.
 const Book=preload("res://src/studio_catalog.gd")
-const SWATCHES=[preload("res://assets/swatch0.webp"),preload("res://assets/swatch1.webp"),preload("res://assets/swatch2.webp"),preload("res://assets/swatch3.webp")]
+# These full-width proofs belong to the album and the open comparison
+# window. Keep them out of the startup scene and release on page close.
+const SWATCHES=["res://assets/swatch0.webp","res://assets/swatch1.webp","res://assets/swatch2.webp",
+ "res://assets/swatch3.webp","res://assets/swatch4.webp"]
 const CAP=360
 const SHEET=4
 var offset=0
@@ -24,17 +27,184 @@ var right_turn
 var result=""
 var linger=0.
 var lattice
+var value_key
 
-func reset():offset=0
+## Two actual in-game exposures at the same place. They keep their own
+## perspective. A movable mask uncovers one exposure, never blends them.
+class Proof extends Control:
+ const FACE=preload("res://assets/Valley.otf")
+ const HONEY=Color("ffdaa2")
+ const DARK=Color("123039f5")
+ var paper=[]
+ var titles=[]
+ var first=-1
+ var last=0
+ var split=false
+ var seam=.43
+ var held=-2
+ var moved=false
+ var start=Vector2.ZERO
+
+ func configure(textures,names,selected,other):
+  paper=textures
+  titles=names
+  first=other
+  last=selected
+  mouse_default_cursor_shape=Control.CURSOR_HSPLIT
+  mouse_filter=Control.MOUSE_FILTER_STOP
+  clip_contents=true
+  focus_mode=Control.FOCUS_CLICK
+  texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR
+  resized.connect(queue_redraw)
+
+ func drag(x):
+  split=true
+  seam=clampf(x/maxf(1.,size.x),.005,.995)
+  queue_redraw()
+
+ func _notification(what):
+  if what==NOTIFICATION_APPLICATION_FOCUS_OUT or what==NOTIFICATION_VISIBILITY_CHANGED:held=-2
+
+ func _gui_input(e):
+  if e is InputEventKey:
+   if not e.pressed:return
+   match e.keycode:
+    KEY_LEFT:drag(size.x*(seam-.04))
+    KEY_RIGHT:drag(size.x*(seam+.04))
+    KEY_ENTER,KEY_SPACE:
+     split=not split
+     queue_redraw()
+    _:return
+   accept_event()
+   return
+  if e is InputEventMouse:
+   if e is InputEventMouseButton and e.button_index!=MOUSE_BUTTON_LEFT:return
+  elif not (e is InputEventScreenTouch or e is InputEventScreenDrag):return
+  var id=-1 if e is InputEventMouse else e.index
+  if e is InputEventMouseButton or e is InputEventScreenTouch:
+   if e.pressed and held==-2:
+    held=id
+    start=e.position
+    moved=false
+   elif not e.pressed and held==id:
+    held=-2
+    if not moved and not e.canceled:
+     split=not split
+     seam=.43
+     queue_redraw()
+  elif held==id:
+   if absf(e.position.x-start.x)>5.:moved=true
+   if moved:drag(e.position.x)
+  accept_event()
+
+ func _caption(label,at:Vector2,hot=false):
+  var width=FACE.get_string_size(label,HORIZONTAL_ALIGNMENT_LEFT,-1,18).x+30
+  var rect=Rect2(at.x if at.x>0 else size.x+at.x-width,at.y,width,37)
+  draw_rect(rect,Color("ffce77f1") if hot else DARK)
+  draw_rect(rect,HONEY,false,1.)
+  draw_string(FACE,rect.position+Vector2(0,25),label,HORIZONTAL_ALIGNMENT_CENTER,width,18,DARK if hot else HONEY)
+
+ func _print(tex,edge):
+  var image=tex.get_size()
+  var span=size/maxf(size.x/image.x,size.y/image.y)
+  draw_texture_rect_region(tex,Rect2(Vector2.ZERO,size*Vector2(edge,1)),Rect2((image-span)*.5,span*Vector2(edge,1)))
+
+ func _draw():
+  if not size.x or not size.y or paper.is_empty():return
+  _print(paper[last],1.)
+  if split:
+   _print(paper[first],seam)
+   var center=Vector2(size.x*seam,size.y*.5)
+   for n in [5,2]:
+    draw_line(Vector2(center.x,0),Vector2(center.x,size.y),DARK if n==5 else HONEY,n)
+   draw_circle(center,24,DARK)
+   draw_arc(center,22,0,TAU,52,HONEY,2.,true)
+   for d in [-1.,1.]:
+    draw_polyline(PackedVector2Array([center+Vector2(5*d,-7),center+Vector2(12*d,0),center+Vector2(5*d,7)]),HONEY,2.8,true)
+   if center.x>135:_caption(titles[first],Vector2(14,14))
+   if size.x-center.x>135:_caption(titles[last],Vector2(-14,14),true)
+  else:
+   _caption(titles[last],Vector2(14,14),true)
+   _caption("划动对照 · "+titles[first],Vector2(-14,size.y-51))
+  draw_rect(Rect2(Vector2.ZERO,size).grow(-1),HONEY,false,1.6)
+
+var other=-1
+var proof
+func reset():
+ offset=0
+ other=-1
+ proof=null
 
 func ribbon(a,parent):
  var u=a.ui
  var row=u.h(u.card(parent),9)
- u.label(row,"材质",22,"194843")
- for i in 4:
+ u.label(row,"画风",22,"194843")
+ for i in Book.MEDIUM.size():
   var on=i==a.settings.paint
   u.fill(u.btn(row,a.medium.NAMES[i],a.setting.bind("paint",i),"check" if on else "","green" if on else "cream",0,56))
  u.btn(row,"试色册",a.open.bind("media"),"leaf","gold",150,56)
+
+func _select(a,i):
+ if a.page!="media" or a.settings.paint==i:return
+ var keep_seam=proof.seam if is_instance_valid(proof) and proof.split else -1.
+ other=int(a.settings.paint)
+ a.setting("paint",i)
+ if keep_seam>0. and is_instance_valid(proof):
+  proof.split=true
+  proof.seam=keep_seam
+  proof.queue_redraw()
+
+func swatch(id:int):
+ return load(SWATCHES[id])
+
+func _folio(a,body):
+ var u=a.ui
+ var m=a.medium
+ var selected=int(a.settings.paint)
+ var prior=other if other>=0 and other!=selected else (4 if selected==0 else 0)
+ var active_notes=a.playing and a.coach.active!="" and not a.coach.folded
+ var available=a.mobile_height()-(100 if active_notes else 0)
+ var width=a.mobile_width()
+ var height=clampf(minf(available-94.,(width-244.)*.50),286.,528.)
+ var row=u.h(body,12)
+ var matte=u.fill(u.panel(row,u.frame("233d3f","7c4126",10,2,3,7)))
+ proof=Proof.new()
+ matte.add_child(proof)
+ proof.custom_minimum_size.y=height
+ var plates=[]
+ for i in SWATCHES.size():plates.append(swatch(i))
+ proof.configure(plates,m.TITLES,selected,prior)
+ var choices=u.v(row,7)
+ var width_list=clampf(width-height*2.17-26.,274.,451.)
+ choices.custom_minimum_size.x=width_list
+ for i in Book.MEDIUM.size():
+  var hot=i==selected
+  var button=u.btn(choices,"",_select.bind(a,i),"","green" if hot else "cream",0,53)
+  button.size_flags_vertical=Control.SIZE_EXPAND_FILL
+  var scene=TextureRect.new()
+  button.add_child(scene)
+  scene.texture=plates[i]
+  scene.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
+  scene.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_COVERED
+  scene.mouse_filter=Control.MOUSE_FILTER_IGNORE
+  scene.texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR
+  var edge=clampf(width_list*.37,86.,160.)
+  u.anchor(scene,0,0,0,1,7,6,edge,-9)
+  var caption=u.label(button,m.NAMES[i],21,"ffefb5" if hot else "173e40")
+  u.anchor(caption,0,0,0,1,edge+10,0,edge+61,-4)
+  var title=u.label(button,m.TITLES[i],17,"ecdcaf" if hot else "8b5332")
+  u.anchor(title,0,0,1,1,edge+66,0,-10,-4)
+  if hot:
+   var pin=u.sprite(button,"check",28)
+   u.anchor(pin,1,.5,1,.5,-36,-16,-8,12)
+ var tools=u.h(u.card(body),9)
+ u.btn(tools,"设置",a.open.bind("settings"),"gear","cream",115,55)
+ u.fill(u.label(tools,m.NOTES[selected],18,"21544b",true))
+ if selected:
+  for i in 3:
+   var on=a.settings.strokes==i
+   u.btn(tools,["细笔","标准","阔笔"][i],a.setting.bind("strokes",i),"","green" if on else "cream",94,54)
+ if a.playing:u.btn(tools,"实景试画",a.take_picture,"sun","green",155,55)
 
 func _picture(parent,tex,height,act):
  var photo=TextureRect.new()
@@ -57,30 +227,7 @@ func render(a,id,body):
  if id=="album":
   _album(a,body)
   return
- var u=a.ui
- var m=a.medium
- var top=u.h(body)
- u.label(top,"同一片麦田，四种画法",23,"22514a")
- u.space(top)
- u.btn(top,"游戏设置",a.open.bind("settings"),"gear","cream",154,55)
- if a.playing:u.btn(top,"实景试画",a.take_picture,"sun","green",155,55)
- var row=u.h(body,12)
- var height=clampf(a.mobile_height()*.43,128.,254.) if a.touch else 139.
- for i in 4:
-  var on=i==a.settings.paint
-  var box=u.fill(u.panel(row,u.frame("1c514c" if on else "fff1cb","ad6631" if on else "c49257",13,2,3,10)))
-  var col=u.v(box)
-  var act=a.setting.bind("paint",i)
-  _picture(col,SWATCHES[i],height,act)
-  u.center(u.label(col,m.TITLES[i],20,"fce5ae" if on else "733f23"))
-  u.btn(col,m.NAMES[i],act,"check" if on else "","gold" if on else "cream",0,54)
- var tools=u.h(u.card(body),9)
- u.fill(u.label(tools,m.NOTES[a.settings.paint] if a.settings.paint else "经典墨线 · 选择实验材质可调节笔触",18,"21544b",true))
- for i in 3:
-  var on=a.settings.strokes==i
-  var b=u.btn(tools,["细笔","标准","阔笔"][i],a.setting.bind("strokes",i),"","green" if on else "cream",112,54)
-  b.disabled=a.settings.paint==0
- u.label(body,"实验材质会改变世界的用色和光影。文字与按钮保持原样。",17,"774830",true)
+ _folio(a,body)
 
 func _load(a):
  var path=a.storage._root.path_join("prints")
@@ -93,7 +240,7 @@ func _load(a):
   for p in raw.photos:
    if not p is Dictionary or not valid(p.get("id")):continue
    stock.append({"id":p.id,"lens":p.get("lens",[]),"place":str(p.get("place","")).left(46),"day":int(str(p.get("day",1))),
-    "paint":clampi(int(str(p.get("paint",0))),0,3),"seal":clampi(int(str(p.get("seal",0))),0,6)})
+    "values":p.get("values",false)==true,"paint":clampi(int(str(p.get("paint",0))),0,Book.MEDIUM.size()-1),"strokes":clampi(int(str(p.get("strokes",1))),0,2),"seal":clampi(int(str(p.get("seal",0))),0,6)})
    if stock.size()>=CAP:break
 
 func valid(id):
@@ -130,7 +277,7 @@ func _album(a,body):
  u.btn(top,"取景",a.take_picture,"sun","green",126,56)
  if not stock:
   var card=u.card(body)
-  _picture(card,SWATCHES[a.settings.paint],202.,a.take_picture)
+  _picture(card,swatch(a.settings.paint),202.,a.take_picture)
   u.center(u.label(card,"在取景框里按「留影」，为农庄收下第一张画。",20,"64412b",true))
   return
  var row=u.h(body)
@@ -152,7 +299,7 @@ func _album(a,body):
   if p.seal:
    u.sprite(cap,Book.GLYPHS[p.seal],28)
    u.label(cap,Book.SEALS[p.seal],16,"a04126")
-  u.btn(col,"第 %d 天 · %s"%[p.day,Book.MEDIUM[p.paint]],act,"","cream",0,54)
+  u.btn(col,"第 %d 天 · %s"%[p.day,Book.MEDIUM[p.paint]+("稿" if p.get("values",false) else "")],act,"","cream",0,54)
  var pager=u.h(body)
  u.btn(pager,"上一页",turn.bind(a,-SHEET),"","plain",126,54).disabled=offset==0
  u.fill(u.center(u.label(pager,"%d / %d     ·     本机照片不会随农庄同步"%[1+floori(float(offset)/SHEET),ceili(float(stock.size())/SHEET)],18,"745132")))
@@ -218,6 +365,8 @@ func compare(a,entry,tex):
  if busy or not reading or not Glass.possible(a,entry.lens):return
  a.close()
  a.take_picture()
+ change(a,entry.paint,entry.get("strokes",1))
+ if entry.get("values",false):study(a)
  split=Glass.new()
  frame.add_child(split)
  frame.move_child(split,0)
@@ -228,6 +377,7 @@ func compare(a,entry,tex):
  result="左右滑动看今昔  ·  留影只拍今天"
  linger=3.3
  wait=0.
+ tick(a,0.)
 
 func _toggle(e):
  if e is InputEventMouseButton and e.pressed and e.button_index==MOUSE_BUTTON_LEFT:rails.visible=not rails.visible
@@ -270,6 +420,7 @@ func enter(a):
  var strip=u.fill(u.panel(top,u.frame("102c31db","d7bb75",11,1,0,12)))
  cue=u.center(u.label(strip,"",19,"fff3ce"))
  cue.clip_text=true
+ value_key=u.btn(top,"明暗稿",study.bind(a),"","glass",110,60)
  u.btn(top,"井字格",grid,"","glass",110,60)
  u.btn(top,"收起",a.close,"","cream",92,60)
  var bot=u.h(rails,8)
@@ -277,8 +428,8 @@ func enter(a):
  left_turn=u.btn(bot,"左转",rotate.bind(a,1),"","glass",87,65)
  right_turn=u.btn(bot,"右转",rotate.bind(a,-1),"","glass",87,65)
  u.space(bot)
- for i in 4:
-  var b=u.btn(bot,Book.MEDIUM[i],change.bind(a,i),"","glass",103,65)
+ for i in Book.MEDIUM.size():
+  var b=u.btn(bot,Book.MEDIUM[i],change.bind(a,i),"","glass",106,65)
   pickers.append(b)
  u.space(bot)
  u.btn(bot,"留影",capture.bind(a),"sun","gold",166,67)
@@ -295,11 +446,20 @@ func _lines(node):
    node.draw_line(Vector2(pt.x+shift,0),Vector2(pt.x+shift,node.size.y),ink,1.)
    node.draw_line(Vector2(0,pt.y+shift),Vector2(node.size.x,pt.y+shift),ink,1.)
 
+func study(a):
+ if busy or reading or a.page!="lens":return
+ a.medium.study(not a.medium.values,a.farm.daylight())
+ value_key.text="回彩色" if a.medium.values else "明暗稿"
+ result="已收起笔触，观察轮廓和光影" if a.medium.values else "已恢复彩色与笔触"
+ linger=2.1
+ wait=0.
+
 func grid():lattice.visible=not lattice.visible
 
 func rotate(a,n):
  if split:
   split.hide()
+  split.release_scene(a)
   split.queue_free()
   split=null
   left_turn.show()
@@ -311,17 +471,21 @@ func rotate(a,n):
 
 func _mark(a):
  for i in pickers.size():
-  pickers[i].icon=a.ui.texture("check") if i==int(a.settings.paint) else null
+  var active=i==int(a.settings.paint)
+  pickers[i].icon=a.ui.texture("check") if active else null
+  pickers[i].add_theme_stylebox_override("normal",a.ui.frame("15554df5" if active else "192d33df","ffd68c" if active else "1f3236",10,2,4,14))
   pickers[i].add_theme_constant_override("icon_max_width",24)
 
-func change(a,i):
+func change(a,i,pen=-1):
  if busy or a.page!="lens" or reading:return
  a.settings.paint=i
+ if pen>=0:a.settings.strokes=pen
  a.medium.apply(i,a.settings.strokes,a.farm.daylight())
  a.save_preferences()
  _mark(a)
  wait=0.
  linger=0.
+ tick(a,0.)
 
 func _gesture(e,a):
  if busy:return
@@ -358,6 +522,9 @@ func move(a,delta):
  else:a.orbit(delta)
 
 func leave(a):
+ if a.medium.values:a.medium.study(false,a.farm.daylight())
+ value_key=null
+ if is_instance_valid(split):split.release_scene(a)
  if is_instance_valid(frame):
   frame.hide()
   frame.queue_free()
@@ -425,7 +592,7 @@ func _commit(a,pic,id):
   return false
  var s=a.farm.s
  stock.push_front({"id":id,"lens":Glass.record(a),"place":str(s.farm_name).left(30)+" · "+a.farm.regions[int(s.planet)],"day":s.day,
-  "paint":int(a.settings.paint),"seal":stamp})
+  "values":a.medium.values,"paint":int(a.settings.paint),"strokes":int(a.settings.strokes),"seal":stamp})
  if _record(a):return true
  stock.pop_front()
  _remove_files(id)
