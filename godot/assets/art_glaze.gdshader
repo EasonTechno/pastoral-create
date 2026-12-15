@@ -62,6 +62,7 @@ void fragment(){
  hue*=paper_light(air,.49*sunlight*(1.-cloud));
  float dusk=4.*sunlight*(1.-sunlight)*(1.-cloud);
  hue+=vec3(.138,.012,-.054)*dusk*hue;
+ hue=print_stock(hue,sunlight,side);
  ALBEDO=hue*(.91+.147*side)*mix(vec3(.315,.43,.684),vec3(1.113,1.141,1.093),sunlight)*mix(vec3(1.),vec3(.868,.912,1.),cloud)+vec3(.018,.025,.04);
  ALBEDO+=vec3(.983,.57,.101)*inlay*on*(1.-sunlight)*.53;
 }

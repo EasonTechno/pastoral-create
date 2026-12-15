@@ -33,3 +33,31 @@ vec3 paper_dye(vec3 rgb,float sun){
  return rgb+sun*(rgb*vec3(-.092,-.087,.068)*shadow+
   vec3(.037,.031,-.018)*lit);
 }
+
+// Apply inks before emission, cast shadows and direct light. The strong
+// differences between the plates are preserved in e.g. mirror highlights.
+global uniform int valley_medium;
+vec3 print_stock(vec3 col,float sun,float facet) {
+ if (valley_medium==0) { return col; }
+ float y=dot(col,vec3(.27,.61,.12));
+ float leaf=smoothstep(.01,.28,col.g-max(col.r,col.b*.86));
+ float warm=smoothstep(.08,.38,col.r-col.b);
+ float cool=smoothstep(.01,.39,col.b-col.r);
+ float top=smoothstep(.43,.48,facet);
+ if (valley_medium==1) {
+  // Glazed viridian shadows, gamboge light; wash the exposed facets.
+  vec3 pigment=mix(col,vec3(.077,.596,.526)*(.56+y),.43*leaf);
+  pigment+=vec3(.036,-.015,.061)*warm;
+  pigment=mix(pigment,vec3(.29,.339,.606)*(.49+y),.28*cool);
+  return mix(pigment,vec3(1.,.979,.901),(.034+.11*top)*sun*smoothstep(.25,.83,y));
+ }
+ if (valley_medium==2) {
+  float v=floor(y*5.2+.46)/5.2;
+  vec3 color=mix(col,vec3(.14,.452,.413)*(.71+v),leaf*.63);
+  return color+vec3(v-y)*.63+vec3(.031,.009,-.02)*(2.*top-1.);
+ }
+ vec3 pigment=col*vec3(1.035,.98,1.021);
+ pigment+=vec3(-.039,.005,.093)*(1.-top)+vec3(.046,.028,-.035)*top;
+ pigment+=vec3(.017,-.046,.033)*warm+vec3(-.066,.008,.052)*leaf;
+ return max(pigment,vec3(.012));
+}

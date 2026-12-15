@@ -38,6 +38,7 @@ void fragment(){
  fill*=mix(vec3(1.),vec3(.90,.97,1.025),overcast);
  fill+=vec3(.125,.016,-.035)*(4.*day*(1.-day));
  ink*=1.-.095*smoothstep(.62,.94,UV.y);
+ ink=print_stock(ink,daylight,1.-UV.y);
  ALBEDO=ink;
  EMISSION=fill*ink+vec3(.034,.038,.078)*(1.-day);
  EMISSION+=vec3(.045,.044,.042)*paper_tooth(FRAGCOORD.xy);

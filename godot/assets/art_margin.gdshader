@@ -60,5 +60,6 @@ void fragment(){
   pigment=mix(pigment,vec3(.216,.78,.801),.17);
   pigment+=vec3(.31,.29,.186)*smoothstep(.842,.962,flicker)*pigment.r;
  }
+ pigment=print_stock(pigment,sunlight,UV.y);
  ALBEDO=pigment*wash*mix(vec3(1.),vec3(.81,.866,.963),rain)+vec3(.023,.039,.066)*(1.-pigment);
 }

@@ -107,7 +107,7 @@ def verify(path,version):
 
 if __name__ == '__main__':
     ap = argparse.ArgumentParser()
-    ap.add_argument('--version', default='6.1.0')
+    ap.add_argument('--version', default='6.2.0')
     ap.add_argument('zips', type=Path, nargs='+')
     ap.add_argument('--scripts', nargs='*',default=[])
     args = ap.parse_args()

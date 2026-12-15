@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 set -euo pipefail
-# Verify the public 6.1.0 APK. Requires Android build-tools 35, JDK and Python 3.
+# Verify the public 6.2.0 APK. Requires Android build-tools 35, JDK and Python 3.
 file=${1:?Usage: tools/verify-android.sh signed-release.apk}
-sig=6d41b6bc7c53ba524b18f940634f76fd7754e3b0285560d9e0424845fc7cac5f
+sig=2716860deef3a41c36f20db86537e588a0dc981400c07321a6acd09faf152233
 zipalign -c -P 16 4 "$file"
 out=$(apksigner verify --verbose --print-certs "$file")
 for scheme in v1 v2 v3; do
@@ -18,15 +18,16 @@ def dump(command, *options):
     return subprocess.check_output(['aapt2','dump',command,str(apk),*options], text=True)
 info = dump('badging')
 print(info.splitlines()[0])
-assert info.startswith("package: name='com.clockwork.farm5' versionCode='62' versionName='6.1.0' ")
+assert info.startswith("package: name='com.clockwork.farm.art' versionCode='63' versionName='6.2.0' ")
 for name in ('INTERNET','VIBRATE'):
     assert f"uses-permission: name='android.permission.{name}'" in info
 manifest = dump('xmltree','--file','AndroidManifest.xml')
 assert 'screenOrientation(0x0101001e)=11' in manifest
 assert ':debuggable(' not in manifest
-assert 'com.clockwork.farm5.fileprovider' in manifest
+assert 'com.clockwork.farm.art.fileprovider' in manifest
 assert 'application-debuggable' not in info
 theme = dump('resources')
+assert '0x01010586=1' in theme.split('style/GodotAppMainTheme',1)[1].split('resource ',1)[0]
 assert '0x0101062c=#ff133439' in theme and 'windowSplashScreenBackground(0x7f030015)=#ff133439' in theme
 with zipfile.ZipFile(apk) as z:
     assert not z.testzip()

@@ -67,8 +67,9 @@ func mount(a):
 	app = a
 	cw = a.farm.clockwork
 	_reduced = a.settings.reduced
-	var bg = ColorRect.new()
+	var bg = preload("res://src/binding.gd").new()
 	bg.color = INK
+	bg.configure(a.safe_area,true)
 	bg.mouse_filter = Control.MOUSE_FILTER_STOP
 	a.modal.add_child(bg)
 	Fit.cover(bg)

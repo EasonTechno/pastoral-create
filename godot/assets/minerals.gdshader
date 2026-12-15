@@ -42,6 +42,7 @@ void fragment(){
  float trail=1.-smoothstep(.006,.028,abs(spot*3.-.692-UV.x-.54*UV.y));
  gleam+=vec3(.242,.621,.886)*trail*facet*.38*ore;
  float energy=crystal*smoothstep(.44,.89,pigment.b)*(.58-.41*daylight+.106*sin(phase+clock*2.7));
+ tone=print_stock(tone,daylight,abs(NORMAL.y));
  ALBEDO=tone;
  EMISSION=tone*(fill+vec3(.104,.008,-.051)*dusk)+vec3(.032,.047,.081)*(1.-tone)+gleam+energy*tone;
  EMISSION+=vec3(.045,.044,.042)*paper_tooth(FRAGCOORD.xy);

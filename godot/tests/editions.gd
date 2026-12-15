@@ -1,0 +1,53 @@
+extends SceneTree
+var a
+var failures=0
+var output=OS.get_environment("PRINTS")
+func _initialize():run.call_deferred()
+func run():
+ root.size=Vector2i(1564,720)
+ a=preload("res://main.tscn").instantiate()
+ a.storage._root="user://edition-%d/"%Time.get_ticks_usec()
+ DirAccess.make_dir_recursive_absolute(a.storage._root)
+ root.add_child(a)
+ a.settings.reduced=true
+ a.ui.reduced=true
+ a.settings.touch=true
+ a.new_farm({"text":"日光试版"})
+ a.set_process(false)
+ a.base.hide()
+ a.notices.hide()
+ a.arrival.hide()
+ a.world.detail=1
+ a.world.apply_detail()
+ for i in 4:await process_frame
+ var previous=[]
+ for setup in [["wide",10.,17.,Vector2(0,-1.8)],["mill",17.75,8.9,Vector2(3,-9)],["night",22.,12.,Vector2(0,-7)],["portrait",12.,6.,Vector2.ZERO]]:
+  if setup[0]=="portrait":
+   a.world.survey=false
+   a.world.zoom=4.5
+   a.world.yaw=.095
+   a.world.pitch=.18
+   a.world.reset()
+  a.farm.s.hour=setup[1]
+  a.world.survey_size=setup[2]
+  a.world.survey_center=setup[3]
+  a.world.advance(.01)
+  previous.clear()
+  for i in 4:
+   a.medium.apply(i,1,a.farm.daylight())
+   if a.medium.plate.material.shader!=a.medium.PLATES[i]:failures+=1
+   for j in 2:await process_frame
+   if not output:continue
+   await RenderingServer.frame_post_draw
+   var frame=root.get_texture().get_image()
+   var tag=setup[0]+str(i)
+   frame.save_png(output+tag+".png")
+   frame.resize(96,48,Image.INTERPOLATE_LANCZOS)
+   var print_hash=hash(frame.get_data())
+   if print_hash in previous:failures+=1
+   previous.append(print_hash)
+   print(tag," ",print_hash)
+ a.queue_free()
+ await process_frame
+ print("Four editions: ",failures," failures")
+ quit(int(failures>0))

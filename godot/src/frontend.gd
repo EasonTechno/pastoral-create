@@ -1,6 +1,9 @@
 extends "res://src/session.gd"
 ## Screen stack. Main menus never own simulation state.
+var medium=preload("res://src/medium.gd").new()
+var dial=preload("res://src/easel.gd").new()
 const PAGES={
+ "studio":["map","四季画会"],"album":["book","本机画册"],"media":["leaf","实验材质"],"carillon":["gear","风车乐坊"],
  "school":["book","星穗学堂"],
  "registry":["book","万象图鉴"],
  "routes":["map","十二奇境"],
@@ -25,6 +28,7 @@ const PAGES={
  "fish":["fish","河湾垂钓"],"map":["map","探索星图"],"help":["book","谷中指南"]}
 const LOOK_NAMES=["麦穗金","松针绿","莓果红","鸢尾紫","海盐蓝"]
 const Fit=preload("res://src/screen_fit.gd")
+const Binding=preload("res://src/binding.gd")
 var safe_area=Rect2()
 var coach=preload("res://src/coach.gd").new()
 var cover=preload("res://src/frontispiece.gd").new()
@@ -78,6 +82,10 @@ func interface():
   var module=names[0]
   for id in names.slice(1):panels[id]=module
  panels.registry=preload("res://src/registry.gd").new()
+ panels.studio=preload("res://src/studio.gd").new()
+ panels.carillon="carillon"
+ panels.media=dial
+ panels.album=dial
  panels.school=coach
  panels.journey=journey
  panels.apiary=apiary
@@ -121,6 +129,7 @@ func fit_interfaces(area):
  if not area.has_area():return
  var old_width=mobile_width()
  safe_area=area
+ if page=="lens":dial.fit(self)
  if touch and absf(mobile_width()-old_width)>1. and is_instance_valid(body) and body.is_inside_tree():
   reflow.call_deferred(body)
  for node in [base,notices,arrival]:
@@ -128,6 +137,8 @@ func fit_interfaces(area):
  if is_instance_valid(coach.editor) and page in coach.EDITORS:coach.draw_editor(self)
  for holder in [modal,confirm]:
   if holder.get_child_count():
+   var backdrop=holder.get_child(0)
+   if backdrop is Binding:backdrop.configure(area,page=="bench")
    var host=holder.get_child(-1)
    if host.has_meta("paper"):place_paper(host)
    else:Fit.place(host,area,Vector2(1032,666))
@@ -136,7 +147,7 @@ func fit_interfaces(area):
 func reflow(prior):
  if not is_instance_valid(prior) or body!=prior:return
  # Preserve typed credentials and the soft keyboard on rotation.
- if page in ["bag","market","craft","seeds","machine","more","breed","routes","galley","settings","tech","school","new","saves"] and not (get_viewport().gui_get_focus_owner() is LineEdit):
+ if page in ["album","media","carillon","studio","bag","market","craft","seeds","machine","more","breed","routes","galley","settings","tech","school","new","saves"] and not (get_viewport().gui_get_focus_owner() is LineEdit):
   refresh()
 
 func toast(message):
@@ -175,13 +186,13 @@ func place_paper(host):
  host.size=safe_area.size/factor
 
 func shade(node):
- var bg=ColorRect.new()
+ var bg=Binding.new() if touch and node==modal else ColorRect.new()
  bg.color=Color("0819239f")
  node.add_child(bg)
  Fit.cover(bg)
  bg.mouse_filter=Control.MOUSE_FILTER_STOP
  if touch and node==modal:
-  bg.color=Color("143b40")
+  bg.configure(safe_area)
   var host=Control.new()
   host.set_meta("paper",true)
   node.add_child(host)
@@ -235,10 +246,11 @@ func clear_pointers():
 
 func open(id):
  if not PAGES.has(id):return
+ if page=="lens":dial.leave(self)
  if playing and not journey.available(farm.s,id):
   journey.requested=journey.PAGE[id]-1
   id="journey"
- if not playing and id not in ["new","saves","online","cloud","settings","mods","help","school"]:return
+ if not playing and id not in ["new","saves","online","cloud","media","settings","mods","help","school"]:return
  clear_pointers()
  cancel_ask()
  ui.clear(modal)
@@ -275,16 +287,11 @@ func open(id):
    for entry in panels:
     if panels[entry] is String and panels[entry]==name_ref:panels[entry]=loaded
   panels[id].reset()
- var box=ui.panel(shade(modal),ui.frame("f3d299","8d572f",4,3,0,14) if touch else ui.frame("f3d299","422a25",19,4,6,18))
- ui.engrave(box,false)
- if touch:
-  box.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-  # An unbroken ink edge covers all fractional device pixels.
-  var rim=Control.new()
-  modal.get_child(-1).add_child(rim)
-  rim.mouse_filter=Control.MOUSE_FILTER_IGNORE
-  rim.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-  rim.draw.connect(draw_rim.bind(rim))
+ # Paint the binding across the entire surface; only interactive children
+ # fit the controls rectangle. A cutout no longer crops the page border.
+ var box=ui.panel(shade(modal),ui.frame("00000000","00000000",0,0,0,14) if touch else ui.frame("f3d299","422a25",19,4,6,18))
+ if not touch:ui.engrave(box,false)
+ if touch:box.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
  else:box.custom_minimum_size=Vector2(1000,638)
  var col=ui.v(box,11)
  var crest=ui.panel(col,ui.frame("153f42","172e34",11,2,3,12))
@@ -334,7 +341,18 @@ func refresh(keep=true):
  if playing and coach.active:coach.remark(self)
  scroll.set_deferred("scroll_vertical",at)
 
+func take_picture():
+ if playing and page!="lens":
+  close()
+  page="lens"
+  base.hide()
+  coach.draw_editor(self)
+  dial.enter(self)
+
+func album_texture(id:String):return dial.thumbnail(self,id)
+
 func close():
+ if page=="lens":dial.leave(self)
  clear_pointers()
  cancel_ask()
  var rebuild=page in ["saves","mods","settings"] or not playing
@@ -529,6 +547,7 @@ func change_look(i):
  refresh()
 
 func options():
+ dial.ribbon(self,body)
  if touch:
   touch_options()
   return
@@ -574,6 +593,7 @@ func options():
 
 func setting(id,value):
  settings[id]=value
+ if id in ["paint","strokes"]:medium.apply(settings.paint,settings.strokes,farm.daylight())
  if id=="reduced":ui.reduced=value
  if id=="margin":fit_interfaces(Fit.display(get_viewport(),value))
  if id=="survey" and playing:
@@ -627,7 +647,7 @@ const LINKS=[
  [["works","program","inventions","bench"],["rail","craft","tech","mods"],["district","cosmos","airship","registry"]],
  [["social","chronicle","guild","kitchen"],["neighbors","theatre","friends","district"],["journey","home","book","market"]],
  [["routes","expedition","voyage","airship"],["map","cosmos","tech","inventions"],["almanac","fauna","journey","registry"]],
- [["saves","online","mods","settings"],["help","book","journey","registry"],["market","bag","friends","home"]]]
+ [["saves","online","mods","settings"],["help","book","journey","registry"],["media","album","friends","home"]]]
 const PLATES=[[0,2,4,11],[0,5,2,4],[3,6,9,1],[4,1,6,5],[7,8,10,11],[0,1,3,7]]
 
 func tab_overview(n):
@@ -648,7 +668,9 @@ func manage():
  ui.sprite(info,"leaf",36)
  var name_label=ui.fill(ui.label(info,farm.s.farm_name+"  ·  "+farm.regions[int(farm.s.planet)],23,"214f47"))
  name_label.clip_text=true
- ui.label(info,"正交经营" if world.survey else "角色漫游",18,"895f38")
+ ui.btn(info,"取景",take_picture,"sun","gold",112,54)
+ ui.btn(info,"四季画会",open.bind("studio"),"leaf","cream",145,54)
+ ui.btn(info,"风车乐坊",open.bind("carillon"),"gear","cream",145,54)
  ui.btn(info,"切换模式",change_mode,"map","green",146,48)
  if not touch:
   var tabs=ui.h(body,7)
@@ -693,9 +715,6 @@ func do(op,args=[]):
  super.do(op,args)
  if observe and before!=hash(farm.s) and coach.matches(op,args):coach.advance(self)
  if playing and coach.active:coach.check(self)
-
-func draw_rim(rim):
- rim.draw_rect(Rect2(Vector2.ZERO,rim.size),Color("143b40"),false,8.)
 
 func create_touch():
  var pair=ui.h(body,15)

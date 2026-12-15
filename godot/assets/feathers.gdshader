@@ -16,6 +16,7 @@ void fragment(){
  vec3 ambience=mix(vec3(.47,.56,.79),vec3(1.,1.,.997),daylight);
  float hem=smoothstep(.43,.83,sample_color.a);
  pigment=mix(vec3(.187,.127,.263),pigment,.44+.56*hem);
+ pigment=print_stock(pigment,daylight,UV.y);
  ALBEDO=pigment*(ambience+evening*vec3(.101,-.034,-.12));
  ALBEDO+=.027*paper_tooth(FRAGCOORD.xy);
 }

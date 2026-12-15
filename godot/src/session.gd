@@ -37,7 +37,7 @@ var guest=false
 var slot=1
 var new_slot=1
 var look=0
-var settings={"lessons":true,"margin":0,"reduced":false,"survey":true,"volume":.54,"music":true,"detail":1,"look":0,"touch":false,"floating":true,"brush":true,"haptic":false,"sensitivity":1.,"last":1}
+var settings={"paint":0,"strokes":1,"lessons":true,"margin":0,"reduced":false,"survey":true,"volume":.54,"music":true,"detail":1,"look":0,"touch":false,"floating":true,"brush":true,"haptic":false,"sensitivity":1.,"last":1}
 var messages=[]
 var feedback=""
 var npc=""
@@ -66,6 +66,8 @@ func begin():
  for id in settings:
   if preferences.has(id) and typeof(preferences[id]) in [TYPE_INT,TYPE_FLOAT,TYPE_BOOL]:
    settings[id]=preferences[id]
+ settings.paint=clampi(int(settings.paint),0,3)
+ settings.strokes=clampi(int(settings.strokes),0,2)
  settings.margin=clampi(int(settings.margin),0,2)
  look=clampi(int(settings.look),0,4)
  slot=clampi(int(settings.last),1,3)

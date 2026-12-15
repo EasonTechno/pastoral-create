@@ -5,9 +5,9 @@ import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import * as R from 'resedit';
-const [src, png, dst, version = '6.1.0', title = '发条农庄 · 星穗谷'] = process.argv.slice(2);
+const [src, png, dst, version = '6.2.0', title = '发条农庄 · 星穗谷'] = process.argv.slice(2);
 if (!src || !png || !dst || !/^\d+\.\d+\.\d+$/.test(version))
-    throw Error('usage: node valley-win-icon.mjs windows_release_x86_64.exe icon.png new-template.exe [6.1.0] [title]');
+    throw Error('usage: node valley-win-icon.mjs windows_release_x86_64.exe icon.png new-template.exe [6.2.0] [title]');
 const binary = fs.readFileSync(src);
 assert.notEqual(binary.subarray(-4).toString("ascii"), "GDPC", "Already contains a Godot game pack");
 const exe = R.NtExecutable.from(binary);

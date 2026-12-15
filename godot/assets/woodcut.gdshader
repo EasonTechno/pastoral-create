@@ -53,6 +53,7 @@ void fragment(){
  vec2 cut=UV*vec2(1.9,3.4);
  float spot=sin(dot(cut,vec2(6.8,2.7))+clock*.64)+sin(cut.y*7.9-clock*.45);
  tone+=vec3(.049,.025,.014)*sun*tip*smoothstep(.92,1.17,spot);
+ tone=print_stock(tone,daylight,tip);
  ALBEDO=tone;
  EMISSION=tone*(fill+vec3(.109,.013,-.056)*dusk)+vec3(.044,.058,.092)*(1.-tone);
  if(chimes){

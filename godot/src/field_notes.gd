@@ -25,7 +25,7 @@ var counter=0
 var last=""
 
 func _init():
- for book in [preload("res://src/lessons_farm.gd"),preload("res://src/lessons_works.gd"),preload("res://src/lessons_valley.gd")]:
+ for book in [preload("res://src/lessons_farm.gd"),preload("res://src/lessons_works.gd"),preload("res://src/lessons_valley.gd"),preload("res://src/lessons_carillon.gd"),preload("res://src/lessons_gallery.gd")]:
   for course in book.LESSONS:
    var id=course[0]
    var category=1

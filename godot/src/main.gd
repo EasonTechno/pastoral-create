@@ -16,13 +16,7 @@ func _ready():
  var stops=preload("res://src/waymarks.gd").new()
  stops.app=self
  world.add_child(stops)
- var print_layer=ColorRect.new()
- print_layer.mouse_filter=Control.MOUSE_FILTER_IGNORE
- print_layer.material=ShaderMaterial.new()
- print_layer.material.shader=preload("res://assets/print.gdshader")
- layer.add_child(print_layer)
- layer.move_child(print_layer,0)
- Fit.cover(print_layer)
+ medium.mount(self)
  living=preload("res://src/living.gd").new()
  layer.add_child(living)
  layer.move_child(living,1)
@@ -98,7 +92,9 @@ func _process(delta):
    ui_timer=0.
  audio.set_night(1.-farm.daylight())
  if playing:
+  medium.light(farm.daylight())
   world.advance(dt)
+  if page=="lens":dial.tick(self,dt)
   living.animate(dt)
  if playing:update_journey()
  coach.tick(self,dt)
@@ -154,6 +150,13 @@ func _unhandled_key_input(e):
   get_viewport().set_input_as_handled()
   return
  if confirm.get_child_count() or not playing:return
+ if k==KEY_F12 and not page:
+  take_picture()
+  get_viewport().set_input_as_handled()
+  return
+ if page=="lens":
+  if k in [KEY_F12,KEY_SPACE]:dial.capture(self)
+  return
  if k==KEY_F10 and page!="school":
   coach.browse(self,page)
   get_viewport().set_input_as_handled()

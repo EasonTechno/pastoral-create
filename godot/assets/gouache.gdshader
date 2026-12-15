@@ -133,6 +133,7 @@ void fragment() {
  fill+=vec3(.062,-.021,.016)*dusk;
  if (porcelain) { fill+=vec3(.118,.089,.057); }
  vec3 cool=vec3(.041,.061,.098)*(1.-hue)*(.46+.54*day);
+ hue=print_stock(hue,day,up);
  ALBEDO=hue;
  EMISSION=hue*fill+cool+vec3(.989,.91,.67)*spec*(.056+.065*day)
   +vec3(.96,1.,1.)*pearl*(.37+.63*day);
@@ -146,6 +147,9 @@ void light() {
   float lit=.02+.75*cut+.23*step(.67,nl);
   float mask=smoothstep(.24,.58,ATTENUATION);
   if(porcelain) { mask=mix(.74,1.,mask); lit=.55*smoothstep(-.26,-.18,nl)+.22*smoothstep(.66,.72,nl); }
+  if(valley_medium==1){mask=mix(.21,1.,smoothstep(.11,.81,ATTENUATION));}
+  if(valley_medium==2){lit=.13+.94*step(.39,nl);mask=step(.53,ATTENUATION);}
+  if(valley_medium==3){lit=.16+.54*step(.12,nl)+.46*step(.71,nl);}
   vec3 warm=vec3(.397,.317,.203)+dusk*vec3(.212,.052,-.106);
   // Hard-edged burnish on the curved clockwork, mixed in after the
   // light cut so it moves across the facets with the view.
@@ -153,6 +157,9 @@ void light() {
   float hot=smoothstep(.866,.88,sheen);
   float pin=smoothstep(.961,.973,sheen);
   vec3 leaf=polished*(vec3(.055,.058,.054)*hot+vec3(.203,.175,.115)*pin);
+  if(valley_medium==1){warm*=vec3(1.04,1.07,1.21);leaf*=.58;}
+  if(valley_medium==2){leaf=step(.12,leaf)*vec3(.154,.135,.088);}
+  if(valley_medium==3){warm*=vec3(1.18,1.09,.66);leaf*=1.59;}
   DIFFUSE_LIGHT+=leaf*mask*LIGHT_COLOR*(.34+.66*daylight);
   DIFFUSE_LIGHT+=((ALBEDO*warm+.017)*lit*mask*LIGHT_COLOR)
        *(.68+.32*daylight);

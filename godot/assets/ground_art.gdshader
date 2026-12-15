@@ -482,6 +482,7 @@ void fragment(){
  hue*=mix(vec3(1.),vec3(1.07,.962,.861),evening);
  hue*=mix(vec3(1.),vec3(.913,.972,1.04),overcast);
  vec3 fill=mix(vec3(.209,.354,.675),vec3(.676,.741,.769),daylight);
+ hue=print_stock(hue,daylight,1.);
  ALBEDO=hue;
  EMISSION=fire+apron+hue*(fill+vec3(.139,-.012,-.03)*dusk)+vec3(.036,.064,.093)*(1.-hue)+vec3(.017,.024,.075)*(1.-daylight);
  EMISSION+=vec3(.045,.044,.042)*paper_tooth(FRAGCOORD.xy);
