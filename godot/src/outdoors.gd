@@ -654,7 +654,7 @@ func _draw_chart(c: Control, ui, s: Dictionary, world) -> void:
 	c.draw_circle(selected, 12, Color("ffdc63"), false, 2.5, true)
 	var at: Vector2 = world.survey_center if world.survey else Vector2(s.player.x, s.player.z)
 	var here := (at - Vector2(origin) + Vector2(0.5, 0.5)) * scale
-	var front := Vector2(-sin(world.view_yaw()),-cos(world.view_yaw())) if world.survey else Vector2(sin(s.player.face), cos(s.player.face))
+	var front := Vector2(-sin(world.survey_yaw),-cos(world.survey_yaw)) if world.survey else Vector2(sin(s.player.face), cos(s.player.face))
 	var right := front.orthogonal()
 	c.draw_circle(here, 9, Color("bb4433"))
 	c.draw_colored_polygon(PackedVector2Array([here + front * 14, here - front * 6 - right * 6, here - front * 3, here - front * 6 + right * 6]), Color("fffde5"))

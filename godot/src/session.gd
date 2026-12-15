@@ -66,7 +66,7 @@ func begin():
  for id in settings:
   if preferences.has(id) and typeof(preferences[id]) in [TYPE_INT,TYPE_FLOAT,TYPE_BOOL]:
    settings[id]=preferences[id]
- settings.paint=clampi(int(settings.paint),0,4)
+ settings.paint=clampi(int(settings.paint),0,3)
  settings.strokes=clampi(int(settings.strokes),0,2)
  settings.margin=clampi(int(settings.margin),0,2)
  look=clampi(int(settings.look),0,4)
@@ -145,7 +145,6 @@ func start_play():
  if not guest:save_preferences()
 
 func reset_camera():
- world.vantage.locked=false
  world.view_fov=72.
  world.survey=bool(settings.survey)
  world.survey_planet=int(farm.s.planet)

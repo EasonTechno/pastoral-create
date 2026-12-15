@@ -667,7 +667,7 @@ export async function start({
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const env = process.env;
-  const bundled = join(import.meta.dirname, 'Pastoral-Create-6.3.0.' +
+  const bundled = join(import.meta.dirname, 'Pastoral-Create-6.2.0.' +
     (process.platform === 'win32' ? 'exe' : 'x86_64'));
   const game = env.VALLEY_GAME === '0' ? null :
     env.VALLEY_GAME || (['linux', 'win32'].includes(process.platform) && existsSync(bundled) ? bundled : null);

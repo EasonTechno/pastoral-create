@@ -18,7 +18,6 @@ void vertex(){
  if(valley_medium==1){width*=.60;}
  if(valley_medium==2){width*=1.31;}
  if(valley_medium==3){width*=.57;}
- if(valley_medium==4){width*=.74;}
  view.xy+=dir.xy*width*1.51;
  view.z-=width*(curved?1.75:1.24);
  POSITION=PROJECTION_MATRIX*vec4(view,1.);

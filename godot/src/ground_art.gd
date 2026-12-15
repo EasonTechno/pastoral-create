@@ -2,7 +2,6 @@ extends RefCounted
 ## One persistent terrain batch per chunk. Texture coordinates and neighbour
 ## masks travel with each cell, so changing one bed is a single instance edit.
 const W=preload("res://src/world.gd")
-const RELIEF=preload("res://assets/ground_relief.gdshader")
 const GROUND=preload("res://assets/ground_art.gdshader")
 const KINDS={"grass":0,"path":1,"sand":2,"stone":3,"brick":4,"plank":5,"glass":6}
 const Signet=preload("res://src/art_signet.gd")
@@ -14,10 +13,6 @@ const CACHE_WIDTH=128
 
 var material=ShaderMaterial.new()
 var box=BoxMesh.new()
-var classic=material
-var relief=ShaderMaterial.new()
-var craft=preload("res://src/earthworks.gd").new()
-var style=0
 var side=8
 var plates={}
 var region=-1
@@ -29,9 +24,6 @@ var elevations=PackedInt32Array()
 
 func _init():
  material.shader=GROUND
- relief.shader=RELIEF
- relief.set_shader_parameter("fibre",preload("res://assets/rag.png"))
- relief.set_shader_parameter("oil",preload("res://assets/filbert.png"))
  box.material=material
  coords.resize(CACHE_WIDTH*CACHE_WIDTH)
  elevations.resize(CACHE_WIDTH*CACHE_WIDTH)
@@ -67,12 +59,6 @@ func prepare(g,width,near):
 
 func paint(v,g,x:int,z:int,h:int,type:String,col:Color,water:bool,near:bool,feature:=""):
  var s=v.s
- if style!=v.style:
-  style=v.style
-  material=classic if not style else relief
-  box.material=material
-  region=-1
-  season=-1
  if season!=v.old_season or snow_region!=s.planet:
   season=v.old_season
   snow_region=s.planet
@@ -120,8 +106,6 @@ func paint(v,g,x:int,z:int,h:int,type:String,col:Color,water:bool,near:bool,feat
  mm.set_instance_color(id,col)
  var seed=W.rand_at(x,z,42)
  mm.set_instance_custom_data(id,Color(mode/255.,mask/255.,seed,shade))
- if style:
-  craft.impress(g,side,id,Vector3(x,top,z),style,mode,mask,seed,shade,near,season==3 and s.planet==0)
  if not v.survey:return
  if g.has_meta("fringe"):g.get_meta("fringe").erase(id)
  if mode==WATER and shade<.5:
@@ -141,7 +125,6 @@ func paint(v,g,x:int,z:int,h:int,type:String,col:Color,water:bool,near:bool,feat
 
 func light(day,cloud,clock,s):
  margins.light(day,cloud,clock)
- if style:craft.light(day,cloud,clock)
  if region!=int(s.planet):
   region=int(s.planet)
   if not plates.has(region):plates[region]=Signet.engrave(region)

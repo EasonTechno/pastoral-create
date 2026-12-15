@@ -169,18 +169,10 @@ func _choose(a,n,i):
  pick=i
  a.refresh(false)
 
-func _featured(card):
- return card[3][0][0]=="p4"
-
-func _preview(a,card):
- return a.dial.swatch(4) if _featured(card) else Prints.photo(card[2])
-
 func _take(a,k):
  tracked=k
- var saved=_save(a)
+ if not _save(a):a.toast("本次画题记录写入失败")
  a.take_picture()
- if not saved:a.toast("本次画题记录写入失败")
- if k in titles and _featured(titles[k]) and a.settings.paint!=4:a.dial.change(a,4)
 
 func _press(a,n):
  if _total(n)<SEAL_AT:return
@@ -211,10 +203,10 @@ func _tile(a,grid,i,wide,height):
  var hot=i==pick
  var button=u.fill(u.btn(grid,"",_choose.bind(a,page,i),"","gold" if hot else "dark",wide,height))
  var tex=a.album_texture(saved.id) if saved else null
- var art=_image(u,button,tex if tex else _preview(a,card))
+ var art=_image(u,button,tex if tex else Prints.photo(card[2]))
  u.anchor(art,0,0,1,1,4,4,-4,-5)
  art.modulate=Color.WHITE if hot or saved else Color("cfcbc1")
- var band=u.label(button,"   "+("纸雕特展  ·  " if _featured(card) else "")+card[0],18,"443020" if hot else "fff3ce")
+ var band=u.label(button,"   "+card[0],18,"443020" if hot else "fff3ce")
  band.add_theme_stylebox_override("normal",u.frame("ffcf6df2" if hot else "12383bed","874828",3,0,0,2))
  u.anchor(band,0,1,1,1,4,-37,-4,-5)
  if page==0 and not saved and height>88:
@@ -232,7 +224,7 @@ func _show(a,col,key,height):
  var card=titles[key]
  var tex=a.album_texture(record.id) if record else null
  var box=u.panel(col,u.frame("17383d","b76b31",8,2,1,5))
- var art=_image(u,box,tex if tex else _preview(a,card))
+ var art=_image(u,box,tex if tex else Prints.photo(card[2]))
  art.custom_minimum_size.y=height
  var label="第 %d 天  ·  %s"%[int(record.day),Book.MEDIUM[int(record.style)]] if tex else ("原片已移出画册，可重拍" if record else "画会寄来的明信片")
  var band=u.label(art,"  "+label,16,"fff5ce")
@@ -262,8 +254,7 @@ func _show(a,col,key,height):
  elif page==3 and pick==7:
   u.btn(bar,"灯会",a.open.bind("social"),"heart","cream",113,53)
  if key==tracked:u.btn(bar,"取消追踪",_edit.bind(a),"","plain",124,53)
- var action="纸雕取景" if _featured(card) and a.settings.paint!=4 else ("重拍此画" if record else "去取景")
- u.fill(u.btn(bar,action,_take.bind(a,key),"check" if record else "leaf","green",0,55))
+ u.fill(u.btn(bar,"重拍此画" if record else "去取景",_take.bind(a,key),"check" if record else "leaf","green",0,55))
 
 func render(a,_id,body):
  _read(a)
@@ -287,18 +278,12 @@ func render(a,_id,body):
   if i and _total(i)>=SEAL_AT:btn.add_theme_color_override("font_color",Color("ffdc75" if page==i else "9a4627"))
  var both=u.h(body,12)
  var display_width=floorf(a.mobile_width()*.525)
- var list=u.v(both,9)
- list.custom_minimum_size.x=display_width
- var grid=u.grid(list,2 if page else 1)
+ var grid=u.grid(both,2 if page else 1)
+ grid.custom_minimum_size.x=display_width
  var tall=455 if a.touch else 360
- var rows=ceili(Book.ROOMS[page-1].size()*.5) if page else 3
- var h=int(float(tall+9)/rows)-9
+ var h=int(float(tall+9)/(4 if page else 3))-9
  var width=int((display_width-9)*.5) if page else int(display_width)
- var count=Book.ROOMS[page-1].size() if page else 3
- for i in count:
-  # An unpaired exhibition print spans the bottom of the two-column wall.
-  if page and count%2 and i==count-1:_tile(a,list,i,display_width,h)
-  else:_tile(a,grid,i,width,h)
+ for i in (Book.ROOMS[page-1].size() if page else 3):_tile(a,grid,i,width,h)
  var right=u.fill(u.panel(both,u.frame("fff2d3","945831",11,2,2,12)))
  _show(a,u.v(right,7),_id(page,pick),172 if a.touch else 104)
  var bar=u.h(body,8)
