@@ -1,0 +1,8 @@
+{
+  "id": "twilight",
+  "name": "夜班磨坊",
+  "script": "on pulse\n  set night hour 18 >= hour 6 < or\n  relay 2 $night @wheat 6 >= and\nend\non inspect\n  if @wheat 6 <\n    message 麦子不足，磨坊今晚休息。\n  else\n    message 原料已备齐，黄昏开工。\n  end\nend",
+  "buttons": {
+    "inspect": "核对夜班原料"
+  }
+}
